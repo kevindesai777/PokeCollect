@@ -3,6 +3,7 @@ package com.pixel.pokecollect.designsystem.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -158,12 +159,42 @@ private val TypeFills = mapOf(
 
 fun typeFill(type: String): Color = TypeFills[type] ?: TypeFills.getValue("normal")
 
+/** The types that have a fill, in the games' order. */
+val typeFillNames: List<String> = TypeFills.keys.toList()
+
+/**
+ * How far a box stands off the page: its ink border and the offset of its solid shadow. Four
+ * levels replace the ~25 border/offset pairs the screens set by hand.
+ */
+enum class PokeElevation(val border: Dp, val offset: Dp) {
+    /** Tags, the tick box, the progress bar: drawn on the surface, no shadow. */
+    Flat(2.dp, 0.dp),
+
+    /** Chips, icon buttons, small buttons, rows. */
+    Raised(2.dp, 3.dp),
+
+    /** Text fields, large buttons, sections. */
+    Lifted(3.dp, 4.dp),
+
+    /** The progress card, the mic button, menus: the things that sit on top. */
+    High(3.dp, 5.dp),
+}
+
 object PokeShapes {
     val Tag = RoundedCornerShape(6.dp)
+
+    /** Tick boxes and tick marks: the caught box on a card, the Have mark in the Show menu. */
+    val Tick = RoundedCornerShape(8.dp)
     val Small = RoundedCornerShape(9.dp)
     val Medium = RoundedCornerShape(12.dp)
     val Large = RoundedCornerShape(14.dp)
     val Fab = RoundedCornerShape(22.dp)
+
+    /**
+     * Fully rounded ends, whatever the height: the progress bar. The same shape as Compose's
+     * [CircleShape] (50% corners), which is a circle only on a square box.
+     */
+    val Pill = CircleShape
 }
 
 /**
@@ -192,6 +223,10 @@ fun Modifier.brutal(
     .background(fill, shape)
     .border(border, PokeColors.Ink, shape)
 
+/** A [brutal] box at one of the named [PokeElevation] levels. */
+fun Modifier.brutal(fill: Color, shape: Shape, elevation: PokeElevation): Modifier =
+    brutal(fill, shape, border = elevation.border, offset = elevation.offset)
+
 @Composable
 fun spaceGroteskFontFamily(): FontFamily = FontFamily(
     Font(Res.font.space_grotesk_regular, FontWeight.Normal),
@@ -204,7 +239,6 @@ fun monoFontFamily(): FontFamily = FontFamily(
     Font(Res.font.jetbrains_mono_medium, FontWeight.Medium),
     Font(Res.font.jetbrains_mono_bold, FontWeight.Bold),
 )
-
 @Composable
 private fun pokeTypography(): Typography {
     val sg = spaceGroteskFontFamily()

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -172,7 +171,7 @@ private fun CaughtMark(filter: CaughtFilter) {
     when (filter) {
         CaughtFilter.All -> Box(Modifier.size(22.dp))
         CaughtFilter.Have -> Box(
-            Modifier.size(22.dp).brutal(PokeColors.Tertiary, RoundedCornerShape(6.dp), offset = 0.dp),
+            Modifier.size(22.dp).brutal(PokeColors.Tertiary, PokeShapes.Tick, offset = 0.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Check, contentDescription = null, tint = PokeColors.Ink, modifier = Modifier.size(16.dp))

@@ -286,7 +286,7 @@ private fun ProgressCard(caught: Int, total: Int) {
 
 @Composable
 private fun BrutalProgressBar(fraction: Float) {
-    val shape = RoundedCornerShape(50)
+    val shape = PokeShapes.Pill
     Box(
         Modifier
             .fillMaxWidth()

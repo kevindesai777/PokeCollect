@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -192,7 +191,7 @@ internal fun CaughtBox(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Box(
         modifier = Modifier
             .size(30.dp)
-            .brutal(if (checked) PokeColors.Tertiary else PokeColors.Surface, RoundedCornerShape(7.dp), offset = 0.dp)
+            .brutal(if (checked) PokeColors.Tertiary else PokeColors.Surface, PokeShapes.Tick, offset = 0.dp)
             .clickable { onCheckedChange(!checked) },
         contentAlignment = Alignment.Center,
     ) {

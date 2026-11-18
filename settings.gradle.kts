@@ -30,4 +30,5 @@ dependencyResolutionManagement {
 include(":androidApp")
 include(":shared")
 include(":designsystem")
+include(":catalog")
 include(":gemma_pack")
