@@ -33,7 +33,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.pixel.pokecollect.ui.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeColors
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.random.Random
 

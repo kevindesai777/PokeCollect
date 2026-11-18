@@ -62,11 +62,11 @@ import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
 import com.pixel.pokecollect.data.PokemonWithCollection
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.typeFill
 
 private val ScreenMargin = 20.dp
 

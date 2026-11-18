@@ -20,7 +20,7 @@ import com.pixel.pokecollect.ui.catcheffects.popLife
 import com.pixel.pokecollect.ui.catcheffects.progress
 import com.pixel.pokecollect.ui.catcheffects.puffs
 import com.pixel.pokecollect.ui.catcheffects.rockPath
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random

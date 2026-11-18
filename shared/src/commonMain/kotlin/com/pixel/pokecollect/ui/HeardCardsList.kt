@@ -24,13 +24,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
-import com.pixel.pokecollect.ui.theme.mutedColorOn
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.theme.mutedColorOn
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import com.pixel.pokecollect.voice.PickedBy
 
 @Composable

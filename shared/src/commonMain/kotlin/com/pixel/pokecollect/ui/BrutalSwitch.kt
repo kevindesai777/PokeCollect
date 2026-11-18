@@ -11,8 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.brutal
 
 private val TrackWidth = 52.dp
 private val TrackHeight = 30.dp

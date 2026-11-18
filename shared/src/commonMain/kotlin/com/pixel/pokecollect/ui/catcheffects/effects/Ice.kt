@@ -13,7 +13,7 @@ import com.pixel.pokecollect.ui.catcheffects.inkFill
 import com.pixel.pokecollect.ui.catcheffects.polar
 import com.pixel.pokecollect.ui.catcheffects.rockPath
 import com.pixel.pokecollect.ui.catcheffects.shaders.IceShader
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

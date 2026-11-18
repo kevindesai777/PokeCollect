@@ -1,6 +1,7 @@
-package com.pixel.pokecollect.ui.theme
+package com.pixel.pokecollect.designsystem.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -15,6 +16,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -23,16 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.itdeveapps.neubrutalism.theme.neuBorder
-import com.itdeveapps.neubrutalism.theme.neuShadow
-import com.pixel.pokecollect.settings.Appearance
 import org.jetbrains.compose.resources.Font
-import pokecollect.shared.generated.resources.Res
-import pokecollect.shared.generated.resources.jetbrains_mono_bold
-import pokecollect.shared.generated.resources.jetbrains_mono_medium
-import pokecollect.shared.generated.resources.space_grotesk_bold
-import pokecollect.shared.generated.resources.space_grotesk_medium
-import pokecollect.shared.generated.resources.space_grotesk_regular
+import pokecollect.designsystem.generated.resources.Res
+import pokecollect.designsystem.generated.resources.jetbrains_mono_bold
+import pokecollect.designsystem.generated.resources.jetbrains_mono_medium
+import pokecollect.designsystem.generated.resources.space_grotesk_bold
+import pokecollect.designsystem.generated.resources.space_grotesk_medium
+import pokecollect.designsystem.generated.resources.space_grotesk_regular
 
 /**
  * Dark mode keeps the ink black: borders, offset shadows and the saturated fills look the same in
@@ -166,20 +166,32 @@ object PokeShapes {
     val Fab = RoundedCornerShape(22.dp)
 }
 
-/** Neubrutalist box: solid offset shadow (no blur), fill, ink border. Pass offset = 0.dp for "pressed". */
+/**
+ * Neubrutalist box: solid offset shadow (no blur), fill, ink border. Pass offset = 0.dp for "pressed".
+ *
+ * The shadow is Compose's own drop shadow with no blur. (This used to come from the
+ * neubrutalism-compose-multiplatform library, which publishes no wasm build.)
+ */
 fun Modifier.brutal(
     fill: Color,
     shape: Shape,
     border: Dp = 2.dp,
     offset: Dp = 3.dp,
 ): Modifier = this
-    .then(if (offset > 0.dp) Modifier.neuShadow(shape, offset, offset, PokeColors.Ink) else Modifier)
+    .then(
+        if (offset > 0.dp) {
+            Modifier.dropShadow(shape) {
+                radius = 0f
+                this.offset = Offset(offset.toPx(), offset.toPx())
+                color = PokeColors.Ink
+            }
+        } else {
+            Modifier
+        }
+    )
     .background(fill, shape)
-    .neuBorder(border, PokeColors.Ink, shape)
+    .border(border, PokeColors.Ink, shape)
 
-// Fonts are bundled here rather than taken from the neubrutalism library: JitPack's rewritten
-// module metadata points the library's iOS resources at a URL that 404s, so they never reach the
-// app and loading them crashes.
 @Composable
 fun spaceGroteskFontFamily(): FontFamily = FontFamily(
     Font(Res.font.space_grotesk_regular, FontWeight.Normal),
@@ -211,14 +223,6 @@ private fun pokeTypography(): Typography {
         labelMedium = style(14, 18, FontWeight.Bold, 0.6),
         labelSmall = style(13, 16, FontWeight.Bold, 0.4),
     )
-}
-
-/** Whether [appearance] means dark right now: the person's choice, or the phone's setting for System. */
-@Composable
-fun Appearance.isDark(): Boolean = when (this) {
-    Appearance.System -> isSystemInDarkTheme()
-    Appearance.Light -> false
-    Appearance.Dark -> true
 }
 
 @Composable

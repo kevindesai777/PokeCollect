@@ -55,7 +55,8 @@ Pokémon and Pokémon character names are trademarks of Nintendo, Game Freak and
 
 ### Design and fonts
 
-- UI built on [neubrutalism-compose-multiplatform](https://github.com/tamtom/neubrutalism-compose-multiplatform) (MIT).
+- The neubrutalist look started on [neubrutalism-compose-multiplatform](https://github.com/tamtom/neubrutalism-compose-multiplatform) (MIT);
+  the app's own design system (`designsystem/`) draws it now.
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
   both under the SIL Open Font License 1.1 (see [`licenses/`](licenses)).
 

@@ -14,7 +14,7 @@ import com.pixel.pokecollect.ui.catcheffects.TAU
 import com.pixel.pokecollect.ui.catcheffects.inkFill
 import com.pixel.pokecollect.ui.catcheffects.popLife
 import com.pixel.pokecollect.ui.catcheffects.shaders.GhostShader
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin

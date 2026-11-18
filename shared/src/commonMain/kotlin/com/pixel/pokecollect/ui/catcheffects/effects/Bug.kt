@@ -18,7 +18,7 @@ import com.pixel.pokecollect.ui.catcheffects.easeOut
 import com.pixel.pokecollect.ui.catcheffects.inkFill
 import com.pixel.pokecollect.ui.catcheffects.lerp
 import com.pixel.pokecollect.ui.catcheffects.progress
-import com.pixel.pokecollect.ui.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeColors
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min

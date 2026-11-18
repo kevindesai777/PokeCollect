@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.pixel.pokecollect.ui.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp

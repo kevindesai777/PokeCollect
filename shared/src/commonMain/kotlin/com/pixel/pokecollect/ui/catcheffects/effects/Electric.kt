@@ -15,7 +15,7 @@ import com.pixel.pokecollect.ui.catcheffects.polar
 import com.pixel.pokecollect.ui.catcheffects.starPath
 import com.pixel.pokecollect.ui.catcheffects.taperPath
 import com.pixel.pokecollect.ui.catcheffects.zigzag
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin

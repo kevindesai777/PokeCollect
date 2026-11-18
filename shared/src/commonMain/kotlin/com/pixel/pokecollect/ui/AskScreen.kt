@@ -54,11 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.voice.rememberMicrophonePermission
 
 private val Suggestions = listOf(

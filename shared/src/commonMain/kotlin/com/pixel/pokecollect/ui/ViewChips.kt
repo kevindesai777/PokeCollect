@@ -35,12 +35,12 @@ import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
-import com.pixel.pokecollect.ui.theme.mutedColorOn
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.theme.mutedColorOn
 
 /**
  * Generation, Have / Missing and order on one line, each a [MenuChip]. Replaces the old

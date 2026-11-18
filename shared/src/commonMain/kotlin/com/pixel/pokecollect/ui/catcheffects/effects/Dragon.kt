@@ -23,8 +23,8 @@ import com.pixel.pokecollect.ui.catcheffects.polyline
 import com.pixel.pokecollect.ui.catcheffects.popLife
 import com.pixel.pokecollect.ui.catcheffects.progress
 import com.pixel.pokecollect.ui.catcheffects.starPath
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random

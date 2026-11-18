@@ -14,7 +14,7 @@ import com.pixel.pokecollect.ui.catcheffects.easeOut
 import com.pixel.pokecollect.ui.catcheffects.leaf
 import com.pixel.pokecollect.ui.catcheffects.progress
 import com.pixel.pokecollect.ui.catcheffects.slash
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random

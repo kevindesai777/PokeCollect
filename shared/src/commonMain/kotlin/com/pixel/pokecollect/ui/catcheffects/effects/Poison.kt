@@ -16,8 +16,8 @@ import com.pixel.pokecollect.ui.catcheffects.inkFill
 import com.pixel.pokecollect.ui.catcheffects.lerp
 import com.pixel.pokecollect.ui.catcheffects.polar
 import com.pixel.pokecollect.ui.catcheffects.progress
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random

@@ -60,11 +60,11 @@ import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCard
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCircle
 import com.pixel.pokecollect.ui.catcheffects.rememberCatchEffectPlayer
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.monoFontFamily
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.theme.typeFill
 
 /**
  * One card in a list: sprite or dex circle, name, generation, type chips, caught box. Ticking it

@@ -47,11 +47,11 @@ import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.settings.Appearance
 import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
+import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import kotlinx.coroutines.CancellationException
 import pokecollect.shared.generated.resources.Res
 
@@ -91,7 +91,6 @@ private val Credits = listOf(
         "Apache License 2.0.",
         "https://www.apache.org/licenses/LICENSE-2.0",
     ),
-    Credit("neubrutalism-compose-multiplatform", "MIT License.", "https://github.com/tamtom/neubrutalism-compose-multiplatform"),
 )
 
 /** Light or dark, catch animations, the fan-app disclaimer, what happens to your data, and the licences. */

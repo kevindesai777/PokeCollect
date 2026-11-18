@@ -15,8 +15,8 @@ import com.pixel.pokecollect.ui.catcheffects.leaf
 import com.pixel.pokecollect.ui.catcheffects.progress
 import com.pixel.pokecollect.ui.catcheffects.puffs
 import com.pixel.pokecollect.ui.catcheffects.taperPath
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

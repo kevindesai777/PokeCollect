@@ -12,7 +12,7 @@ import com.pixel.pokecollect.ui.catcheffects.circlePop
 import com.pixel.pokecollect.ui.catcheffects.easeOut
 import com.pixel.pokecollect.ui.catcheffects.polar
 import com.pixel.pokecollect.ui.catcheffects.progress
-import com.pixel.pokecollect.ui.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeColors
 import kotlin.math.PI
 import kotlin.random.Random
 

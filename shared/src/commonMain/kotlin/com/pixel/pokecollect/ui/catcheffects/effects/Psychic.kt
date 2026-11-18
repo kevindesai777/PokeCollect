@@ -9,8 +9,8 @@ import com.pixel.pokecollect.ui.catcheffects.ContentWarp
 import com.pixel.pokecollect.ui.catcheffects.EffectRun
 import com.pixel.pokecollect.ui.catcheffects.EffectTiming
 import com.pixel.pokecollect.ui.catcheffects.shaders.PsychicShader
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.typeFill
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.random.Random
 
 /**
