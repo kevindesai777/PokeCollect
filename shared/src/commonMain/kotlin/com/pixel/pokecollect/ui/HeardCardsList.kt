@@ -1,6 +1,5 @@
 package com.pixel.pokecollect.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
 import com.pixel.pokecollect.designsystem.components.PokeCollectDexCircle
+import com.pixel.pokecollect.designsystem.components.PokeCollectSuggestionChip
 import com.pixel.pokecollect.designsystem.components.dexLabel
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -90,19 +90,13 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
         }
         val others = item.alternatives.filter { it.pokemon.id != entry?.pokemon?.id }
         if ((item.needsCheck || entry == null) && others.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Or:", style = MaterialTheme.typography.labelLarge, color = onFill, modifier = Modifier.padding(top = 6.dp))
-                others.forEach { other ->
-                    Text(
-                        other.pokemon.name,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = PokeColors.OnSurface,
-                        modifier = Modifier
-                            .brutal(PokeColors.Surface, PokeShapes.Small)
-                            .clickable { onChoose(other.pokemon.id) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Or:", style = MaterialTheme.typography.labelLarge, color = onFill)
+                others.forEach { other -> PokeCollectSuggestionChip(other.pokemon.name, { onChoose(other.pokemon.id) }) }
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.pixel.pokecollect.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -44,6 +43,7 @@ import com.pixel.pokecollect.query.QueryIntent
 import com.pixel.pokecollect.designsystem.components.ProgressBarSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectSpinner
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
+import com.pixel.pokecollect.designsystem.components.PokeCollectSuggestionChip
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
@@ -57,8 +57,6 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.voice.rememberMicrophonePermission
 
@@ -136,16 +134,7 @@ fun AskScreen(
             if (state.answer == null && state.failure == null && cards == null && state.marked == null && !busy) {
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Suggestions.forEach { s ->
-                            Text(
-                                s,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                modifier = Modifier
-                                    .brutal(PokeColors.Surface, PokeShapes.Small)
-                                    .clickable { submit(s) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
+                        Suggestions.forEach { s -> PokeCollectSuggestionChip(s, { submit(s) }) }
                     }
                 }
             }
