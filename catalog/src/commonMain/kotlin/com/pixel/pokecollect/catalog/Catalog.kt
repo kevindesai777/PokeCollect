@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.catalog.components.ButtonsPage
+import com.pixel.pokecollect.catalog.components.IconButtonsPage
 import com.pixel.pokecollect.catalog.foundations.ColorsPage
 import com.pixel.pokecollect.catalog.foundations.ElevationPage
 import com.pixel.pokecollect.catalog.foundations.ShapesPage
@@ -53,9 +54,11 @@ enum class Page(val title: String, val group: String) {
     Type("Type", "Foundations"),
     Shapes("Shapes", "Foundations"),
     Elevation("Elevation", "Foundations"),
-    Buttons("Buttons", "Components");
+    Buttons("Buttons", "Components"),
+    IconButtons("Icon buttons", "Components");
 
-    val slug: String get() = name.lowercase()
+    /** The page name in kebab case: `#icon-buttons`. */
+    val slug: String get() = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "-").lowercase()
 
     companion object {
         fun fromSlug(slug: String): Page? = entries.firstOrNull { it.slug == slug }
@@ -101,6 +104,7 @@ fun Catalog(initialPage: Page, initialDark: Boolean?, onPageChange: (Page) -> Un
                             Page.Shapes -> ShapesPage()
                             Page.Elevation -> ElevationPage()
                             Page.Buttons -> ButtonsPage()
+                            Page.IconButtons -> IconButtonsPage()
                         }
                     }
                 }

@@ -4,7 +4,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +59,10 @@ import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
 import com.pixel.pokecollect.data.PokemonWithCollection
+import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.IconButtonStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectFab
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
@@ -130,7 +133,12 @@ fun CollectionScreen(
         }
 
         if (!empty) {
-            MicFab(onVoice, Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp))
+            PokeCollectFab(
+                Icons.Default.Mic,
+                "Say your cards",
+                onVoice,
+                Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp),
+            )
         }
     }
 }
@@ -142,12 +150,7 @@ private fun Title(onAbout: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("PokeCollect", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        Box(
-            Modifier.size(40.dp).brutal(PokeColors.Surface, PokeShapes.Small).clickable(onClick = onAbout),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Info, contentDescription = "About")
-        }
+        PokeCollectIconButton(Icons.Outlined.Info, "About", onAbout, size = IconButtonSize.Small)
     }
 }
 
@@ -190,9 +193,13 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onAsk: () 
             )
         }
         if (query.isNotEmpty()) {
-            Box(Modifier.size(36.dp).clickable { onQueryChange("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(22.dp))
-            }
+            PokeCollectIconButton(
+                Icons.Default.Close,
+                "Clear search",
+                { onQueryChange("") },
+                size = IconButtonSize.Small,
+                style = IconButtonStyle.Plain,
+            )
         }
         PokeCollectButton("Ask", onAsk, size = ButtonSize.Small)
     }
@@ -298,19 +305,6 @@ private fun BrutalProgressBar(fraction: Float) {
                     },
             )
         }
-    }
-}
-
-@Composable
-private fun MicFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(76.dp)
-            .brutal(PokeColors.Primary, PokeShapes.Fab, border = 3.dp, offset = 5.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Default.Mic, contentDescription = "Say your cards", modifier = Modifier.size(38.dp), tint = PokeColors.Ink)
     }
 }
 

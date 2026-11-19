@@ -1,12 +1,8 @@
 package com.pixel.pokecollect.designsystem.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -14,26 +10,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
-import com.pixel.pokecollect.designsystem.theme.contentColorOn
-import com.pixel.pokecollect.designsystem.theme.mutedColorOn
 
 /** How big a [PokeCollectButton] is: its height, text, icon, corners and elevation all follow. */
 enum class ButtonSize {
@@ -77,27 +66,13 @@ fun PokeCollectButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val sunk = pressed && enabled
-    val elevation = size.elevation
-    val fill = if (enabled) style.fill else PokeColors.Background
-    val content = if (enabled) contentColorOn(fill) else mutedColorOn(fill)
-    // Flat when disabled, so it can't pass for a Secondary button (white next to the page colour).
-    val shadow = if (sunk || !enabled) 0.dp else elevation.offset
+    val fill = style.fill
+    val content = pressableContentColor(fill, enabled)
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(size.height)
-            .offset { if (sunk) elevation.offset.roundToPx().let { IntOffset(it, it) } else IntOffset.Zero }
-            .brutal(fill, size.shape, border = elevation.border, offset = shadow)
-            .clickable(
-                interactionSource = interaction,
-                indication = null, // sinking is the feedback
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .pressableBox(fill, size.shape, size.elevation, enabled, onClick)
             .padding(horizontal = size.padding),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

@@ -54,12 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
+import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.IconButtonStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
-import com.pixel.pokecollect.designsystem.theme.contentColorOn
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.voice.rememberMicrophonePermission
 
@@ -186,12 +188,7 @@ fun AskScreen(
 @Composable
 internal fun TopBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(44.dp).brutal(PokeColors.Surface, PokeShapes.Small).clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-        }
+        PokeCollectIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = IconButtonSize.Small)
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         Row(
             modifier = Modifier
@@ -240,31 +237,21 @@ private fun QuestionField(
         }
         Spacer(Modifier.size(10.dp))
         // The mic turns into a stop button while listening: tap again when done.
-        val micFill = if (listening) PokeColors.Error else PokeColors.Surface
-        Box(
-            Modifier
-                .size(46.dp)
-                .brutal(micFill, PokeShapes.Small)
-                .clickable(enabled = enabled || listening, onClick = onMic),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                contentDescription = if (listening) "Done" else "Speak",
-                tint = contentColorOn(micFill),
-            )
-        }
+        PokeCollectIconButton(
+            if (listening) Icons.Default.Stop else Icons.Default.Mic,
+            if (listening) "Done" else "Speak",
+            onMic,
+            style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
+            enabled = enabled || listening,
+        )
         Spacer(Modifier.size(10.dp))
-        val sendFill = if (enabled) PokeColors.Primary else PokeColors.Background
-        Box(
-            Modifier
-                .size(46.dp)
-                .brutal(sendFill, PokeShapes.Small)
-                .clickable(enabled = enabled && value.isNotBlank(), onClick = onSubmit),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.ArrowUpward, contentDescription = "Ask", tint = contentColorOn(sendFill))
-        }
+        PokeCollectIconButton(
+            Icons.Default.ArrowUpward,
+            "Ask",
+            onSubmit,
+            style = IconButtonStyle.Primary,
+            enabled = enabled && value.isNotBlank(),
+        )
     }
 }
 
