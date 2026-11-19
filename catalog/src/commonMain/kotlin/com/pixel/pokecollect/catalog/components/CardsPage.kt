@@ -1,13 +1,10 @@
 package com.pixel.pokecollect.catalog.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -28,14 +25,12 @@ import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectSection
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeElevation
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 
 @Composable
@@ -92,7 +87,7 @@ internal fun CardsPage() {
             }
         }
     }
-    Section("In the app", "The progress bar is sketched here until it's a component.") {
+    Section("In the app") {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             PokeCollectCard(style = CardStyle.Feature) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +97,7 @@ internal fun CardsPage() {
                     }
                     PokeCollectTag("38%", style = TagStyle.Accent)
                 }
-                ProgressBarSketch(0.39f)
+                PokeCollectProgressBar(397f / 1025)
             }
             PokeCollectCard(style = CardStyle.Terminal) {
                 Text("UNDERSTOOD AS", style = MaterialTheme.typography.labelMedium, color = LocalMutedContentColor.current)
@@ -124,19 +119,6 @@ internal fun CardsPage() {
                 )
             }
         }
-    }
-}
-
-/** The progress bar, drawn by hand until it's a component. */
-@Composable
-private fun ProgressBarSketch(fraction: Float) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(20.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Pill, PokeElevation.Flat),
-    ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).brutal(PokeColors.Primary, PokeShapes.Pill, PokeElevation.Flat))
     }
 }
 

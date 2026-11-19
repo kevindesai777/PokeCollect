@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -22,8 +21,6 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
+import com.pixel.pokecollect.designsystem.components.ProgressBarSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectSpinner
+import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
@@ -265,9 +265,9 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                 } else {
                     Text(state.listening, style = mono)
                 }
-            state.thinking -> Busy("${state.modelName} is thinking…", mono)
-            delivering -> DeliveryStatus(state.delivery, state.modelName, mono, small, onRetryDownload, onConfirmDownload)
-            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> Busy("Loading ${state.modelName}…", mono)
+            state.thinking -> PokeCollectSpinner("${state.modelName} is thinking…")
+            delivering -> DeliveryStatus(state.delivery, state.modelName, small, onRetryDownload, onConfirmDownload)
+            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
                 failure.rawOutput?.takeIf { showRaw }?.let { Text(it, style = mono.copy(fontSize = 13.sp, lineHeight = 18.sp)) }
@@ -313,24 +313,18 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
 private fun DeliveryStatus(
     delivery: DeliveryState,
     modelName: String,
-    mono: TextStyle,
     small: TextStyle,
     onRetry: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     fun mb(bytes: Long) = bytes / 1_000_000
     when (delivery) {
-        DeliveryState.Checking, DeliveryState.Delivered -> Busy("Looking for $modelName…", mono)
+        DeliveryState.Checking, DeliveryState.Delivered -> PokeCollectSpinner("Looking for $modelName…")
         is DeliveryState.Downloading -> {
             val total = delivery.totalBytes
-            Busy(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…", mono)
+            PokeCollectSpinner(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…")
             if (total > 0) {
-                LinearProgressIndicator(
-                    progress = { (delivery.bytes.toFloat() / total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = PokeColors.Primary,
-                    trackColor = LocalMutedContentColor.current.copy(alpha = 0.3f),
-                )
+                PokeCollectProgressBar(delivery.bytes.toFloat() / total, size = ProgressBarSize.Small)
             }
             Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
         }
@@ -346,13 +340,5 @@ private fun DeliveryStatus(
             Text(delivery.reason, style = small)
             PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)
         }
-    }
-}
-
-@Composable
-internal fun Busy(text: String, style: androidx.compose.ui.text.TextStyle) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = PokeColors.Primary, strokeWidth = 2.5.dp)
-        Text(text, style = style.copy(fontSize = 15.sp))
     }
 }

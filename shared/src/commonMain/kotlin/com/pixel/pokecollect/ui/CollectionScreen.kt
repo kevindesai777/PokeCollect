@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
@@ -38,9 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +58,7 @@ import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.FieldAction
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -221,32 +218,7 @@ private fun ProgressCard(caught: Int, total: Int) {
             }
             PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent)
         }
-        BrutalProgressBar(fraction)
-    }
-}
-
-@Composable
-private fun BrutalProgressBar(fraction: Float) {
-    val shape = PokeShapes.Pill
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(20.dp)
-            .brutal(PokeColors.Surface, shape, border = 2.5.dp, offset = 0.dp)
-            .padding(2.5.dp),
-    ) {
-        if (fraction > 0f) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fraction)
-                    .background(PokeColors.Primary, RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
-                    .drawBehind {
-                        // Ink divider where the fill ends.
-                        drawLine(PokeColors.Ink, Offset(size.width, 0f), Offset(size.width, size.height), 2.5.dp.toPx())
-                    },
-            )
-        }
+        PokeCollectProgressBar(fraction)
     }
 }
 
