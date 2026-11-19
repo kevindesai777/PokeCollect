@@ -12,6 +12,10 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +24,7 @@ import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
@@ -66,16 +71,10 @@ internal fun TagsPage() {
             typeFillNames.forEach { PokeCollectTypeTag(it) }
         }
     }
-    Section("In the app", "The rows are sketched here until they're components.") {
+    Section("In the app", "The heard card is sketched here until it's a component.") {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Sketch(PokeColors.Surface) {
-                Text("Bulbasaur", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Gen 1", style = MaterialTheme.typography.labelLarge, color = PokeColors.OnSurfaceVariant)
-                    PokeCollectTypeTag("grass")
-                    PokeCollectTypeTag("poison")
-                }
-            }
+            var caught by remember { mutableStateOf(false) }
+            PokeCollectCardRow("Bulbasaur", 1, 1, listOf("grass", "poison"), caught, { caught = it })
             Sketch(PokeColors.Surface) {
                 Text("Eevee", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +96,7 @@ internal fun TagsPage() {
     }
 }
 
-/** A row drawn by hand around the specimens, until rows are components. */
+/** A heard card drawn by hand around the specimens, until it's a component. */
 @Composable
 private fun Sketch(fill: Color, content: @Composable () -> Unit) {
     Column(

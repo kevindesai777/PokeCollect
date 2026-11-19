@@ -28,6 +28,7 @@ import com.pixel.pokecollect.designsystem.components.CheckboxSize
 import com.pixel.pokecollect.designsystem.components.ChoiceMark
 import com.pixel.pokecollect.designsystem.components.MenuChoice
 import com.pixel.pokecollect.designsystem.components.MenuLayout
+import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
 import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
 import com.pixel.pokecollect.designsystem.components.PokeCollectMenuChip
 import com.pixel.pokecollect.designsystem.components.PokeCollectSegmentedControl
@@ -63,18 +64,12 @@ internal fun SelectionPage() {
     Section(
         "In a row",
         "Pass null for onCheckedChange and make the row toggleable instead: the whole row is the touch target, " +
-            "and a screen reader hears one checkbox named by the row's text. The switch works the same way. " +
-            "The rows are sketched here until they're components.",
+            "and a screen reader hears one checkbox named by the row's text. PokeCollectCardRow is built this way; " +
+            "the switch row is sketched here until it's a component.",
     ) {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             var caught by remember { mutableStateOf(false) }
-            RowSketch(Modifier.toggleable(caught, role = Role.Checkbox) { caught = it }) {
-                Column(Modifier.weight(1f)) {
-                    Text("Bulbasaur", style = MaterialTheme.typography.titleSmall)
-                    Text("Gen 1", style = MaterialTheme.typography.bodyMedium, color = PokeColors.OnSurfaceVariant)
-                }
-                PokeCollectCheckbox(caught, onCheckedChange = null)
-            }
+            PokeCollectCardRow("Bulbasaur", 1, 1, listOf("grass", "poison"), caught, { caught = it })
             var effects by remember { mutableStateOf(true) }
             RowSketch(Modifier.toggleable(effects, role = Role.Switch) { effects = it }) {
                 Column(Modifier.weight(1f)) {
@@ -149,7 +144,7 @@ internal fun SelectionPage() {
     }
 }
 
-/** A row drawn by hand, until rows are components. */
+/** A switch row drawn by hand, until it's a component. */
 @Composable
 private fun RowSketch(behaviour: Modifier, content: @Composable RowScope.() -> Unit) {
     Row(

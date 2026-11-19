@@ -25,13 +25,14 @@ import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
+import com.pixel.pokecollect.designsystem.components.PokeCollectDexCircle
+import com.pixel.pokecollect.designsystem.components.dexLabel
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.contentColorOn
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.designsystem.theme.mutedColorOn
-import com.pixel.pokecollect.designsystem.theme.typeFill
 import com.pixel.pokecollect.voice.PickedBy
 
 @Composable
@@ -66,7 +67,7 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
         ) {
             if (entry != null) {
                 val sprite by rememberSprite(entry.pokemon.id)
-                DexCircle(entry.pokemon.id, sprite, fill = typeFill(entry.pokemon.type1))
+                PokeCollectDexCircle(entry.pokemon.id, entry.pokemon.type1, filled = true, sprite = sprite)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

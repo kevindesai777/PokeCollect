@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.catalog.components.ButtonsPage
+import com.pixel.pokecollect.catalog.components.CardRowPage
 import com.pixel.pokecollect.catalog.components.CardsPage
 import com.pixel.pokecollect.catalog.components.IconButtonsPage
 import com.pixel.pokecollect.catalog.components.ProgressPage
@@ -65,7 +66,8 @@ enum class Page(val title: String, val group: String) {
     Cards("Cards and sections", "Components"),
     TextFields("Text fields", "Components"),
     Selection("Selection controls", "Components"),
-    Progress("Progress", "Components");
+    Progress("Progress", "Components"),
+    CardRow("Card row", "Components");
 
     /** The page name in kebab case: `#icon-buttons`. */
     val slug: String get() = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "-").lowercase()
@@ -120,6 +122,7 @@ fun Catalog(initialPage: Page, initialDark: Boolean?, onPageChange: (Page) -> Un
                             Page.TextFields -> TextFieldsPage()
                             Page.Selection -> SelectionPage()
                             Page.Progress -> ProgressPage()
+                            Page.CardRow -> CardRowPage()
                         }
                     }
                 }

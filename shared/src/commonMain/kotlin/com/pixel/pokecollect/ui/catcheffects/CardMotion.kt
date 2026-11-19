@@ -3,6 +3,7 @@ package com.pixel.pokecollect.ui.catcheffects
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.pixel.pokecollect.designsystem.components.CardRowPose
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -20,12 +21,7 @@ internal const val SETTLE_MS = 330
 internal const val POP_MS = 260
 
 /** Where the card is, where its shadow falls (both dp from rest), and its tilt in degrees. */
-@Immutable
-internal data class CardPose(val offset: Offset, val shadow: Offset, val rotation: Float = 0f) {
-    companion object {
-        val Rest = CardPose(Offset.Zero, Offset(SHADOW_DP, SHADOW_DP))
-    }
-}
+internal typealias CardPose = CardRowPose
 
 /**
  * How far the card is lifted toward the top left at [ms], dp. It rises to [liftDp] before the peak,

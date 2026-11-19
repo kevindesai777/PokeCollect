@@ -90,7 +90,7 @@ internal fun IconButtonsPage() {
             PokeCollectFab(Icons.Default.Mic, "Say your cards", {})
         }
     }
-    Section("In the app", "The top bar is sketched here until it's a component.") {
+    Section("In the app", "The screens build their top bars from a Small icon button, a title and a tag.") {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             Specimen("Top bar", "Small · Secondary", "Back on Ask and About; About on the collection.") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
