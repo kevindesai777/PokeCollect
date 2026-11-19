@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,15 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.components.FieldAction
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.IconButtonStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectFab
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
+import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
+import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.components.spec
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeElevation
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 
 @Composable
@@ -94,7 +90,7 @@ internal fun IconButtonsPage() {
             PokeCollectFab(Icons.Default.Mic, "Say your cards", {})
         }
     }
-    Section("In the app", "The fields and the top bar are sketched here until they're components.") {
+    Section("In the app", "The top bar is sketched here until it's a component.") {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             Specimen("Top bar", "Small · Secondary", "Back on Ask and About; About on the collection.") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -103,19 +99,14 @@ internal fun IconButtonsPage() {
                     PokeCollectIconButton(Icons.Outlined.Info, "About", {}, size = IconButtonSize.Small)
                 }
             }
-            Specimen("Search field", "Small · Plain", "Clear appears once there's text.") {
-                Field(height = 60) {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("pikachu", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    PokeCollectIconButton(Icons.Default.Close, "Clear search", {}, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
-                }
+            Specimen("Search field", "Small · Plain", "Clear appears once there's text. The field draws it.") {
+                PokeCollectTextField("pikachu", {}, "Find a card or ask", style = TextFieldStyle.Search)
             }
             Specimen("Question field", "Medium · Secondary and Primary", "The mic turns into Stop while it listens.") {
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    QuestionField("Ask, or name the cards you got", listening = false, empty = true)
-                    QuestionField("pikachu eevee", listening = false, empty = false)
-                    QuestionField("Listening…", listening = true, empty = false)
+                    QuestionField("", listening = false)
+                    QuestionField("pikachu eevee", listening = false)
+                    QuestionField("", listening = true)
                 }
             }
         }
@@ -123,37 +114,21 @@ internal fun IconButtonsPage() {
 }
 
 @Composable
-private fun QuestionField(text: String, listening: Boolean, empty: Boolean) {
-    Field(height = 64) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (empty) PokeColors.OnSurfaceVariant else PokeColors.OnSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(10.dp))
-        PokeCollectIconButton(
-            if (listening) Icons.Default.Stop else Icons.Default.Mic,
-            if (listening) "Done" else "Speak",
-            {},
-            style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
-        )
-        Spacer(Modifier.width(10.dp))
-        PokeCollectIconButton(Icons.Default.ArrowUpward, "Ask", {}, style = IconButtonStyle.Primary, enabled = !empty)
-    }
-}
-
-/** A text field's box, drawn by hand until fields are a component. */
-@Composable
-private fun Field(height: Int, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = height.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Medium, PokeElevation.Lifted)
-            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
+private fun QuestionField(text: String, listening: Boolean) {
+    PokeCollectTextField(
+        text,
+        {},
+        if (listening) "Listening…" else "Ask, or name the cards you got",
+        enabled = !listening,
+        actions = listOf(
+            FieldAction.Icon(
+                if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                if (listening) "Done" else "Speak",
+                {},
+                style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
+            ),
+            FieldAction.Icon(Icons.Default.ArrowUpward, "Ask", {}, IconButtonStyle.Primary, enabled = !listening && text.isNotBlank()),
+        ),
     )
 }
 

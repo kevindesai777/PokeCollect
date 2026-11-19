@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -24,13 +22,13 @@ import com.pixel.pokecollect.catalog.Section
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.FieldAction
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
+import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.spec
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeElevation
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 
 @Composable
@@ -104,26 +102,16 @@ internal fun ButtonsPage() {
             Specimen(
                 "In a field or a card",
                 "Small",
-                "Ask in the search bar; Try again on the model card. The field is sketched here until it's a " +
-                    "component.",
+                "Ask in the search field; Try again on the model card.",
             ) {
                 Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(60.dp)
-                            .brutal(PokeColors.Surface, PokeShapes.Medium, PokeElevation.Lifted)
-                            .padding(start = 18.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Find a card or ask",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = PokeColors.OnSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PokeCollectButton("Ask", {}, size = ButtonSize.Small)
-                    }
+                    PokeCollectTextField(
+                        "",
+                        {},
+                        "Find a card or ask",
+                        style = TextFieldStyle.Search,
+                        actions = listOf(FieldAction.Button("Ask") {}),
+                    )
                     PokeCollectCard(style = CardStyle.Terminal) {
                         Text(
                             "The model download failed. Try again.",

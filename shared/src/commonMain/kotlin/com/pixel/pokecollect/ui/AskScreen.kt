@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -18,9 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -39,13 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +52,9 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.FieldAction
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -203,47 +198,24 @@ private fun QuestionField(
     onSubmit: () -> Unit,
     onMic: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Medium, border = 3.dp, offset = 4.dp)
-            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text("Ask, or name the cards you got", style = MaterialTheme.typography.bodyLarge, color = PokeColors.OnSurfaceVariant)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = PokeColors.OnSurface),
-                cursorBrush = SolidColor(PokeColors.OnSurface),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.size(10.dp))
-        // The mic turns into a stop button while listening: tap again when done.
-        PokeCollectIconButton(
-            if (listening) Icons.Default.Stop else Icons.Default.Mic,
-            if (listening) "Done" else "Speak",
-            onMic,
-            style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
-            enabled = enabled || listening,
-        )
-        Spacer(Modifier.size(10.dp))
-        PokeCollectIconButton(
-            Icons.Default.ArrowUpward,
-            "Ask",
-            onSubmit,
-            style = IconButtonStyle.Primary,
-            enabled = enabled && value.isNotBlank(),
-        )
-    }
+    PokeCollectTextField(
+        value,
+        onValueChange,
+        "Ask, or name the cards you got",
+        enabled = enabled,
+        onSubmit = onSubmit,
+        actions = listOf(
+            // The mic turns into a stop button while listening: tap again when done.
+            FieldAction.Icon(
+                if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                if (listening) "Done" else "Speak",
+                onMic,
+                style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
+                enabled = enabled || listening,
+            ),
+            FieldAction.Icon(Icons.Default.ArrowUpward, "Ask", onSubmit, IconButtonStyle.Primary, enabled = enabled && value.isNotBlank()),
+        ),
+    )
 }
 
 /** The one dark block on screen: what was heard, what the model understood, or why it couldn't. */
