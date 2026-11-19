@@ -59,6 +59,7 @@ import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCard
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCircle
 import com.pixel.pokecollect.ui.catcheffects.rememberCatchEffectPlayer
+import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -121,7 +122,7 @@ internal fun PokemonRow(entry: PokemonWithCollection, onCaughtChange: (Boolean) 
                     color = PokeColors.OnSurfaceVariant,
                     modifier = Modifier.padding(end = 2.dp),
                 )
-                listOfNotNull(p.type1, p.type2).forEach { TypeChip(it) }
+                listOfNotNull(p.type1, p.type2).forEach { PokeCollectTypeTag(it) }
             }
         }
         CaughtBox(entry.caught, onCaughtChange)
@@ -173,18 +174,6 @@ internal fun DexCircle(id: Int, sprite: Sprite?, fill: Color?, modifier: Modifie
 }
 
 internal fun dexLabel(id: Int) = "#" + id.toString().padStart(3, '0')
-
-@Composable
-internal fun TypeChip(type: String) {
-    Text(
-        type.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = PokeColors.Ink,
-        modifier = Modifier
-            .brutal(typeFill(type), PokeShapes.Tag, offset = 0.dp)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
-}
 
 @Composable
 internal fun CaughtBox(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {

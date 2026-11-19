@@ -15,10 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -77,8 +78,8 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("heard \"${item.heard}\"", fontFamily = monoFontFamily(), fontSize = 13.sp, color = onFill)
-                    if (item.pickedBy == PickedBy.MODEL) Tag("MODEL", PokeColors.Secondary, Color.White)
-                    if (entry?.caught == true) Tag("HAVE IT", PokeColors.Tertiary, PokeColors.Ink)
+                    if (item.pickedBy == PickedBy.MODEL) PokeCollectTag("MODEL", style = TagStyle.Info)
+                    if (entry?.caught == true) PokeCollectTag("HAVE IT", style = TagStyle.Positive)
                 }
             }
             if (entry != null) CaughtBox(item.selected) { onToggle() }
@@ -113,16 +114,6 @@ internal fun MarkCaughtButton(count: Int, onClick: () -> Unit, modifier: Modifie
         ButtonSize.Large,
         icon = Icons.Default.Check,
         enabled = count > 0,
-    )
-}
-
-@Composable
-private fun Tag(text: String, fill: Color, onFill: Color) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelSmall,
-        color = onFill,
-        modifier = Modifier.brutal(fill, PokeShapes.Tag, offset = 0.dp).padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
 

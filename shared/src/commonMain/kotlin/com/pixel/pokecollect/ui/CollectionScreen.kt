@@ -59,6 +59,8 @@ import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
 import com.pixel.pokecollect.data.PokemonWithCollection
+import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.IconButtonStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectFab
@@ -270,14 +272,7 @@ private fun ProgressCard(caught: Int, total: Int) {
                     modifier = Modifier.alignByBaseline(),
                 )
             }
-            Text(
-                "${(fraction * 100).toInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = PokeColors.Ink,
-                modifier = Modifier
-                    .brutal(PokeColors.Primary, PokeShapes.Tag, offset = 0.dp)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent)
         }
         BrutalProgressBar(fraction)
     }

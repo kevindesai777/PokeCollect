@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
+import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.IconButtonStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
@@ -190,16 +191,7 @@ internal fun TopBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PokeCollectIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = IconButtonSize.Small)
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        Row(
-            modifier = Modifier
-                .brutal(PokeColors.Tertiary, PokeShapes.Tag, offset = 0.dp)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(Icons.Default.Memory, contentDescription = null, modifier = Modifier.size(16.dp), tint = PokeColors.Ink)
-            Text("On-device · no network", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = PokeColors.Ink)
-        }
+        PokeCollectTag("On-device · no network", style = TagStyle.Positive, icon = Icons.Default.Memory)
     }
 }
 
