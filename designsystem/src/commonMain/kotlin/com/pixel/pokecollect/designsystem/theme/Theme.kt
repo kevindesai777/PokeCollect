@@ -105,13 +105,27 @@ fun contentColorOn(fill: Color): Color = when (fill) {
     else -> PokeColors.Ink
 }
 
-/** Secondary text on [fill]; see [contentColorOn]. */
+/**
+ * Secondary text on [fill]; see [contentColorOn]. On blue it stays white: anything paler drops
+ * below 4.5:1.
+ */
 @Composable
 @ReadOnlyComposable
 fun mutedColorOn(fill: Color): Color = when (fill) {
     PokeColors.Background, PokeColors.Surface -> PokeColors.OnSurfaceVariant
+    PokeColors.Ink -> OnInkVariant
+    PokeColors.Secondary -> Color.White
     else -> PokeColors.InkVariant
 }
+
+/** Secondary text on black (about 11:1). */
+private val OnInkVariant = Color(0xFFBDBAB0)
+
+/**
+ * Secondary text and icons where they are: [PokeColors.OnSurfaceVariant] on the page, and what
+ * [mutedColorOn] gives inside a card. The partner of Material's `LocalContentColor`.
+ */
+val LocalMutedContentColor = staticCompositionLocalOf { Color.Unspecified }
 
 private fun materialColors(palette: PokePalette, dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
@@ -173,7 +187,7 @@ enum class PokeElevation(val border: Dp, val offset: Dp) {
     /** Chips, icon buttons, small buttons, rows. */
     Raised(2.dp, 3.dp),
 
-    /** Text fields, large buttons, sections. */
+    /** Text fields, large buttons, cards and sections. */
     Lifted(3.dp, 4.dp),
 
     /** The progress card, the mic button, menus: the things that sit on top. */
@@ -264,9 +278,13 @@ fun PokeCollectTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable
     val palette = if (dark) DarkPalette else LightPalette
     CompositionLocalProvider(LocalPokePalette provides palette) {
         MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = pokeTypography()) {
-            // Text and icons without a colour of their own: the theme's text colour. Content on a
-            // saturated fill sets its own (contentColorOn).
-            CompositionLocalProvider(LocalContentColor provides palette.onSurface, content = content)
+            // Text and icons without a colour of their own: the theme's text colour. Cards set their
+            // own; other content on a saturated fill sets its colour (contentColorOn).
+            CompositionLocalProvider(
+                LocalContentColor provides palette.onSurface,
+                LocalMutedContentColor provides palette.onSurfaceVariant,
+                content = content,
+            )
         }
     }
 }

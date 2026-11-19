@@ -18,12 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
+import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.spec
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -103,8 +104,8 @@ internal fun ButtonsPage() {
             Specimen(
                 "In a field or a card",
                 "Small",
-                "Ask in the search bar; Try again on the model card. The field and the card are sketched here " +
-                    "until they're components.",
+                "Ask in the search bar; Try again on the model card. The field is sketched here until it's a " +
+                    "component.",
             ) {
                 Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Row(
@@ -123,17 +124,10 @@ internal fun ButtonsPage() {
                         )
                         PokeCollectButton("Ask", {}, size = ButtonSize.Small)
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .brutal(PokeColors.Ink, PokeShapes.Large, PokeElevation.Lifted)
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
+                    PokeCollectCard(style = CardStyle.Terminal) {
                         Text(
                             "The model download failed. Try again.",
                             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = monoFontFamily()),
-                            color = Color.White,
                         )
                         PokeCollectButton("Try again", {}, size = ButtonSize.Small)
                     }

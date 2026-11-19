@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,7 +66,9 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectFab
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
+import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -249,26 +250,13 @@ private fun NothingInView(view: CardView, onShowAll: () -> Unit) {
 @Composable
 private fun ProgressCard(caught: Int, total: Int) {
     val fraction = if (total == 0) 0f else caught.toFloat() / total
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .brutal(PokeColors.Secondary, PokeShapes.Large, border = 3.dp, offset = 5.dp)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                Text(
-                    caught.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    modifier = Modifier.alignByBaseline(),
-                )
+                Text(caught.toString(), style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
                 Text(
                     " / ${total.withThousands()} caught",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
                     modifier = Modifier.alignByBaseline(),
                 )
             }

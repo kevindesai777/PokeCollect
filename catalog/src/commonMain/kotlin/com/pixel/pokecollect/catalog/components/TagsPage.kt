@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
@@ -64,7 +66,7 @@ internal fun TagsPage() {
             typeFillNames.forEach { PokeCollectTypeTag(it) }
         }
     }
-    Section("In the app", "The row and the card are sketched here until they're components.") {
+    Section("In the app", "The rows are sketched here until they're components.") {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Sketch(PokeColors.Surface) {
                 Text("Bulbasaur", style = MaterialTheme.typography.titleSmall)
@@ -85,9 +87,9 @@ internal fun TagsPage() {
                     PokeCollectTag("HAVE IT", style = TagStyle.Positive)
                 }
             }
-            Sketch(PokeColors.Secondary) {
+            PokeCollectCard(style = CardStyle.Feature) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("397 / 1,025 caught", style = MaterialTheme.typography.titleSmall, color = Color.White, modifier = Modifier.weight(1f))
+                    Text("397 / 1,025 caught", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     PokeCollectTag("38%", style = TagStyle.Accent)
                 }
             }
@@ -95,7 +97,7 @@ internal fun TagsPage() {
     }
 }
 
-/** A card drawn by hand around the specimens, until cards and rows are components. */
+/** A row drawn by hand around the specimens, until rows are components. */
 @Composable
 private fun Sketch(fill: Color, content: @Composable () -> Unit) {
     Column(

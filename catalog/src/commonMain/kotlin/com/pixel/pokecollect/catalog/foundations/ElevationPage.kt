@@ -96,6 +96,6 @@ private val PokeElevation.use: String
     get() = when (this) {
         PokeElevation.Flat -> "Tags, the tick box, the progress bar"
         PokeElevation.Raised -> "Chips, icon buttons, small buttons, rows"
-        PokeElevation.Lifted -> "Text fields, large buttons, sections"
+        PokeElevation.Lifted -> "Text fields, large buttons, cards and sections"
         PokeElevation.High -> "The progress card, the mic button, menus"
     }

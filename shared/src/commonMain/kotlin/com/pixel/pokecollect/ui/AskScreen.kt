@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
@@ -60,6 +58,9 @@ import com.pixel.pokecollect.designsystem.components.IconButtonStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
+import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -71,8 +72,6 @@ private val Suggestions = listOf(
     "How many fire types do I have?",
     "Show me the water cards from Gen 1",
 )
-
-internal val TerminalMuted = Color(0xFFBDBAB0)
 
 /** Ask a question or name the cards you got, typed or said. */
 @Composable
@@ -258,17 +257,12 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
     // Android: the model is still coming from Google Play, and nothing else is on screen yet.
     val delivering = state.delivery != DeliveryState.Delivered && state.modelStatus == ModelStatus.Loading &&
         answer == null && cards == null && failure == null && state.marked == null
-    val fill = if (failure != null) PokeColors.Caution else PokeColors.Ink
-    val onFill = if (failure != null) PokeColors.Ink else Color.White
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .brutal(fill, PokeShapes.Large, offset = 4.dp)
-            .clickable(enabled = rawOutput != null && state.listening == null) { showRaw = !showRaw }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    PokeCollectCard(
+        style = if (failure != null) CardStyle.Caution else CardStyle.Terminal,
+        onClick = if (rawOutput != null && state.listening == null) ({ showRaw = !showRaw }) else null,
     ) {
+        val muted = LocalMutedContentColor.current
         val label = when {
             state.listening != null -> "LISTENING · ${state.recognizerName}"
             failure != null -> "COULD NOT UNDERSTAND"
@@ -280,22 +274,22 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.listening != null) Box(Modifier.size(10.dp).background(PokeColors.Error, CircleShape))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (failure != null) PokeColors.Ink else TerminalMuted, modifier = Modifier.weight(1f))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.weight(1f))
             if (!state.thinking && state.listening == null) {
                 val timing = when {
                     answer != null -> if (answer.planned.usedModel) "${answer.planned.latency.inWholeMilliseconds} ms" else "no model needed"
                     cards != null -> cards.modelLatency?.let { "${it.inWholeMilliseconds} ms" } ?: "no model needed"
                     else -> null
                 }
-                timing?.let { Text(it, fontFamily = monoFontFamily(), fontSize = 13.sp, color = TerminalMuted) }
+                timing?.let { Text(it, fontFamily = monoFontFamily(), fontSize = 13.sp, color = muted) }
             }
         }
-        val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 19.sp, lineHeight = 27.sp, color = onFill)
+        val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 19.sp, lineHeight = 27.sp)
         val small = mono.copy(fontSize = 15.sp, lineHeight = 21.sp)
         when {
             state.listening != null ->
                 if (state.listening.isEmpty()) {
-                    Text("Ask a question, or say the cards you got. Tap the stop button when you're done.", style = small.copy(color = TerminalMuted))
+                    Text("Ask a question, or say the cards you got. Tap the stop button when you're done.", style = small.copy(color = muted))
                 } else {
                     Text(state.listening, style = mono)
                 }
@@ -336,7 +330,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
             state.modelStatus is ModelStatus.Unavailable -> Text(state.modelStatus.reason, style = small)
             else -> Text(
                 "Ask a question, or name the cards you got. ${state.modelName} turns it into a query; SQLite answers it.",
-                style = small.copy(color = TerminalMuted),
+                style = small.copy(color = muted),
             )
         }
     }
@@ -363,10 +357,10 @@ private fun DeliveryStatus(
                     progress = { (delivery.bytes.toFloat() / total).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                     color = PokeColors.Primary,
-                    trackColor = TerminalMuted.copy(alpha = 0.3f),
+                    trackColor = LocalMutedContentColor.current.copy(alpha = 0.3f),
                 )
             }
-            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = TerminalMuted))
+            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
         }
         is DeliveryState.WaitingForWifi -> {
             Text("$modelName (${mb(delivery.totalBytes)} MB) is waiting for Wi-Fi.", style = small)

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.settings.Appearance
 import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
+import com.pixel.pokecollect.designsystem.components.PokeCollectSection
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -121,17 +121,17 @@ fun AboutScreen(
     ) {
         item { TopBar("About", onBack) }
         item {
-            Section("Appearance") {
+            PokeCollectSection("Appearance") {
                 AppearancePicker(appearance, onAppearanceChange)
                 Text("System follows your phone's setting.", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant)
             }
         }
         // Android 12 and older don't play catch effects, so there's nothing to switch.
         if (catchEffectsSupported) {
-            item { Section("Motion") { CatchEffectsRow(catchEffects, onCatchEffectsChange) } }
+            item { PokeCollectSection("Motion") { CatchEffectsRow(catchEffects, onCatchEffectsChange) } }
         }
         item {
-            Section("Unofficial fan app") {
+            PokeCollectSection("Unofficial fan app") {
                 Body(
                     "PokeCollect is a free, unofficial fan app. It isn't affiliated with, endorsed or sponsored by " +
                         "Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. Pokémon and Pokémon character " +
@@ -140,7 +140,7 @@ fun AboutScreen(
             }
         }
         item {
-            Section("Your data") {
+            PokeCollectSection("Your data") {
                 Body(
                     "PokeCollect collects nothing. Your collection, your questions and your voice stay on this phone: " +
                         "speech is recognized on the device and the model runs on the device.",
@@ -151,12 +151,12 @@ fun AboutScreen(
             }
         }
         if (modelCredits.isNotEmpty()) {
-            item { Section("On-device model") { modelCredits.forEach { Link(it) } } }
+            item { PokeCollectSection("On-device model") { modelCredits.forEach { Link(it) } } }
         }
-        item { Section("Open source") { Credits.forEach { Link(it) } } }
+        item { PokeCollectSection("Open source") { Credits.forEach { Link(it) } } }
         if (bundledLicenses.isNotEmpty()) {
             item {
-                Section("Licence texts") {
+                PokeCollectSection("Licence texts") {
                     bundledLicenses.forEach { license -> LicenseRow(license.title) { openFile = license.file } }
                 }
             }
@@ -182,7 +182,7 @@ private fun LicenseTextScreen(license: LicenseText, onBack: () -> Unit) {
     ) {
         item { TopBar(license.title, onBack) }
         item {
-            Section(license.file) {
+            PokeCollectSection(license.file) {
                 text?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = monoFontFamily(), fontSize = 12.sp, lineHeight = 17.sp))
                 }
@@ -251,20 +251,6 @@ private fun LicenseRow(title: String, onClick: () -> Unit) {
     ) {
         Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Read", modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .brutal(PokeColors.Surface, PokeShapes.Large, offset = 4.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        content()
     }
 }
 
