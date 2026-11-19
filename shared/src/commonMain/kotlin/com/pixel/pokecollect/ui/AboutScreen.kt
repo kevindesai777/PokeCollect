@@ -3,24 +3,16 @@ package com.pixel.pokecollect.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -37,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -47,10 +38,9 @@ import com.pixel.pokecollect.settings.Appearance
 import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.components.PokeCollectSection
+import com.pixel.pokecollect.designsystem.components.PokeCollectSegmentedControl
+import com.pixel.pokecollect.designsystem.components.PokeCollectSwitch
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
-import com.pixel.pokecollect.designsystem.theme.contentColorOn
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import kotlinx.coroutines.CancellationException
 import pokecollect.shared.generated.resources.Res
@@ -122,7 +112,11 @@ fun AboutScreen(
         item { TopBar("About", onBack) }
         item {
             PokeCollectSection("Appearance") {
-                AppearancePicker(appearance, onAppearanceChange)
+                PokeCollectSegmentedControl(
+                    Appearance.entries.map { it.name },
+                    selected = appearance.ordinal,
+                    onSelect = { onAppearanceChange(Appearance.entries[it]) },
+                )
                 Text("System follows your phone's setting.", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant)
             }
         }
@@ -191,36 +185,6 @@ private fun LicenseTextScreen(license: LicenseText, onBack: () -> Unit) {
     }
 }
 
-/** System / Light / Dark as one segmented control; the chosen one is yellow. */
-@Composable
-private fun AppearancePicker(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Small)
-            .padding(2.dp) // inside the border
-            .clip(RoundedCornerShape(7.dp))
-            .selectableGroup(),
-    ) {
-        Appearance.entries.forEachIndexed { i, option ->
-            if (i > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(PokeColors.Ink))
-            val isSelected = option == selected
-            val fill = if (isSelected) PokeColors.Primary else PokeColors.Surface
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(fill)
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(option.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp), color = contentColorOn(fill))
-            }
-        }
-    }
-}
-
 /** Catch animations on or off. The whole row is one switch for touch and for screen readers. */
 @Composable
 private fun CatchEffectsRow(on: Boolean, onChange: (Boolean) -> Unit) {
@@ -238,7 +202,7 @@ private fun CatchEffectsRow(on: Boolean, onChange: (Boolean) -> Unit) {
                 color = PokeColors.OnSurfaceVariant,
             )
         }
-        BrutalSwitch(on)
+        PokeCollectSwitch(on, onCheckedChange = null)
     }
 }
 

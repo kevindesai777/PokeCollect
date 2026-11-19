@@ -1,6 +1,7 @@
 package com.pixel.pokecollect.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,6 +24,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
+import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -57,7 +60,7 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = entry != null, onClick = onToggle),
+            modifier = Modifier.fillMaxWidth().toggleable(item.selected, enabled = entry != null, role = Role.Checkbox) { onToggle() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -82,7 +85,7 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
                     if (entry?.caught == true) PokeCollectTag("HAVE IT", style = TagStyle.Positive)
                 }
             }
-            if (entry != null) CaughtBox(item.selected) { onToggle() }
+            if (entry != null) PokeCollectCheckbox(item.selected, onCheckedChange = null)
         }
         val others = item.alternatives.filter { it.pokemon.id != entry?.pokemon?.id }
         if ((item.needsCheck || entry == null) && others.isNotEmpty()) {

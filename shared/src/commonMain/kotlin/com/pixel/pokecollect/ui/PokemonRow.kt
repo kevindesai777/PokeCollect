@@ -4,7 +4,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +25,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +57,7 @@ import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCard
 import com.pixel.pokecollect.ui.catcheffects.catchEffectCircle
 import com.pixel.pokecollect.ui.catcheffects.rememberCatchEffectPlayer
+import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
 import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -67,7 +66,7 @@ import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.designsystem.theme.typeFill
 
 /**
- * One card in a list: sprite or dex circle, name, generation, type chips, caught box. Ticking it
+ * One card in a list: sprite or dex circle, name, generation, type tags, caught box. Ticking it
  * plays the catch effect for its type (ui/catcheffects), if that's on.
  */
 @Composable
@@ -85,7 +84,8 @@ internal fun PokemonRow(entry: PokemonWithCollection, onCaughtChange: (Boolean) 
         modifier = Modifier
             .fillMaxWidth()
             .catchEffectCard(effect, PokeColors.Surface, PokeShapes.Medium)
-            .clickable { onCaughtChange(!entry.caught) }
+            // One toggle for the whole row, so a screen reader hears one checkbox named by the card.
+            .toggleable(entry.caught, role = Role.Checkbox, onValueChange = onCaughtChange)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -125,7 +125,7 @@ internal fun PokemonRow(entry: PokemonWithCollection, onCaughtChange: (Boolean) 
                 listOfNotNull(p.type1, p.type2).forEach { PokeCollectTypeTag(it) }
             }
         }
-        CaughtBox(entry.caught, onCaughtChange)
+        PokeCollectCheckbox(entry.caught, onCheckedChange = null)
     }
 }
 
@@ -174,16 +174,3 @@ internal fun DexCircle(id: Int, sprite: Sprite?, fill: Color?, modifier: Modifie
 }
 
 internal fun dexLabel(id: Int) = "#" + id.toString().padStart(3, '0')
-
-@Composable
-internal fun CaughtBox(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .brutal(if (checked) PokeColors.Tertiary else PokeColors.Surface, PokeShapes.Tick, offset = 0.dp)
-            .clickable { onCheckedChange(!checked) },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (checked) Icon(Icons.Default.Check, contentDescription = "Caught", modifier = Modifier.size(22.dp), tint = PokeColors.Ink)
-    }
-}

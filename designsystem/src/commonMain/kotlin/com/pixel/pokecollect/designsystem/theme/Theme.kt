@@ -5,6 +5,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -209,6 +217,28 @@ object PokeShapes {
      * [CircleShape] (50% corners), which is a circle only on a square box.
      */
     val Pill = CircleShape
+}
+
+/**
+ * The shape just inside this shape's [border]: the corners shrink by the border's width, so a
+ * fill clipped to it meets the border's inner edge (a segmented control, a menu panel).
+ */
+internal fun RoundedCornerShape.inside(border: Dp): Shape = InsideShape(this, border)
+
+private class InsideShape(private val outer: RoundedCornerShape, private val border: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val inset = with(density) { border.toPx() }
+        fun CornerSize.inner() = CornerRadius((toPx(size, density) - inset).coerceAtLeast(0f))
+        return Outline.Rounded(
+            RoundRect(
+                rect = Rect(0f, 0f, size.width, size.height),
+                topLeft = outer.topStart.inner(),
+                topRight = outer.topEnd.inner(),
+                bottomRight = outer.bottomEnd.inner(),
+                bottomLeft = outer.bottomStart.inner(),
+            ),
+        )
+    }
 }
 
 /**
