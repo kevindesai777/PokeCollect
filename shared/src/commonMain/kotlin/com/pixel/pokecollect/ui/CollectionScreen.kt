@@ -62,6 +62,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.typeFill
@@ -232,7 +233,7 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
             Modifier
                 .rotate(-4f)
                 .size(92.dp)
-                .brutal(PokeColors.Highlight, PokeShapes.Large, border = 3.dp, offset = 5.dp),
+                .brutal(PokeColors.Highlight, PokeShapes.Large, PokeElevation.High),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Outlined.Style, contentDescription = null, modifier = Modifier.size(44.dp), tint = PokeColors.Ink)
