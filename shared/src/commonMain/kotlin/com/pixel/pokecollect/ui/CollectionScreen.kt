@@ -34,11 +34,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,10 +60,12 @@ import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
 import com.pixel.pokecollect.data.PokemonWithCollection
+import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.ButtonStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
-import com.pixel.pokecollect.designsystem.theme.contentColorOn
 import com.pixel.pokecollect.designsystem.theme.typeFill
 
 private val ScreenMargin = 20.dp
@@ -194,15 +194,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onAsk: () 
                 Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(22.dp))
             }
         }
-        Text(
-            "Ask",
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp),
-            color = PokeColors.Ink,
-            modifier = Modifier
-                .brutal(PokeColors.Primary, PokeShapes.Small, offset = 0.dp)
-                .clickable(onClick = onAsk)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+        PokeCollectButton("Ask", onAsk, size = ButtonSize.Small)
     }
 }
 
@@ -219,7 +211,7 @@ private fun NoMatch(query: String, onAsk: () -> Unit) {
             color = PokeColors.OnSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        BrutalButton("Ask about it", PokeColors.Primary, onAsk)
+        PokeCollectButton("Ask about it", onAsk, Modifier.width(240.dp), ButtonSize.Large)
     }
 }
 
@@ -240,7 +232,7 @@ private fun NothingInView(view: CardView, onShowAll: () -> Unit) {
         Text(body, style = MaterialTheme.typography.bodyMedium, color = PokeColors.OnSurfaceVariant)
         if (view.show != CaughtFilter.All) {
             Spacer(Modifier.height(4.dp))
-            BrutalButton("Show all cards", PokeColors.Primary, onShowAll)
+            PokeCollectButton("Show all cards", onShowAll, Modifier.width(240.dp), ButtonSize.Large)
         }
     }
 }
@@ -347,27 +339,9 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        BrutalButton("Say your cards", PokeColors.Primary, onVoice, icon = { Icon(Icons.Default.Mic, null, Modifier.size(22.dp)) })
+        PokeCollectButton("Say your cards", onVoice, Modifier.width(240.dp), ButtonSize.Large, icon = Icons.Default.Mic)
         Spacer(Modifier.height(14.dp))
-        BrutalButton("Add a card by name", PokeColors.Surface, onBrowse)
-    }
-}
-
-@Composable
-private fun BrutalButton(text: String, fill: Color, onClick: () -> Unit, icon: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier = Modifier
-            .width(240.dp)
-            .height(56.dp)
-            .brutal(fill, PokeShapes.Medium, border = 3.dp, offset = 4.dp)
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColorOn(fill)) {
-            icon?.invoke()
-            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 18.sp))
-        }
+        PokeCollectButton("Add a card by name", onBrowse, Modifier.width(240.dp), ButtonSize.Large, ButtonStyle.Secondary)
     }
 }
 

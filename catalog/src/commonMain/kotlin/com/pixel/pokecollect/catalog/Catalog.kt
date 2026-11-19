@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.catalog.components.ButtonsPage
 import com.pixel.pokecollect.catalog.foundations.ColorsPage
 import com.pixel.pokecollect.catalog.foundations.ElevationPage
 import com.pixel.pokecollect.catalog.foundations.ShapesPage
@@ -51,7 +52,8 @@ enum class Page(val title: String, val group: String) {
     Colours("Colours", "Foundations"),
     Type("Type", "Foundations"),
     Shapes("Shapes", "Foundations"),
-    Elevation("Elevation", "Foundations");
+    Elevation("Elevation", "Foundations"),
+    Buttons("Buttons", "Components");
 
     val slug: String get() = name.lowercase()
 
@@ -98,6 +100,7 @@ fun Catalog(initialPage: Page, initialDark: Boolean?, onPageChange: (Page) -> Un
                             Page.Type -> TypePage()
                             Page.Shapes -> ShapesPage()
                             Page.Elevation -> ElevationPage()
+                            Page.Buttons -> ButtonsPage()
                         }
                     }
                 }

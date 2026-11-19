@@ -15,7 +15,8 @@ A=(adb -s "$SERIAL")
 mkdir -p "$OUT"
 
 # The centre of the first node whose text or content-desc is exactly (or, with a trailing *,
-# starts with) the given value. Compose exposes semantics to uiautomator.
+# starts with) the given value. "desc=…" looks at content-desc only; "EditText" finds the first
+# text field (its placeholder isn't exposed). Compose exposes semantics to uiautomator.
 find_node() {
   "${A[@]}" shell uiautomator dump /sdcard/ui.xml >/dev/null
   "${A[@]}" shell cat /sdcard/ui.xml | python3 -I -c '
@@ -23,8 +24,14 @@ import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
 prefix = want.endswith("*")
 want = want.rstrip("*")
+desc_only = want.startswith("desc=")
+want = want.removeprefix("desc=")
 for n in ET.fromstring(sys.stdin.read()).iter("node"):
-    for v in (n.get("text", ""), n.get("content-desc", "")):
+    if want == "EditText" and n.get("class", "").endswith("EditText"):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        sys.exit(0)
+    for v in ((n.get("content-desc", ""),) if desc_only else (n.get("text", ""), n.get("content-desc", ""))):
         if (v.startswith(want) if prefix else v == want):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             print((x1 + x2) // 2, (y1 + y2) // 2)
@@ -39,6 +46,12 @@ tap() {
   # shellcheck disable=SC2086
   "${A[@]}" shell input tap $xy
   sleep "${2:-1.5}"
+}
+
+hide_keyboard() {
+  if "${A[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then
+    "${A[@]}" shell input keyevent BACK; sleep 1
+  fi
 }
 
 shot() {
@@ -57,9 +70,7 @@ screens() {  # screens <suffix>
   tap "Order: *";       shot "menu-order$s";      "${A[@]}" shell input keyevent BACK; sleep 1
   tap "Ask" 3;          shot "ask$s"
   # Close the keyboard first if it's up; Back on the Collection screen would leave the app.
-  if "${A[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then
-    "${A[@]}" shell input keyevent BACK; sleep 1
-  fi
+  hide_keyboard
   tap "Back"
   tap "About";          shot "about$s"
   # A drag that holds still before lifting, so nothing flings: the list moves by the same
@@ -70,6 +81,19 @@ screens() {  # screens <suffix>
   sleep 1
   shot "about-scrolled$s"
   "${A[@]}" shell input keyevent BACK; sleep 1.5  # the top bar has scrolled away
+  # A search with no match ("Ask about it"), then the same words sent from Ask: cards heard,
+  # "Mark 2 caught", and with both unticked "Nothing to add". Mark caught is never tapped.
+  tap "EditText" 1
+  "${A[@]}" shell input text "pikachu%seevee"; sleep 1.5
+  hide_keyboard
+  shot "search-nomatch$s"
+  tap "Ask about it" 3
+  tap "desc=Ask" 10  # send; the cards are matched without the model
+  hide_keyboard
+  shot "heard$s"
+  tap "Pikachu" 1; tap "Eevee" 1
+  shot "heard-none$s"
+  "${A[@]}" shell input keyevent BACK; sleep 1
 }
 
 appearance() {  # appearance System|Light|Dark

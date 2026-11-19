@@ -6,17 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -109,21 +106,14 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
 /** Nothing is written until the person taps this. */
 @Composable
 internal fun MarkCaughtButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val fill = if (count == 0) PokeColors.Background else PokeColors.Primary
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .brutal(fill, PokeShapes.Medium, border = 3.dp, offset = 4.dp)
-            .clickable(enabled = count > 0, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColorOn(fill)) {
-            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(if (count == 0) "Nothing to add" else "Mark $count caught", style = MaterialTheme.typography.labelLarge.copy(fontSize = 18.sp))
-        }
-    }
+    PokeCollectButton(
+        if (count == 0) "Nothing to add" else "Mark $count caught",
+        onClick,
+        modifier.fillMaxWidth(),
+        ButtonSize.Large,
+        icon = Icons.Default.Check,
+        enabled = count > 0,
+    )
 }
 
 @Composable

@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
+import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
@@ -389,30 +391,17 @@ private fun DeliveryStatus(
         }
         is DeliveryState.WaitingForWifi -> {
             Text("$modelName (${mb(delivery.totalBytes)} MB) is waiting for Wi-Fi.", style = small)
-            CardButton("Download on mobile data", onConfirm)
+            PokeCollectButton("Download on mobile data", onConfirm, size = ButtonSize.Small)
         }
         DeliveryState.NeedsConfirmation -> {
             Text("Google Play needs to confirm the $modelName download.", style = small)
-            CardButton("Continue", onConfirm)
+            PokeCollectButton("Continue", onConfirm, size = ButtonSize.Small)
         }
         is DeliveryState.Failed -> {
             Text(delivery.reason, style = small)
-            CardButton("Try again", onRetry)
+            PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)
         }
     }
-}
-
-@Composable
-private fun CardButton(text: String, onClick: () -> Unit) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = PokeColors.Ink,
-        modifier = Modifier
-            .brutal(PokeColors.Primary, PokeShapes.Small)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    )
 }
 
 @Composable
