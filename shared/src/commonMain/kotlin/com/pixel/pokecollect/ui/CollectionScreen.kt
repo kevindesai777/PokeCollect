@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -58,13 +55,11 @@ import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.FieldAction
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconTile
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeElevation
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.typeFill
 
 private val ScreenMargin = 20.dp
@@ -229,15 +224,7 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 36.dp, start = 24.dp, end = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .rotate(-4f)
-                .size(92.dp)
-                .brutal(PokeColors.Highlight, PokeShapes.Large, PokeElevation.High),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Style, contentDescription = null, modifier = Modifier.size(44.dp), tint = PokeColors.Ink)
-        }
+        PokeCollectIconTile(Icons.Outlined.Style)
         Spacer(Modifier.height(22.dp))
         Text("Start your collection", style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp))
         Spacer(Modifier.height(10.dp))

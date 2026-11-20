@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +25,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconTile
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectSection
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
@@ -37,8 +41,8 @@ import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 internal fun CardsPage() {
     PageIntro(
         "Cards and sections",
-        "A card is a box of content, full width, with Large corners. Its children stack 12 dp apart. Text inside " +
-            "takes the card's colours, so a screen never sets a colour on a card's text.",
+        "A card is a box of content, full width. Its children stack 12 dp apart. Text inside takes the card's " +
+            "colours, so a screen never sets a colour on a card's text.",
     )
     Section(
         "Styles",
@@ -56,6 +60,24 @@ internal fun CardsPage() {
                         Text("Title", style = MaterialTheme.typography.titleSmall)
                         Text(style.sample, style = MaterialTheme.typography.bodyMedium, color = LocalMutedContentColor.current)
                     }
+                }
+            }
+        }
+    }
+    Section(
+        "Sizes",
+        "Large, the default, is a block on its own: Large corners and the style's elevation. Small is one of a " +
+            "list, with Medium corners and Raised whatever the style.",
+    ) {
+        Specimen("Small", "Medium corners · Raised · 16 × 12 dp", "Each name heard on Ask: Plain when sure, Caution when it needs a check.") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PokeCollectCard(size = CardSize.Small) {
+                    Text("Pikachu", style = MaterialTheme.typography.titleSmall)
+                    Text("heard \"pikachu\"", style = MaterialTheme.typography.bodyMedium, color = LocalMutedContentColor.current)
+                }
+                PokeCollectCard(style = CardStyle.Caution, size = CardSize.Small) {
+                    Text("Not sure", style = MaterialTheme.typography.titleSmall)
+                    Text("heard \"nido\"", style = MaterialTheme.typography.bodyMedium, color = LocalMutedContentColor.current)
                 }
             }
         }
@@ -85,6 +107,15 @@ internal fun CardsPage() {
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily()),
                 )
             }
+        }
+    }
+    Section(
+        "Icon tile",
+        "PokeCollectIconTile: one icon on a tilted pink tile, the picture at the top of an empty screen. It's " +
+            "decorative, so screen readers skip it; the text under it says what it means.",
+    ) {
+        Specimen("PokeCollectIconTile", "Highlight · High · 92 dp · −4°", "The empty collection.") {
+            PokeCollectIconTile(Icons.Outlined.Style, Modifier.padding(8.dp))
         }
     }
     Section("In the app") {

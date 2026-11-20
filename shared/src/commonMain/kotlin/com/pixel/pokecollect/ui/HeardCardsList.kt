@@ -22,17 +22,16 @@ import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.CardSize
+import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
 import com.pixel.pokecollect.designsystem.components.PokeCollectDexCircle
 import com.pixel.pokecollect.designsystem.components.PokeCollectSuggestionChip
 import com.pixel.pokecollect.designsystem.components.dexLabel
-import com.pixel.pokecollect.designsystem.theme.PokeColors
-import com.pixel.pokecollect.designsystem.theme.PokeShapes
-import com.pixel.pokecollect.designsystem.theme.brutal
-import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
-import com.pixel.pokecollect.designsystem.theme.mutedColorOn
 import com.pixel.pokecollect.voice.PickedBy
 
 @Composable
@@ -51,14 +50,9 @@ internal fun HeardCardsSummary(cards: HeardCards) {
 @Composable
 internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: Int) -> Unit) {
     val entry = item.entry
-    val fill = if (item.needsCheck || entry == null) PokeColors.Caution else PokeColors.Surface
-    val onFill = contentColorOn(fill)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .brutal(fill, PokeShapes.Medium)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    PokeCollectCard(
+        style = if (item.needsCheck || entry == null) CardStyle.Caution else CardStyle.Plain,
+        size = CardSize.Small,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().toggleable(item.selected, enabled = entry != null, role = Role.Checkbox) { onToggle() },
@@ -71,9 +65,9 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(entry?.pokemon?.name ?: "Not sure", style = MaterialTheme.typography.titleSmall, color = onFill)
+                    Text(entry?.pokemon?.name ?: "Not sure", style = MaterialTheme.typography.titleSmall)
                     if (entry != null) {
-                        Text(dexLabel(entry.pokemon.id), fontFamily = monoFontFamily(), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = mutedColorOn(fill))
+                        Text(dexLabel(entry.pokemon.id), fontFamily = monoFontFamily(), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalMutedContentColor.current)
                     }
                 }
                 FlowRow(
@@ -81,7 +75,7 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("heard \"${item.heard}\"", fontFamily = monoFontFamily(), fontSize = 13.sp, color = onFill)
+                    Text("heard \"${item.heard}\"", fontFamily = monoFontFamily(), fontSize = 13.sp)
                     if (item.pickedBy == PickedBy.MODEL) PokeCollectTag("MODEL", style = TagStyle.Info)
                     if (entry?.caught == true) PokeCollectTag("HAVE IT", style = TagStyle.Positive)
                 }
@@ -95,7 +89,7 @@ internal fun HeardRow(item: HeardItem, onToggle: () -> Unit, onChoose: (cardId: 
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Or:", style = MaterialTheme.typography.labelLarge, color = onFill)
+                Text("Or:", style = MaterialTheme.typography.labelLarge)
                 others.forEach { other -> PokeCollectSuggestionChip(other.pokemon.name, { onChoose(other.pokemon.id) }) }
             }
         }

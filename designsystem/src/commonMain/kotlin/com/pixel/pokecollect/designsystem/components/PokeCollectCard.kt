@@ -39,6 +39,18 @@ enum class CardStyle {
     Caution,
 }
 
+/** How big a [PokeCollectCard] is. */
+enum class CardSize {
+    /**
+     * One of a list: Medium corners, Raised, 16 × 12 dp inside, whatever the style. Each name
+     * heard on Ask.
+     */
+    Small,
+
+    /** A block on its own: Large corners, and the style's elevation and room inside. */
+    Large,
+}
+
 /**
  * A box of content, full width. Its children stack 12 dp apart.
  *
@@ -50,23 +62,27 @@ enum class CardStyle {
 fun PokeCollectCard(
     modifier: Modifier = Modifier,
     style: CardStyle = CardStyle.Plain,
+    size: CardSize = CardSize.Large,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fill = style.fill
-    val elevation = style.elevation
+    val small = size == CardSize.Small
+    val shape = if (small) PokeShapes.Medium else PokeShapes.Large
+    val elevation = if (small) PokeElevation.Raised else style.elevation
+    val padding = if (small) PaddingValues(horizontal = 16.dp, vertical = 12.dp) else style.padding
     val box = modifier.fillMaxWidth().let {
         if (onClick != null) {
-            it.pressableBox(fill, PokeShapes.Large, elevation, enabled = true, onClick)
+            it.pressableBox(fill, shape, elevation, enabled = true, onClick)
         } else {
-            it.brutal(fill, PokeShapes.Large, elevation)
+            it.brutal(fill, shape, elevation)
         }
     }
     CompositionLocalProvider(
         LocalContentColor provides contentColorOn(fill),
         LocalMutedContentColor provides mutedColorOn(fill),
     ) {
-        Column(box.padding(style.padding), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(box.padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
@@ -97,6 +113,6 @@ private val CardStyle.fill: Color
 private val CardStyle.elevation: PokeElevation
     get() = if (this == CardStyle.Feature) PokeElevation.High else PokeElevation.Lifted
 
-/** High cards get more room at the sides. */
+/** A Large card's room inside: High cards get more at the sides. */
 private val CardStyle.padding: PaddingValues
     get() = if (this == CardStyle.Feature) PaddingValues(horizontal = 20.dp, vertical = 16.dp) else PaddingValues(16.dp)
