@@ -16,9 +16,9 @@ import com.pixel.pokecollect.ui.AskViewModel
 import com.pixel.pokecollect.ui.CollectionScreen
 import com.pixel.pokecollect.ui.CollectionViewModel
 import com.pixel.pokecollect.ui.SettingsViewModel
-import com.pixel.pokecollect.ui.catcheffects.LocalCatchEffects
-import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
-import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
+import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
+import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
+import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.ui.theme.SystemAppearance
 import com.pixel.pokecollect.ui.theme.isDark

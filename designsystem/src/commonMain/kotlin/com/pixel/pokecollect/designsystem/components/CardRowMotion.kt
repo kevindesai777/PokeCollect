@@ -35,9 +35,10 @@ data class CardRowPose(val offset: Offset, val shadow: Offset, val rotation: Flo
 }
 
 /**
- * What an animation may do to a [PokeCollectCardRow]: the app's catch effects. The row still draws
- * itself; the motion only says, frame by frame, where the card is, what colour it is, how big the
- * circle is, and what to draw behind and over the content. It can't change anything else.
+ * What an animation may do to a [PokeCollectCardRow]: the catch effects
+ * (`rememberCatchEffectPlayer`). The row still draws itself; the motion only says, frame by frame,
+ * where the card is, what colour it is, how big the circle is, and what to draw behind and over
+ * the content. It can't change anything else.
  *
  * The row reads the per-frame values only in draw and layer lambdas, so a playing motion redraws
  * the row without recomposing it. [isPlaying] and [circleFilled] are read in composition: they

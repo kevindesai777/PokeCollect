@@ -59,8 +59,8 @@ fun dexLabel(number: Int): String = "#" + number.toString().padStart(3, '0')
  * named by the row's text.
  *
  * With a [sprite], the circle shows it and the number moves next to the name. [types] are one or
- * two type names; the first fills the circle once the card is [caught]. A [motion] (the app's catch
- * effects) may move and draw on the row while it plays.
+ * two type names; the first fills the circle once the card is [caught]. A [motion] (the catch
+ * effects, `rememberCatchEffectPlayer`) may move and draw on the row while it plays.
  */
 @Composable
 fun PokeCollectCardRow(

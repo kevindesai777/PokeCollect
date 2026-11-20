@@ -3,12 +3,12 @@ package com.pixel.pokecollect.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import com.pixel.pokecollect.data.PokemonWithCollection
+import com.pixel.pokecollect.designsystem.catcheffects.rememberCatchEffectPlayer
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
-import com.pixel.pokecollect.ui.catcheffects.rememberCatchEffectPlayer
 
 /**
  * One card in a list, as the design system's card row. Ticking it plays the catch effect for its
- * type (ui/catcheffects), if that's on: the effect player is the row's motion.
+ * type (the design system's catcheffects), if that's on: the effect player is the row's motion.
  */
 @Composable
 internal fun PokemonRow(entry: PokemonWithCollection, onCaughtChange: (Boolean) -> Unit) {

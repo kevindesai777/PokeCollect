@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.catalog.animations.CatchEffectsPage
+import com.pixel.pokecollect.catalog.animations.FrameTimesPage
 import com.pixel.pokecollect.catalog.components.ButtonsPage
 import com.pixel.pokecollect.catalog.components.CardRowPage
 import com.pixel.pokecollect.catalog.components.CardsPage
@@ -47,6 +50,7 @@ import com.pixel.pokecollect.catalog.foundations.ColorsPage
 import com.pixel.pokecollect.catalog.foundations.ElevationPage
 import com.pixel.pokecollect.catalog.foundations.ShapesPage
 import com.pixel.pokecollect.catalog.foundations.TypePage
+import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
@@ -67,7 +71,9 @@ enum class Page(val title: String, val group: String) {
     TextFields("Text fields", "Components"),
     Selection("Selection controls", "Components"),
     Progress("Progress", "Components"),
-    CardRow("Card row", "Components");
+    CardRow("Card row", "Components"),
+    CatchEffects("Catch effects", "Animations"),
+    FrameTimes("Frame times", "Animations");
 
     /** The page name in kebab case: `#icon-buttons`. */
     val slug: String get() = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "-").lowercase()
@@ -110,23 +116,34 @@ fun Catalog(initialPage: Page, initialDark: Boolean?, onPageChange: (Page) -> Un
                             onPageChange(it)
                         }
                         Spacer(Modifier.height(4.dp))
-                        when (page) {
-                            Page.Colours -> ColorsPage()
-                            Page.Type -> TypePage()
-                            Page.Shapes -> ShapesPage()
-                            Page.Elevation -> ElevationPage()
-                            Page.Buttons -> ButtonsPage()
-                            Page.IconButtons -> IconButtonsPage()
-                            Page.Tags -> TagsPage()
-                            Page.Cards -> CardsPage()
-                            Page.TextFields -> TextFieldsPage()
-                            Page.Selection -> SelectionPage()
-                            Page.Progress -> ProgressPage()
-                            Page.CardRow -> CardRowPage()
-                        }
+                        // Catch effects play on every page that has a card row; the web has no
+                        // reduced-motion check (Kevin, 2026-11-19).
+                        CompositionLocalProvider(LocalCatchEffects provides true) { PageContent(page) }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PageContent(page: Page) {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        when (page) {
+            Page.Colours -> ColorsPage()
+            Page.Type -> TypePage()
+            Page.Shapes -> ShapesPage()
+            Page.Elevation -> ElevationPage()
+            Page.Buttons -> ButtonsPage()
+            Page.IconButtons -> IconButtonsPage()
+            Page.Tags -> TagsPage()
+            Page.Cards -> CardsPage()
+            Page.TextFields -> TextFieldsPage()
+            Page.Selection -> SelectionPage()
+            Page.Progress -> ProgressPage()
+            Page.CardRow -> CardRowPage()
+            Page.CatchEffects -> CatchEffectsPage()
+            Page.FrameTimes -> FrameTimesPage()
         }
     }
 }

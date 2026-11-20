@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.catcheffects.rememberCatchEffectPlayer
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
 import com.pixel.pokecollect.designsystem.components.PokeCollectDexCircle
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -76,14 +80,26 @@ internal fun CardRowPage() {
     }
     Section(
         "Motion",
-        "A row can take a CardRowMotion: the app's catch effects. The row still draws itself; the motion says, " +
-            "frame by frame, where the card is, its fill, the circle's size, and what to draw behind and over " +
-            "the content. The effects move into the design system later, and then play here too.",
+        "A row can take a CardRowMotion: the catch effects. The row still draws itself; the motion says, frame " +
+            "by frame, where the card is, its fill, the circle's size, and what to draw behind and over the " +
+            "content. Tick this one. All 18 are under Animations.",
     ) {
-        Text(
-            "PokeCollectCardRow(…, motion = rememberCatchEffectPlayer(…))",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFontFamily()),
-            color = PokeColors.OnSurfaceVariant,
-        )
+        var caught by remember { mutableStateOf(false) }
+        Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PokeCollectCardRow(
+                name = "Charmander",
+                number = 4,
+                generation = 1,
+                types = listOf("fire"),
+                caught = caught,
+                onCaughtChange = { caught = it },
+                motion = rememberCatchEffectPlayer(4, caught, "fire", null),
+            )
+            Text(
+                "PokeCollectCardRow(…, motion = rememberCatchEffectPlayer(id, caught, type1, type2))",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFontFamily()),
+                color = PokeColors.OnSurfaceVariant,
+            )
+        }
     }
 }

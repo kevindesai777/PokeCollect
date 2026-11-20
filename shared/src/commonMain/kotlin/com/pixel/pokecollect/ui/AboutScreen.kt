@@ -34,14 +34,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pixel.pokecollect.settings.Appearance
-import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
-import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
+import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
+import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.components.PokeCollectSection
 import com.pixel.pokecollect.designsystem.components.PokeCollectSegmentedControl
 import com.pixel.pokecollect.designsystem.components.PokeCollectSwitch
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
+import com.pixel.pokecollect.settings.Appearance
 import kotlinx.coroutines.CancellationException
 import pokecollect.shared.generated.resources.Res
 
