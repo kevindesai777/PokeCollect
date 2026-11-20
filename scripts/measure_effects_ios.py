@@ -51,7 +51,7 @@ TYPES = ("normal fire water electric grass ice fighting poison ground flying psy
          "dragon dark steel fairy").split()
 VSYNC_MS = 1000 / 60  # the iPhone 16e's display
 LATE_MS = VSYNC_MS * 1.5
-EFFECTS = ROOT / "shared/src/commonMain/kotlin/com/pixel/pokecollect/ui/catcheffects"
+EFFECTS = ROOT / "designsystem/src/commonMain/kotlin/com/pixel/pokecollect/designsystem/catcheffects"
 # A play's first frame comes about 120 ms before its effect starts (the tap's own redraw, the write,
 # the recomposition), and the app can redraw for other reasons after the effect: frames later than
 # this past the first one, plus the effect's end, aren't the effect's.

@@ -24,12 +24,11 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
-        maven("https://jitpack.io") {
-            content { includeGroupAndSubgroups("com.github.tamtom") }
-        }
     }
 }
 
 include(":androidApp")
 include(":shared")
+include(":designsystem")
+include(":catalog")
 include(":gemma_pack")

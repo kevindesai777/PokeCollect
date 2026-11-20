@@ -1,12 +1,8 @@
 package com.pixel.pokecollect.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -15,13 +11,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.pixel.pokecollect.designsystem.components.Sprite
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import pokecollect.shared.generated.resources.Res
-import kotlin.math.min
-import kotlin.math.roundToInt
-
-/** A sprite plus the bounding box of its visible pixels (classic sprites carry lots of transparent padding). */
-class Sprite(val bitmap: ImageBitmap, val contentOffset: IntOffset, val contentSize: IntSize)
 
 /**
  * Sprites are bundled resources (files/sprites/{id}.png, fetched by scripts/fetch_sprites.py).
@@ -64,22 +56,3 @@ private object SpriteCache {
 @Composable
 fun rememberSprite(id: Int): State<Sprite?> =
     produceState<Sprite?>(initialValue = null, id) { value = SpriteCache.get(id) }
-
-/** Draws the sprite's visible area scaled to fit, centred, with crisp (nearest-neighbour) pixels. */
-@Composable
-fun SpriteImage(sprite: Sprite, modifier: Modifier = Modifier, colorFilter: ColorFilter? = null) {
-    Canvas(modifier) {
-        val src = sprite.contentSize
-        val scale = min(size.width / src.width, size.height / src.height)
-        val dst = IntSize((src.width * scale).roundToInt(), (src.height * scale).roundToInt())
-        drawImage(
-            image = sprite.bitmap,
-            srcOffset = sprite.contentOffset,
-            srcSize = src,
-            dstOffset = IntOffset(((size.width - dst.width) / 2).roundToInt(), ((size.height - dst.height) / 2).roundToInt()),
-            dstSize = dst,
-            colorFilter = colorFilter,
-            filterQuality = FilterQuality.None,
-        )
-    }
-}

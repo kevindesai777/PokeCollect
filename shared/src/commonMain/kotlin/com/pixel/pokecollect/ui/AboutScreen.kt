@@ -3,25 +3,16 @@ package com.pixel.pokecollect.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -38,20 +29,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
+import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
+import com.pixel.pokecollect.designsystem.components.PokeCollectSection
+import com.pixel.pokecollect.designsystem.components.PokeCollectSegmentedControl
+import com.pixel.pokecollect.designsystem.components.PokeCollectSwitch
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.settings.Appearance
-import com.pixel.pokecollect.ui.catcheffects.catchEffectsSupported
-import com.pixel.pokecollect.ui.catcheffects.rememberSystemReducedMotion
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
 import kotlinx.coroutines.CancellationException
 import pokecollect.shared.generated.resources.Res
 
@@ -91,7 +81,6 @@ private val Credits = listOf(
         "Apache License 2.0.",
         "https://www.apache.org/licenses/LICENSE-2.0",
     ),
-    Credit("neubrutalism-compose-multiplatform", "MIT License.", "https://github.com/tamtom/neubrutalism-compose-multiplatform"),
 )
 
 /** Light or dark, catch animations, the fan-app disclaimer, what happens to your data, and the licences. */
@@ -122,17 +111,21 @@ fun AboutScreen(
     ) {
         item { TopBar("About", onBack) }
         item {
-            Section("Appearance") {
-                AppearancePicker(appearance, onAppearanceChange)
+            PokeCollectSection("Appearance") {
+                PokeCollectSegmentedControl(
+                    Appearance.entries.map { it.name },
+                    selected = appearance.ordinal,
+                    onSelect = { onAppearanceChange(Appearance.entries[it]) },
+                )
                 Text("System follows your phone's setting.", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant)
             }
         }
         // Android 12 and older don't play catch effects, so there's nothing to switch.
         if (catchEffectsSupported) {
-            item { Section("Motion") { CatchEffectsRow(catchEffects, onCatchEffectsChange) } }
+            item { PokeCollectSection("Motion") { CatchEffectsRow(catchEffects, onCatchEffectsChange) } }
         }
         item {
-            Section("Unofficial fan app") {
+            PokeCollectSection("Unofficial fan app") {
                 Body(
                     "PokeCollect is a free, unofficial fan app. It isn't affiliated with, endorsed or sponsored by " +
                         "Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. Pokémon and Pokémon character " +
@@ -141,7 +134,7 @@ fun AboutScreen(
             }
         }
         item {
-            Section("Your data") {
+            PokeCollectSection("Your data") {
                 Body(
                     "PokeCollect collects nothing. Your collection, your questions and your voice stay on this phone: " +
                         "speech is recognized on the device and the model runs on the device.",
@@ -152,12 +145,12 @@ fun AboutScreen(
             }
         }
         if (modelCredits.isNotEmpty()) {
-            item { Section("On-device model") { modelCredits.forEach { Link(it) } } }
+            item { PokeCollectSection("On-device model") { modelCredits.forEach { Link(it) } } }
         }
-        item { Section("Open source") { Credits.forEach { Link(it) } } }
+        item { PokeCollectSection("Open source") { Credits.forEach { Link(it) } } }
         if (bundledLicenses.isNotEmpty()) {
             item {
-                Section("Licence texts") {
+                PokeCollectSection("Licence texts") {
                     bundledLicenses.forEach { license -> LicenseRow(license.title) { openFile = license.file } }
                 }
             }
@@ -183,40 +176,10 @@ private fun LicenseTextScreen(license: LicenseText, onBack: () -> Unit) {
     ) {
         item { TopBar(license.title, onBack) }
         item {
-            Section(license.file) {
+            PokeCollectSection(license.file) {
                 text?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = monoFontFamily(), fontSize = 12.sp, lineHeight = 17.sp))
                 }
-            }
-        }
-    }
-}
-
-/** System / Light / Dark as one segmented control; the chosen one is yellow. */
-@Composable
-private fun AppearancePicker(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Small)
-            .padding(2.dp) // inside the border
-            .clip(RoundedCornerShape(7.dp))
-            .selectableGroup(),
-    ) {
-        Appearance.entries.forEachIndexed { i, option ->
-            if (i > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(PokeColors.Ink))
-            val isSelected = option == selected
-            val fill = if (isSelected) PokeColors.Primary else PokeColors.Surface
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(fill)
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(option.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp), color = contentColorOn(fill))
             }
         }
     }
@@ -239,7 +202,7 @@ private fun CatchEffectsRow(on: Boolean, onChange: (Boolean) -> Unit) {
                 color = PokeColors.OnSurfaceVariant,
             )
         }
-        BrutalSwitch(on)
+        PokeCollectSwitch(on, onCheckedChange = null)
     }
 }
 
@@ -252,20 +215,6 @@ private fun LicenseRow(title: String, onClick: () -> Unit) {
     ) {
         Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Read", modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .brutal(PokeColors.Surface, PokeShapes.Large, offset = 4.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        content()
     }
 }
 

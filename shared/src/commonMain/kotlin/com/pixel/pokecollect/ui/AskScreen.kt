@@ -1,17 +1,12 @@
 package com.pixel.pokecollect.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -19,18 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,24 +30,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.query.QueryIntent
-import com.pixel.pokecollect.ui.theme.PokeColors
-import com.pixel.pokecollect.ui.theme.PokeShapes
-import com.pixel.pokecollect.ui.theme.brutal
-import com.pixel.pokecollect.ui.theme.contentColorOn
-import com.pixel.pokecollect.ui.theme.monoFontFamily
+import com.pixel.pokecollect.designsystem.components.ProgressBarSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectSpinner
+import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
+import com.pixel.pokecollect.designsystem.components.PokeCollectSuggestionChip
+import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.components.TagStyle
+import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.IconButtonStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
+import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
+import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.FieldAction
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
+import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.voice.rememberMicrophonePermission
 
 private val Suggestions = listOf(
@@ -66,8 +65,6 @@ private val Suggestions = listOf(
     "How many fire types do I have?",
     "Show me the water cards from Gen 1",
 )
-
-internal val TerminalMuted = Color(0xFFBDBAB0)
 
 /** Ask a question or name the cards you got, typed or said. */
 @Composable
@@ -137,16 +134,7 @@ fun AskScreen(
             if (state.answer == null && state.failure == null && cards == null && state.marked == null && !busy) {
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Suggestions.forEach { s ->
-                            Text(
-                                s,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                modifier = Modifier
-                                    .brutal(PokeColors.Surface, PokeShapes.Small)
-                                    .clickable { submit(s) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
+                        Suggestions.forEach { s -> PokeCollectSuggestionChip(s, { submit(s) }) }
                     }
                 }
             }
@@ -184,23 +172,9 @@ fun AskScreen(
 @Composable
 internal fun TopBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(44.dp).brutal(PokeColors.Surface, PokeShapes.Small).clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-        }
+        PokeCollectIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = IconButtonSize.Small)
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        Row(
-            modifier = Modifier
-                .brutal(PokeColors.Tertiary, PokeShapes.Tag, offset = 0.dp)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(Icons.Default.Memory, contentDescription = null, modifier = Modifier.size(16.dp), tint = PokeColors.Ink)
-            Text("On-device · no network", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = PokeColors.Ink)
-        }
+        PokeCollectTag("On-device · no network", style = TagStyle.Positive, icon = Icons.Default.Memory)
     }
 }
 
@@ -213,57 +187,24 @@ private fun QuestionField(
     onSubmit: () -> Unit,
     onMic: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .brutal(PokeColors.Surface, PokeShapes.Medium, border = 3.dp, offset = 4.dp)
-            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text("Ask, or name the cards you got", style = MaterialTheme.typography.bodyLarge, color = PokeColors.OnSurfaceVariant)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = PokeColors.OnSurface),
-                cursorBrush = SolidColor(PokeColors.OnSurface),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.size(10.dp))
-        // The mic turns into a stop button while listening: tap again when done.
-        val micFill = if (listening) PokeColors.Error else PokeColors.Surface
-        Box(
-            Modifier
-                .size(46.dp)
-                .brutal(micFill, PokeShapes.Small)
-                .clickable(enabled = enabled || listening, onClick = onMic),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
+    PokeCollectTextField(
+        value,
+        onValueChange,
+        "Ask, or name the cards you got",
+        enabled = enabled,
+        onSubmit = onSubmit,
+        actions = listOf(
+            // The mic turns into a stop button while listening: tap again when done.
+            FieldAction.Icon(
                 if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                contentDescription = if (listening) "Done" else "Speak",
-                tint = contentColorOn(micFill),
-            )
-        }
-        Spacer(Modifier.size(10.dp))
-        val sendFill = if (enabled) PokeColors.Primary else PokeColors.Background
-        Box(
-            Modifier
-                .size(46.dp)
-                .brutal(sendFill, PokeShapes.Small)
-                .clickable(enabled = enabled && value.isNotBlank(), onClick = onSubmit),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.ArrowUpward, contentDescription = "Ask", tint = contentColorOn(sendFill))
-        }
-    }
+                if (listening) "Done" else "Speak",
+                onMic,
+                style = if (listening) IconButtonStyle.Stop else IconButtonStyle.Secondary,
+                enabled = enabled || listening,
+            ),
+            FieldAction.Icon(Icons.Default.ArrowUpward, "Ask", onSubmit, IconButtonStyle.Primary, enabled = enabled && value.isNotBlank()),
+        ),
+    )
 }
 
 /** The one dark block on screen: what was heard, what the model understood, or why it couldn't. */
@@ -277,17 +218,12 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
     // Android: the model is still coming from Google Play, and nothing else is on screen yet.
     val delivering = state.delivery != DeliveryState.Delivered && state.modelStatus == ModelStatus.Loading &&
         answer == null && cards == null && failure == null && state.marked == null
-    val fill = if (failure != null) PokeColors.Caution else PokeColors.Ink
-    val onFill = if (failure != null) PokeColors.Ink else Color.White
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .brutal(fill, PokeShapes.Large, offset = 4.dp)
-            .clickable(enabled = rawOutput != null && state.listening == null) { showRaw = !showRaw }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    PokeCollectCard(
+        style = if (failure != null) CardStyle.Caution else CardStyle.Terminal,
+        onClick = if (rawOutput != null && state.listening == null) ({ showRaw = !showRaw }) else null,
     ) {
+        val muted = LocalMutedContentColor.current
         val label = when {
             state.listening != null -> "LISTENING · ${state.recognizerName}"
             failure != null -> "COULD NOT UNDERSTAND"
@@ -299,28 +235,28 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.listening != null) Box(Modifier.size(10.dp).background(PokeColors.Error, CircleShape))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (failure != null) PokeColors.Ink else TerminalMuted, modifier = Modifier.weight(1f))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.weight(1f))
             if (!state.thinking && state.listening == null) {
                 val timing = when {
                     answer != null -> if (answer.planned.usedModel) "${answer.planned.latency.inWholeMilliseconds} ms" else "no model needed"
                     cards != null -> cards.modelLatency?.let { "${it.inWholeMilliseconds} ms" } ?: "no model needed"
                     else -> null
                 }
-                timing?.let { Text(it, fontFamily = monoFontFamily(), fontSize = 13.sp, color = TerminalMuted) }
+                timing?.let { Text(it, fontFamily = monoFontFamily(), fontSize = 13.sp, color = muted) }
             }
         }
-        val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 19.sp, lineHeight = 27.sp, color = onFill)
+        val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 19.sp, lineHeight = 27.sp)
         val small = mono.copy(fontSize = 15.sp, lineHeight = 21.sp)
         when {
             state.listening != null ->
                 if (state.listening.isEmpty()) {
-                    Text("Ask a question, or say the cards you got. Tap the stop button when you're done.", style = small.copy(color = TerminalMuted))
+                    Text("Ask a question, or say the cards you got. Tap the stop button when you're done.", style = small.copy(color = muted))
                 } else {
                     Text(state.listening, style = mono)
                 }
-            state.thinking -> Busy("${state.modelName} is thinking…", mono)
-            delivering -> DeliveryStatus(state.delivery, state.modelName, mono, small, onRetryDownload, onConfirmDownload)
-            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> Busy("Loading ${state.modelName}…", mono)
+            state.thinking -> PokeCollectSpinner("${state.modelName} is thinking…")
+            delivering -> DeliveryStatus(state.delivery, state.modelName, small, onRetryDownload, onConfirmDownload)
+            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
                 failure.rawOutput?.takeIf { showRaw }?.let { Text(it, style = mono.copy(fontSize = 13.sp, lineHeight = 18.sp)) }
@@ -355,7 +291,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
             state.modelStatus is ModelStatus.Unavailable -> Text(state.modelStatus.reason, style = small)
             else -> Text(
                 "Ask a question, or name the cards you got. ${state.modelName} turns it into a query; SQLite answers it.",
-                style = small.copy(color = TerminalMuted),
+                style = small.copy(color = muted),
             )
         }
     }
@@ -366,59 +302,32 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
 private fun DeliveryStatus(
     delivery: DeliveryState,
     modelName: String,
-    mono: TextStyle,
     small: TextStyle,
     onRetry: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     fun mb(bytes: Long) = bytes / 1_000_000
     when (delivery) {
-        DeliveryState.Checking, DeliveryState.Delivered -> Busy("Looking for $modelName…", mono)
+        DeliveryState.Checking, DeliveryState.Delivered -> PokeCollectSpinner("Looking for $modelName…")
         is DeliveryState.Downloading -> {
             val total = delivery.totalBytes
-            Busy(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…", mono)
+            PokeCollectSpinner(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…")
             if (total > 0) {
-                LinearProgressIndicator(
-                    progress = { (delivery.bytes.toFloat() / total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = PokeColors.Primary,
-                    trackColor = TerminalMuted.copy(alpha = 0.3f),
-                )
+                PokeCollectProgressBar(delivery.bytes.toFloat() / total, size = ProgressBarSize.Small)
             }
-            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = TerminalMuted))
+            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
         }
         is DeliveryState.WaitingForWifi -> {
             Text("$modelName (${mb(delivery.totalBytes)} MB) is waiting for Wi-Fi.", style = small)
-            CardButton("Download on mobile data", onConfirm)
+            PokeCollectButton("Download on mobile data", onConfirm, size = ButtonSize.Small)
         }
         DeliveryState.NeedsConfirmation -> {
             Text("Google Play needs to confirm the $modelName download.", style = small)
-            CardButton("Continue", onConfirm)
+            PokeCollectButton("Continue", onConfirm, size = ButtonSize.Small)
         }
         is DeliveryState.Failed -> {
             Text(delivery.reason, style = small)
-            CardButton("Try again", onRetry)
+            PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)
         }
-    }
-}
-
-@Composable
-private fun CardButton(text: String, onClick: () -> Unit) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = PokeColors.Ink,
-        modifier = Modifier
-            .brutal(PokeColors.Primary, PokeShapes.Small)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-internal fun Busy(text: String, style: androidx.compose.ui.text.TextStyle) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = PokeColors.Primary, strokeWidth = 2.5.dp)
-        Text(text, style = style.copy(fontSize = 15.sp))
     }
 }
