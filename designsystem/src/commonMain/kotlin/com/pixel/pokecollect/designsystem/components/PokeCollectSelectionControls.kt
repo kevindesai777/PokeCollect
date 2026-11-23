@@ -72,7 +72,8 @@ fun PokeCollectCheckbox(
                 if (onCheckedChange != null) {
                     Modifier
                         .minimumInteractiveComponentSize()
-                        .toggleable(checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+                        // No ripple: it would fill the 48 dp touch target, a square around the box.
+                        .toggleable(checked, interactionSource = null, indication = null, role = Role.Checkbox, onValueChange = onCheckedChange)
                 } else {
                     Modifier
                 },
@@ -105,7 +106,8 @@ fun PokeCollectSwitch(
                 if (onCheckedChange != null) {
                     Modifier
                         .minimumInteractiveComponentSize()
-                        .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+                        // No ripple: it would fill the 48 dp touch target, a square around the pill.
+                        .toggleable(checked, interactionSource = null, indication = null, role = Role.Switch, onValueChange = onCheckedChange)
                 } else {
                     Modifier
                 },

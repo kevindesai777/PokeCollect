@@ -38,6 +38,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
+import com.pixel.pokecollect.designsystem.theme.inside
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.designsystem.theme.typeFill
 import kotlin.math.min
@@ -85,6 +86,8 @@ fun PokeCollectCardRow(
         modifier = modifier
             .fillMaxWidth()
             .cardRowBox(motion, PokeColors.Surface, PokeShapes.Medium)
+            // The ripple is drawn on the whole rectangle; this keeps it inside the card's border.
+            .clip(PokeShapes.Medium.inside(RowElevation.border))
             .toggleable(caught, role = Role.Checkbox, onValueChange = onCaughtChange)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

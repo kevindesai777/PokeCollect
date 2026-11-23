@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
@@ -151,6 +152,7 @@ private fun RowSketch(behaviour: Modifier, content: @Composable RowScope.() -> U
         Modifier
             .fillMaxWidth()
             .brutal(PokeColors.Surface, PokeShapes.Medium, PokeElevation.Raised)
+            .clip(PokeShapes.Medium) // keeps the row's ripple inside its rounded box
             .then(behaviour)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

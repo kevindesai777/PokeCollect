@@ -222,7 +222,9 @@ private fun PageList(current: Page, onSelect: (Page) -> Unit) {
                         color = contentColorOn(fill),
                         modifier = Modifier
                             .brutal(fill, PokeShapes.Small, if (selected) PokeElevation.Flat else PokeElevation.Raised)
-                            .selectable(selected = selected, role = Role.Tab) { onSelect(page) }
+                            // No ripple: it filled the rectangle around the rounded chip. Turning
+                            // yellow is the feedback.
+                            .selectable(selected = selected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(page) }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     )
                 }
