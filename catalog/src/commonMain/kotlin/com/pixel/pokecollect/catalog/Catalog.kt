@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.catalog.animations.CatchEffectsPage
 import com.pixel.pokecollect.catalog.animations.FrameTimesPage
 import com.pixel.pokecollect.catalog.components.ButtonsPage
+import com.pixel.pokecollect.catalog.components.CardImagePage
 import com.pixel.pokecollect.catalog.components.CardRowPage
 import com.pixel.pokecollect.catalog.components.CardsPage
 import com.pixel.pokecollect.catalog.components.IconButtonsPage
@@ -46,6 +47,7 @@ import com.pixel.pokecollect.catalog.components.ProgressPage
 import com.pixel.pokecollect.catalog.components.SelectionPage
 import com.pixel.pokecollect.catalog.components.TagsPage
 import com.pixel.pokecollect.catalog.components.TextFieldsPage
+import com.pixel.pokecollect.catalog.components.VersionChipsPage
 import com.pixel.pokecollect.catalog.foundations.ColorsPage
 import com.pixel.pokecollect.catalog.foundations.ElevationPage
 import com.pixel.pokecollect.catalog.foundations.ShapesPage
@@ -71,6 +73,8 @@ enum class Page(val title: String, val group: String) {
     TextFields("Text fields", "Components"),
     Selection("Selection controls", "Components"),
     Progress("Progress", "Components"),
+    CardImage("Card image", "Components"),
+    VersionChips("Version chips", "Components"),
     CardRow("Card row", "Components"),
     CatchEffects("Catch effects", "Animations"),
     FrameTimes("Frame times", "Animations");
@@ -141,6 +145,8 @@ private fun PageContent(page: Page) {
             Page.TextFields -> TextFieldsPage()
             Page.Selection -> SelectionPage()
             Page.Progress -> ProgressPage()
+            Page.CardImage -> CardImagePage()
+            Page.VersionChips -> VersionChipsPage()
             Page.CardRow -> CardRowPage()
             Page.CatchEffects -> CatchEffectsPage()
             Page.FrameTimes -> FrameTimesPage()

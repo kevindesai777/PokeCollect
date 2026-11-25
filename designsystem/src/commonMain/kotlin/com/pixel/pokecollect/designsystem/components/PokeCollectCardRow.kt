@@ -1,6 +1,7 @@
 package com.pixel.pokecollect.designsystem.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,12 +77,7 @@ fun PokeCollectCardRow(
     motion: CardRowMotion? = null,
 ) {
     val muted = PokeColors.OnSurfaceVariant
-    // In dark mode the text is cream, which an effect's fills drown out: a hard ink shadow while one plays.
-    val textShadow = if (motion?.isPlaying == true && PokeColors.OnSurface != PokeColors.Ink) {
-        Shadow(PokeColors.Ink, with(LocalDensity.current) { Offset(1.5.dp.toPx(), 1.5.dp.toPx()) })
-    } else {
-        null
-    }
+    val textShadow = cardRowTextShadow(motion)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -123,6 +119,92 @@ fun PokeCollectCardRow(
         PokeCollectCheckbox(caught, onCheckedChange = null)
     }
 }
+
+/**
+ * One version in a set's [PokeCollectCardRow]: its chip's [label] ("Reverse"), whether it's
+ * [ticked], and what ticking it does.
+ */
+class VersionTick(val label: String, val ticked: Boolean, val onTickedChange: (Boolean) -> Unit)
+
+/**
+ * One card of a set: its thumbnail, name, number as printed ("063/088") and [rarity], and a
+ * [PokeCollectVersionChip] for each of its [versions]. The chips tick; tapping anywhere else on the
+ * row is [onClick] (the card page). A screen reader hears a button named by the row's text, then
+ * each chip as a checkbox.
+ *
+ * The thumbnail stands where the Dex row has its circle, and is as wide: a [PokeCollectCardImage]
+ * of [image], or the placeholder in [type]'s colour without one. It's dimmed until a version is
+ * ticked. A [motion] (the catch effects, `rememberCatchEffectPlayer(cardId, ticks, …)`) plays on
+ * the row as on the Dex row, and the thumbnail is what it pops and fills.
+ */
+@Composable
+fun PokeCollectCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    versions: List<VersionTick>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    image: ImageBitmap? = null,
+    motion: CardRowMotion? = null,
+) {
+    val muted = PokeColors.OnSurfaceVariant
+    val textShadow = cardRowTextShadow(motion)
+    val caught = versions.any { it.ticked }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .cardRowBox(motion, PokeColors.Surface, PokeShapes.Medium)
+            .clip(PokeShapes.Medium.inside(RowElevation.border))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PokeCollectCardImage(
+            number = number,
+            type = type,
+            modifier = Modifier.cardRowCircle(motion),
+            image = image,
+            size = CardImageSize.Thumbnail,
+            missing = !(motion?.circleFilled(caught) ?: caught),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(name, style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow), color = PokeColors.OnSurface)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(number, style = NumberStyle.copy(shadow = textShadow), color = muted)
+                if (rarity != null) {
+                    Text(
+                        rarity,
+                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp, shadow = textShadow),
+                        color = muted,
+                    )
+                }
+            }
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                versions.forEach { PokeCollectVersionChip(it.label, it.ticked, it.onTickedChange) }
+            }
+        }
+    }
+}
+
+/** In dark mode the text is cream, which an effect's fills drown out: a hard ink shadow while one plays. */
+@Composable
+private fun cardRowTextShadow(motion: CardRowMotion?): Shadow? =
+    if (motion?.isPlaying == true && PokeColors.OnSurface != PokeColors.Ink) {
+        Shadow(PokeColors.Ink, with(LocalDensity.current) { Offset(1.5.dp.toPx(), 1.5.dp.toPx()) })
+    } else {
+        null
+    }
 
 /**
  * A card's dex circle on its own, for rows that aren't [PokeCollectCardRow] yet (the heard cards).
