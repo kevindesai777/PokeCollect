@@ -14,6 +14,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,16 +123,19 @@ fun PokeCollectCardRow(
 }
 
 /**
- * One version in a set's [PokeCollectCardRow]: its chip's [label] ("Reverse"), whether it's
- * [ticked], and what ticking it does.
+ * One version in a set's [PokeCollectCardRow]: its sleeve's [label] ("Reverse", "Poké") and
+ * [foil], whether it's [ticked], and what ticking it does.
  */
-class VersionTick(val label: String, val ticked: Boolean, val onTickedChange: (Boolean) -> Unit)
+class VersionTick(val label: String, val foil: SleeveFoil, val ticked: Boolean, val onTickedChange: (Boolean) -> Unit)
 
 /**
- * One card of a set: its thumbnail, name, number as printed ("063/088") and [rarity], and a
- * [PokeCollectVersionChip] for each of its [versions]. The chips tick; tapping anywhere else on the
- * row is [onClick] (the card page). A screen reader hears a button named by the row's text, then
- * each chip as a checkbox.
+ * One card of a set: its thumbnail, name, "number · rarity" in mono (the number as printed,
+ * "063/088"), and a [PokeCollectVersionSleeve] for each of its [versions], on one line. The sleeves
+ * tick; tapping anywhere else on the row is [onClick] (the card page). A screen reader hears a
+ * button named by the row's text, then each sleeve as a checkbox.
+ *
+ * Four versions, the most any card has (Prismatic Evolutions), fit on one line from a 360 dp
+ * screen up; more would wrap.
  *
  * The thumbnail stands where the Dex row has its circle, and is as wide: a [PokeCollectCardImage]
  * of [image], or the placeholder in [type]'s colour without one. It's dimmed until a version is
@@ -158,9 +163,9 @@ fun PokeCollectCardRow(
             .cardRowBox(motion, PokeColors.Surface, PokeShapes.Medium)
             .clip(PokeShapes.Medium.inside(RowElevation.border))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = RowPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         PokeCollectCardImage(
             number = number,
@@ -172,30 +177,31 @@ fun PokeCollectCardRow(
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(name, style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow), color = PokeColors.OnSurface)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(number, style = NumberStyle.copy(shadow = textShadow), color = muted)
-                if (rarity != null) {
-                    Text(
-                        rarity,
-                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp, shadow = textShadow),
-                        color = muted,
-                    )
+            Text(
+                if (rarity != null) "$number · $rarity" else number,
+                style = NumberStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
+                color = muted,
+            )
+            // The sleeves' labels get the same shadow as the row's text while an effect plays.
+            CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
+                FlowRow(
+                    Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SleeveGap),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    versions.forEach { PokeCollectVersionSleeve(it.label, it.foil, it.ticked, it.onTickedChange) }
                 }
-            }
-            FlowRow(
-                Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                versions.forEach { PokeCollectVersionChip(it.label, it.ticked, it.onTickedChange) }
             }
         }
     }
 }
+
+/** Room inside a card row at each side, and between its circle or thumbnail, its text and its tick box. */
+internal val RowPadding = 16.dp
+internal val RowGap = 12.dp
+
+/** The row's text shadow, for what it holds that draws its own text (the sleeves' labels). */
+internal val LocalRowTextShadow = staticCompositionLocalOf<Shadow?> { null }
 
 /** In dark mode the text is cream, which an effect's fills drown out: a hard ink shadow while one plays. */
 @Composable

@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.isSpecified
 import com.pixel.pokecollect.designsystem.theme.DarkPalette
 import com.pixel.pokecollect.designsystem.theme.LightPalette
-import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.typeFill
 import com.pixel.pokecollect.designsystem.theme.typeFillNames
 import kotlin.math.abs
@@ -67,16 +66,6 @@ class CardImageTest {
                     assertTrue(ratio >= 4.5f, "$type, missing $missing, ${if (palette == DarkPalette) "dark" else "light"}: $ratio")
                 }
             }
-        }
-    }
-
-    @Test
-    fun aTickedVersionChipReadsAtFourAndAHalfToOne() {
-        for (palette in listOf(LightPalette, DarkPalette)) {
-            assertEquals(PokeColors.Tertiary, versionChipFill(ticked = true, palette.surface))
-            assertTrue(contrast(PokeColors.Ink, versionChipFill(ticked = true, palette.surface)) >= 4.5f)
-            assertEquals(palette.surface, versionChipFill(ticked = false, palette.surface))
-            assertTrue(contrast(palette.onSurface, versionChipFill(ticked = false, palette.surface)) >= 4.5f)
         }
     }
 

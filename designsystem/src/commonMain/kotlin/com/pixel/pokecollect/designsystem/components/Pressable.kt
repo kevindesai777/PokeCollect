@@ -5,7 +5,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,8 +26,7 @@ import com.pixel.pokecollect.designsystem.theme.mutedColorOn
  * - [down], it stays sunk: a chosen chip, a menu chip that isn't on its default;
  * - disabled, it takes the page colour and is flat.
  *
- * With [selected] it's one of a set (radio button semantics) instead of a plain button; with
- * [toggled] it's on or off (a checkbox, a switch), and [onClick] flips it.
+ * With [selected] it's one of a set (radio button semantics) instead of a plain button.
  * [fill] is the enabled fill; use [pressableContentColor] for what's drawn on it.
  */
 @Composable
@@ -41,7 +39,6 @@ internal fun Modifier.pressableBox(
     role: Role = Role.Button,
     down: Boolean = false,
     selected: Boolean? = null,
-    toggled: Boolean? = null,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -59,15 +56,6 @@ internal fun Modifier.pressableBox(
                     enabled = enabled,
                     role = role,
                     onClick = onClick,
-                )
-            } else if (toggled != null) {
-                Modifier.toggleable(
-                    value = toggled,
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    role = role,
-                    onValueChange = { onClick() },
                 )
             } else {
                 Modifier.clickable(

@@ -47,7 +47,7 @@ import com.pixel.pokecollect.catalog.components.ProgressPage
 import com.pixel.pokecollect.catalog.components.SelectionPage
 import com.pixel.pokecollect.catalog.components.TagsPage
 import com.pixel.pokecollect.catalog.components.TextFieldsPage
-import com.pixel.pokecollect.catalog.components.VersionChipsPage
+import com.pixel.pokecollect.catalog.components.VersionSleevesPage
 import com.pixel.pokecollect.catalog.foundations.ColorsPage
 import com.pixel.pokecollect.catalog.foundations.ElevationPage
 import com.pixel.pokecollect.catalog.foundations.ShapesPage
@@ -74,7 +74,7 @@ enum class Page(val title: String, val group: String) {
     Selection("Selection controls", "Components"),
     Progress("Progress", "Components"),
     CardImage("Card image", "Components"),
-    VersionChips("Version chips", "Components"),
+    VersionSleeves("Version sleeves", "Components"),
     CardRow("Card row", "Components"),
     CatchEffects("Catch effects", "Animations"),
     FrameTimes("Frame times", "Animations");
@@ -146,7 +146,7 @@ private fun PageContent(page: Page) {
             Page.Selection -> SelectionPage()
             Page.Progress -> ProgressPage()
             Page.CardImage -> CardImagePage()
-            Page.VersionChips -> VersionChipsPage()
+            Page.VersionSleeves -> VersionSleevesPage()
             Page.CardRow -> CardRowPage()
             Page.CatchEffects -> CatchEffectsPage()
             Page.FrameTimes -> FrameTimesPage()

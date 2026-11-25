@@ -21,6 +21,7 @@ import com.pixel.pokecollect.catalog.Section
 import com.pixel.pokecollect.designsystem.catcheffects.rememberCatchEffectPlayer
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
 import com.pixel.pokecollect.designsystem.components.PokeCollectDexCircle
+import com.pixel.pokecollect.designsystem.components.SleeveFoil
 import com.pixel.pokecollect.designsystem.components.VersionTick
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
@@ -33,15 +34,22 @@ private class SetSample(
     val number: String,
     val rarity: String,
     val type: String?,
-    val versions: List<String>,
+    val versions: List<Pair<String, SleeveFoil>>,
     val ticked: List<Boolean>,
 )
 
+private val BallReverses = listOf(
+    "Normal" to SleeveFoil.Plain,
+    "Reverse" to SleeveFoil.Reverse,
+    "Poké" to SleeveFoil.PokeBall,
+    "Master" to SleeveFoil.MasterBall,
+)
+
 private val setSamples = listOf(
-    SetSample("Bulbasaur", "001/165", "Common", "grass", listOf("Normal", "Reverse", "Poké Ball", "Master Ball"), listOf(true, false, true, false)),
-    SetSample("Charmander", "004/165", "Common", "fire", listOf("Normal", "Reverse", "Poké Ball", "Master Ball"), listOf(false, false, false, false)),
-    SetSample("Mew ex", "151/165", "Double rare", "psychic", listOf("Holo"), listOf(true)),
-    SetSample("Erika's Invitation", "160/165", "Uncommon", null, listOf("Normal", "Reverse"), listOf(false, true)),
+    SetSample("Bulbasaur", "001/165", "Common", "grass", BallReverses, listOf(true, false, true, false)),
+    SetSample("Charmander", "004/165", "Common", "fire", BallReverses, listOf(false, false, false, false)),
+    SetSample("Mew ex", "151/165", "Double rare", "psychic", listOf("Holo" to SleeveFoil.Holo), listOf(true)),
+    SetSample("Erika's Invitation", "160/165", "Uncommon", null, listOf("Normal" to SleeveFoil.Plain, "Reverse" to SleeveFoil.Reverse), listOf(false, true)),
 )
 
 private val samples = listOf(
@@ -58,7 +66,7 @@ internal fun CardRowPage() {
     PageIntro(
         "Card row",
         "One card in a challenge's list. The Dex Challenge's row is one checkbox: its dex circle, name, " +
-            "generation, types and tick box. A set's row has the card's thumbnail where the circle is and a chip " +
+            "generation, types and tick box. A set's row has the card's thumbnail where the circle is and a sleeve " +
             "per version. The app passes a sprite or an image when it has one; the catalogue never shows either.",
     )
     Section(
@@ -99,9 +107,9 @@ internal fun CardRowPage() {
     Section(
         "For a set",
         "The same row for a set's cards, with its own parameters: the thumbnail (a PokeCollectCardImage, " +
-            "dimmed until a version is ticked), the name, the number as printed and the rarity, then a version " +
-            "chip for each version. The chips tick; a tap anywhere else opens the card page. A screen reader " +
-            "hears a button named by the text, then each chip as a checkbox.",
+            "dimmed until a version is ticked), the name, the number as printed and the rarity in mono, then a " +
+            "version sleeve for each version. The sleeves tick; a tap anywhere else opens the card page. A screen " +
+            "reader hears a button named by the text, then each sleeve as a checkbox.",
     ) {
         var opened by remember { mutableStateOf<String?>(null) }
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,12 +120,12 @@ internal fun CardRowPage() {
                     number = card.number,
                     rarity = card.rarity,
                     type = card.type,
-                    versions = card.versions.mapIndexed { i, label -> VersionTick(label, ticked[i]) { ticked[i] = it } },
+                    versions = card.versions.mapIndexed { i, (label, foil) -> VersionTick(label, foil, ticked[i]) { ticked[i] = it } },
                     onClick = { opened = card.name },
                 )
             }
             Text(
-                opened?.let { "Opened: $it" } ?: "Tap a row outside its chips to open it.",
+                opened?.let { "Opened: $it" } ?: "Tap a row outside its sleeves to open it.",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFontFamily()),
                 color = PokeColors.OnSurfaceVariant,
             )
@@ -134,7 +142,7 @@ internal fun CardRowPage() {
                 number = "025/165",
                 rarity = "Common",
                 type = "electric",
-                versions = listOf(VersionTick("Normal", true) {}, VersionTick("Reverse", false) {}),
+                versions = listOf(VersionTick("Normal", SleeveFoil.Plain, true) {}, VersionTick("Reverse", SleeveFoil.Reverse, false) {}),
                 onClick = {},
             )
         }
@@ -164,14 +172,14 @@ internal fun CardRowPage() {
             )
             // A set's row: the effect plays on every version ticked. The thumbnail fills at the peak
             // of the first; later ones leave it filled.
-            val versions = listOf("Normal", "Reverse", "Poké Ball", "Master Ball")
+            val versions = listOf("Normal" to SleeveFoil.Plain, "Reverse" to SleeveFoil.Reverse, "Poké" to SleeveFoil.PokeBall, "Master" to SleeveFoil.MasterBall)
             val ticked = remember { mutableStateListOf(false, false, false, false) }
             PokeCollectCardRow(
                 name = "Charmander",
                 number = "004/165",
                 rarity = "Common",
                 type = "fire",
-                versions = versions.mapIndexed { i, label -> VersionTick(label, ticked[i]) { ticked[i] = it } },
+                versions = versions.mapIndexed { i, (label, foil) -> VersionTick(label, foil, ticked[i]) { ticked[i] = it } },
                 onClick = {},
                 motion = rememberCatchEffectPlayer("sample-004", ticked.count { it }, "fire", null),
             )
