@@ -26,8 +26,8 @@ else
 fi
 
 grep -q "gemma_pack/assets/gemma3-1b-it-int4.litertlm" <<<"$listing" && ok "model in gemma_pack" || bad "model missing from gemma_pack (scripts/stage_model.sh)"
-bundletool dump manifest --bundle="$aab" --module=gemma_pack 2>/dev/null | grep -q "dist:fast-follow" \
-  && ok "gemma_pack is fast-follow" || bad "gemma_pack is not fast-follow"
+bundletool dump manifest --bundle="$aab" --module=gemma_pack 2>/dev/null | grep -q "dist:on-demand" \
+  && ok "gemma_pack is on-demand" || bad "gemma_pack is not on-demand"
 
 sprites=$(grep -c 'files/sprites/.*\.png' <<<"$listing")
 (( sprites > 0 )) && ok "$sprites sprites" || bad "no sprites (scripts/fetch_sprites.py, then ./gradlew :shared:clean)"

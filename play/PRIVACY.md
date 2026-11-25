@@ -1,6 +1,6 @@
 # PokeCollect privacy policy
 
-*Last updated: 10 November 2026*
+*Last updated: 24 November 2026*
 
 PokeCollect is a free app for keeping track of a Pokémon card collection. I'm Kevin Desai, and I
 made it. This policy covers the PokeCollect app for Android, as distributed on Google Play, and
@@ -40,9 +40,9 @@ You tap the mic, then say a question or the cards you just got.
 
 The Ask feature uses Gemma 3 1B, an AI model made by Google, and it runs entirely on your phone.
 
-Google Play delivers the model as part of the app (a 584 MB "AI pack"), usually right after you
-install it. That download is between your phone and Google Play, just like installing or updating
-an app, and Google's own privacy policy covers it. PokeCollect itself sends and receives nothing.
+Google Play delivers the model as part of the app (a 584 MB "AI pack") the first time you open
+Ask. That download is between your phone and Google Play, just like installing or updating an app,
+and Google's own privacy policy covers it. PokeCollect itself sends and receives nothing.
 
 ## Permissions
 

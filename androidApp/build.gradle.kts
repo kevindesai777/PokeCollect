@@ -43,7 +43,7 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
-    // The model, downloaded by Play after install (fast-follow). Only bundles carry it, not APKs.
+    // The model, downloaded by Play when Ask first opens (on-demand). Only bundles carry it, not APKs.
     assetPacks += ":gemma_pack"
     signingConfigs {
         if (uploadKey != null) {
