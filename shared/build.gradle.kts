@@ -98,12 +98,18 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// The iOS MigrationTestHelper reads the exported schemas from disk (Android's gets them as test
-// assets from the Room plugin). simctl passes SIMCTL_CHILD_-prefixed variables into the simulator.
+// iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them
+// as test assets from the Room plugin) and the bundled catalogue. simctl passes SIMCTL_CHILD_-prefixed
+// variables into the simulator.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-    val schemas = layout.projectDirectory.dir("schemas").asFile.absolutePath
-    environment("ROOM_SCHEMA_DIR", schemas)
-    environment("SIMCTL_CHILD_ROOM_SCHEMA_DIR", schemas)
+    val folders = mapOf(
+        "ROOM_SCHEMA_DIR" to layout.projectDirectory.dir("schemas"),
+        "CATALOGUE_DIR" to layout.projectDirectory.dir("src/commonMain/composeResources/files/catalogue"),
+    )
+    for ((name, folder) in folders) {
+        environment(name, folder.asFile.absolutePath)
+        environment("SIMCTL_CHILD_$name", folder.asFile.absolutePath)
+    }
 }
 
 // Licence texts the Android app shows on its About screen. Copied from licenses/, LICENSE and

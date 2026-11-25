@@ -28,6 +28,7 @@ import kotlinx.coroutines.IO
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pokemonDao(): PokemonDao
+    abstract fun challengeDao(): ChallengeDao
 }
 
 @Suppress("KotlinNoActualForExpect")

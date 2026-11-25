@@ -27,7 +27,9 @@ import kotlinx.coroutines.IO
 )
 @TypeConverters(CatalogueConverters::class)
 @ConstructedBy(CatalogueDatabaseConstructor::class)
-abstract class CatalogueDatabase : RoomDatabase()
+abstract class CatalogueDatabase : RoomDatabase() {
+    abstract fun catalogueDao(): CatalogueDao
+}
 
 @Suppress("KotlinNoActualForExpect")
 expect object CatalogueDatabaseConstructor : RoomDatabaseConstructor<CatalogueDatabase> {
