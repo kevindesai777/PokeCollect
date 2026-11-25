@@ -33,7 +33,7 @@ sprites=$(grep -c 'files/sprites/.*\.png' <<<"$listing")
 (( sprites > 0 )) && ok "$sprites sprites" || bad "no sprites (scripts/fetch_sprites.py, then ./gradlew :shared:clean)"
 
 missing=0
-for f in Gemma-Terms-of-Use NOTICE Apache-2.0 SpaceGrotesk-OFL JetBrainsMono-OFL; do
+for f in Gemma-Terms-of-Use NOTICE Apache-2.0 TCGdex-MIT SpaceGrotesk-OFL JetBrainsMono-OFL; do
   grep -q "files/licenses/$f.txt" <<<"$listing" || { bad "licence text missing: $f.txt"; missing=1; }
 done
 (( missing == 0 )) && ok "licence texts"
