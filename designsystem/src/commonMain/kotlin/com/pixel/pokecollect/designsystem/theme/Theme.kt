@@ -76,14 +76,14 @@ object PokeColors {
 }
 
 @Immutable
-private class PokePalette(
+internal class PokePalette(
     val background: Color,
     val surface: Color,
     val onSurface: Color,
     val onSurfaceVariant: Color,
 )
 
-private val LightPalette = PokePalette(
+internal val LightPalette = PokePalette(
     background = Color(0xFFFFFDF2),
     surface = Color(0xFFFFFFFF),
     onSurface = PokeColors.Ink,
@@ -92,7 +92,7 @@ private val LightPalette = PokePalette(
 
 // Light enough that black borders and shadows still show (about 2:1 on the surface); cream text
 // is ~10:1 on the surface, the muted text ~6:1.
-private val DarkPalette = PokePalette(
+internal val DarkPalette = PokePalette(
     background = Color(0xFF34322B),
     surface = Color(0xFF46433A),
     onSurface = Color(0xFFFFFDF2),
