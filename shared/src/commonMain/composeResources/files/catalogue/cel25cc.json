@@ -1,0 +1,30 @@
+{
+ "set":"cel25cc",
+ "cards":[
+  {"number":"CC001","sort":1,"name":"Blastoise","rarity":"Classic Collection","category":"pokemon","types":["water"],"dex":[9],"illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"CC002","sort":2,"name":"Charizard","rarity":"Classic Collection","category":"pokemon","types":["fire"],"dex":[6],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"CC003","sort":3,"name":"Venusaur","rarity":"Classic Collection","category":"pokemon","types":["grass"],"dex":[3],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"CC004","sort":4,"name":"Imposter Professor Oak","rarity":"Classic Collection","category":"trainer","subtype":"supporter","illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"CC005","sort":5,"name":"Dark Gyarados","rarity":"Classic Collection","category":"pokemon","types":["water"],"dex":[130],"illustrator":"Kagemaru Himeno","versions":{"holo":"holo"}},
+  {"number":"CC006","sort":6,"name":"Here Comes Team Rocket!","rarity":"Classic Collection","category":"trainer","subtype":"supporter","illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"CC007","sort":7,"name":"Rocket's Zapdos","rarity":"Classic Collection","category":"pokemon","types":["lightning"],"dex":[145],"illustrator":"Shin-ichi Yoshida","versions":{"holo":"holo"}},
+  {"number":"CC008","sort":8,"name":"_____'s Pikachu","rarity":"Classic Collection","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"Kagemaru Himeno","versions":{"holo":"holo"}},
+  {"number":"CC009","sort":9,"name":"Cleffa","rarity":"Classic Collection","category":"pokemon","types":["colorless"],"dex":[173],"illustrator":"Kagemaru Himeno","versions":{"holo":"holo"}},
+  {"number":"CC010","sort":10,"name":"Shining Magikarp","rarity":"Classic Collection","category":"pokemon","types":["water"],"dex":[129],"illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"CC011","sort":11,"name":"Team Magma's Groudon","rarity":"Classic Collection","category":"pokemon","types":["fighting"],"dex":[383],"illustrator":"Kazuo Yazawa","versions":{"holo":"holo"}},
+  {"number":"CC012","sort":12,"name":"Rocket's Admin.","rarity":"Classic Collection","category":"trainer","subtype":"supporter","illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"CC013","sort":13,"name":"Mew ex","suffix":"EX","rarity":"Classic Collection","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"Ryo Ueda","versions":{"holo":"holo"}},
+  {"number":"CC014","sort":14,"name":"Gardevoir ex","suffix":"EX","rarity":"Classic Collection","category":"pokemon","types":["fire"],"dex":[282],"illustrator":"Masahiko Ishii","versions":{"holo":"holo"}},
+  {"number":"CC015","sort":15,"name":"Umbreon ☆","rarity":"Classic Collection","category":"pokemon","types":["darkness"],"dex":[197],"illustrator":"Masakazu Fukuda","versions":{"holo":"holo"}},
+  {"number":"CC016","sort":16,"name":"Claydol","rarity":"Classic Collection","category":"pokemon","types":["fighting"],"dex":[344],"illustrator":"Midori Harada","versions":{"holo":"holo"}},
+  {"number":"CC017","sort":17,"name":"Luxray GL LV.X","suffix":"SP","rarity":"Classic Collection","category":"pokemon","types":["lightning"],"dex":[405],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"CC018","sort":18,"name":"Garchomp C LV.X","suffix":"SP","rarity":"Classic Collection","category":"pokemon","types":["colorless"],"dex":[445],"illustrator":"Shizurow","versions":{"holo":"holo"}},
+  {"number":"CC019","sort":19,"name":"Donphan","suffix":"Prime","rarity":"Classic Collection","category":"pokemon","types":["fighting"],"dex":[232],"illustrator":"Kent Kanetsuna","versions":{"holo":"holo"}},
+  {"number":"CC020","sort":20,"name":"Reshiram","rarity":"Classic Collection","category":"pokemon","types":["fire"],"dex":[643],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"CC021","sort":21,"name":"Zekrom","rarity":"Classic Collection","category":"pokemon","types":["lightning"],"dex":[644],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"CC022","sort":22,"name":"Mewtwo EX","suffix":"EX","rarity":"Classic Collection","category":"pokemon","types":["psychic"],"dex":[150],"illustrator":"Shizurow","versions":{"holo":"holo"}},
+  {"number":"CC023","sort":23,"name":"Xerneas EX","suffix":"EX","rarity":"Classic Collection","category":"pokemon","types":["fairy"],"dex":[716],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"CC024","sort":24,"name":"M Rayquaza EX","suffix":"EX","rarity":"Classic Collection","category":"pokemon","types":["colorless"],"dex":[384],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"CC025","sort":25,"name":"Tapu Lele GX","suffix":"GX","rarity":"Classic Collection","category":"pokemon","types":["psychic"],"dex":[786],"illustrator":"5ban Graphics","versions":{"holo":"holo"}}
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "set":"2022swsh",
+ "cards":[
+  {"number":"1","sort":1,"name":"Ledyba","category":"pokemon","types":["grass"],"dex":[165],"illustrator":"Naoyo Kimura","versions":{"holo":"holo"}},
+  {"number":"2","sort":2,"name":"Rowlet","category":"pokemon","types":["grass"],"dex":[722],"illustrator":"HYOGONOSUKE","versions":{"holo":"holo"}},
+  {"number":"3","sort":3,"name":"Gossifleur","category":"pokemon","types":["grass"],"dex":[829],"illustrator":"Mizue","versions":{"holo":"holo"}},
+  {"number":"4","sort":4,"name":"Growlithe","category":"pokemon","types":["fire"],"dex":[58],"illustrator":"Narumi Sato","versions":{"holo":"holo"}},
+  {"number":"5","sort":5,"name":"Victini","category":"pokemon","types":["fire"],"dex":[494],"illustrator":"Teeziro","versions":{"holo":"holo"}},
+  {"number":"6","sort":6,"name":"Lapras","category":"pokemon","types":["water"],"dex":[131],"illustrator":"Atsushi Furusawa","versions":{"holo":"holo"}},
+  {"number":"7","sort":7,"name":"Pikachu","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"chibi","versions":{"holo":"holo"}},
+  {"number":"8","sort":8,"name":"Chinchou","category":"pokemon","types":["lightning"],"dex":[170],"illustrator":"sowsow","versions":{"holo":"holo"}},
+  {"number":"9","sort":9,"name":"Flaaffy","category":"pokemon","types":["lightning"],"dex":[180],"illustrator":"sui","versions":{"holo":"holo"}},
+  {"number":"10","sort":10,"name":"Tynamo","category":"pokemon","types":["lightning"],"dex":[602],"illustrator":"sowsow","versions":{"holo":"holo"}},
+  {"number":"11","sort":11,"name":"Cutiefly","category":"pokemon","types":["psychic"],"dex":[742],"illustrator":"Yukiko Baba","versions":{"holo":"holo"}},
+  {"number":"12","sort":12,"name":"Bewear","category":"pokemon","types":["fighting"],"dex":[760],"illustrator":"Shigenori Negishi","versions":{"holo":"holo"}},
+  {"number":"13","sort":13,"name":"Pangoro","category":"pokemon","types":["darkness"],"dex":[675],"illustrator":"HYOGONOSUKE","versions":{"holo":"holo"}},
+  {"number":"14","sort":14,"name":"Drampa","category":"pokemon","types":["colorless"],"dex":[780],"illustrator":"Tomokazu Komiya","versions":{"holo":"holo"}},
+  {"number":"15","sort":15,"name":"Smeargle","category":"pokemon","types":["colorless"],"dex":[235],"illustrator":"Kouki Saitou","versions":{"holo":"holo"}}
+ ]
+}

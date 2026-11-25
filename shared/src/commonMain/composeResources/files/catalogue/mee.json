@@ -1,0 +1,21 @@
+{
+ "set":"mee",
+ "cards":[
+  {"number":"001","sort":1,"name":"Grass Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"002","sort":2,"name":"Fire Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"003","sort":3,"name":"Water Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"004","sort":4,"name":"Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"005","sort":5,"name":"Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"006","sort":6,"name":"Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"007","sort":7,"name":"Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"008","sort":8,"name":"Metal Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"009","sort":9,"name":"Basic Grass Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"010","sort":10,"name":"Basic Fire Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"011","sort":11,"name":"Basic Water Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"012","sort":12,"name":"Basic Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"013","sort":13,"name":"Basic Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"014","sort":14,"name":"Basic Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"015","sort":15,"name":"Basic Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"016","sort":16,"name":"Basic Metal Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}}
+ ]
+}

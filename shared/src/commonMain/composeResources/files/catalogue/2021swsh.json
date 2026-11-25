@@ -1,0 +1,30 @@
+{
+ "set":"2021swsh",
+ "cards":[
+  {"number":"1","sort":1,"name":"Bulbasaur","category":"pokemon","types":["grass"],"dex":[1],"illustrator":"Mizue","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"2","sort":2,"name":"Chikorita","category":"pokemon","types":["grass"],"dex":[152],"illustrator":"sowsow","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"3","sort":3,"name":"Treecko","category":"pokemon","types":["grass"],"dex":[252],"illustrator":"Akira Komayama","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"4","sort":4,"name":"Turtwig","category":"pokemon","types":["grass"],"dex":[387],"illustrator":"OOYAMA","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"5","sort":5,"name":"Snivy","category":"pokemon","types":["grass"],"dex":[495],"illustrator":"Ken Sugimori","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"6","sort":6,"name":"Chespin","category":"pokemon","types":["grass"],"dex":[650],"illustrator":"5ban Graphics","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"7","sort":7,"name":"Rowlet","category":"pokemon","types":["grass"],"dex":[722],"illustrator":"Megumi Mizutani","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"8","sort":8,"name":"Grookey","category":"pokemon","types":["grass"],"dex":[810],"illustrator":"kirisAki","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"9","sort":9,"name":"Charmander","category":"pokemon","types":["fire"],"dex":[4],"illustrator":"Kagemaru Himeno","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"10","sort":10,"name":"Cyndaquil","category":"pokemon","types":["fire"],"dex":[155],"illustrator":"kirisAki","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"11","sort":11,"name":"Torchic","category":"pokemon","types":["fire"],"dex":[255],"illustrator":"sui","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"12","sort":12,"name":"Chimchar","category":"pokemon","types":["fire"],"dex":[391],"illustrator":"Kouki Saitou","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"13","sort":13,"name":"Tepig","category":"pokemon","types":["fire"],"dex":[498],"illustrator":"Ken Sugimori","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"14","sort":14,"name":"Fennekin","category":"pokemon","types":["fire"],"dex":[653],"illustrator":"5ban Graphics","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"15","sort":15,"name":"Litten","category":"pokemon","types":["fire"],"dex":[725],"illustrator":"Akira Komayama","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"16","sort":16,"name":"Scorbunny","category":"pokemon","types":["fire"],"dex":[813],"illustrator":"Hitoshi Ariga","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"17","sort":17,"name":"Squirtle","category":"pokemon","types":["water"],"dex":[7],"illustrator":"tetsuya koizumi","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"18","sort":18,"name":"Totodile","category":"pokemon","types":["water"],"dex":[158],"illustrator":"Kagemaru Himeno","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"19","sort":19,"name":"Mudkip","category":"pokemon","types":["water"],"dex":[258],"illustrator":"Aya Kusube","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"20","sort":20,"name":"Piplup","category":"pokemon","types":["water"],"dex":[393],"illustrator":"Shibuzoh.","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"21","sort":21,"name":"Oshawott","category":"pokemon","types":["water"],"dex":[501],"illustrator":"Ken Sugimori","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"22","sort":22,"name":"Froakie","category":"pokemon","types":["water"],"dex":[656],"illustrator":"5ban Graphics","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"23","sort":23,"name":"Popplio","category":"pokemon","types":["water"],"dex":[728],"illustrator":"Kouki Saitou","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"24","sort":24,"name":"Sobble","category":"pokemon","types":["water"],"dex":[816],"illustrator":"Mizue","versions":{"normal":"normal","holo":"holo"}},
+  {"number":"25","sort":25,"name":"Pikachu","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"Sanosuke Sakuma","versions":{"normal":"normal","holo":"holo"}}
+ ]
+}

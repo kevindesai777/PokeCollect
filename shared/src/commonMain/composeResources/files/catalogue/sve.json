@@ -1,0 +1,29 @@
+{
+ "set":"sve",
+ "cards":[
+  {"number":"001","sort":1,"name":"Grass Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"002","sort":2,"name":"Fire Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"003","sort":3,"name":"Water Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"004","sort":4,"name":"Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"005","sort":5,"name":"Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"006","sort":6,"name":"Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"007","sort":7,"name":"Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"008","sort":8,"name":"Metal Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse-pokeball":"reverse-pokeball"}},
+  {"number":"009","sort":9,"name":"Grass Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"010","sort":10,"name":"Fire Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"011","sort":11,"name":"Water Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"012","sort":12,"name":"Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"013","sort":13,"name":"Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"014","sort":14,"name":"Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"015","sort":15,"name":"Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"016","sort":16,"name":"Metal Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"017","sort":17,"name":"Grass Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"018","sort":18,"name":"Fire Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"019","sort":19,"name":"Water Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"020","sort":20,"name":"Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"021","sort":21,"name":"Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"022","sort":22,"name":"Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"023","sort":23,"name":"Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}},
+  {"number":"024","sort":24,"name":"Metal Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal"}}
+ ]
+}

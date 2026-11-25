@@ -7,6 +7,7 @@ internal actual val modelCredits: List<Credit> = emptyList()
 internal actual val bundledLicenses: List<LicenseText> = listOf(
     LicenseText("Notices", "NOTICE.txt"),
     LicenseText("Apache License 2.0", "Apache-2.0.txt"),
+    LicenseText("MIT License · TCGdex", "TCGdex-MIT.txt"),
     LicenseText("SIL Open Font License 1.1 · Space Grotesk", "SpaceGrotesk-OFL.txt"),
     LicenseText("SIL Open Font License 1.1 · JetBrains Mono", "JetBrainsMono-OFL.txt"),
 )
