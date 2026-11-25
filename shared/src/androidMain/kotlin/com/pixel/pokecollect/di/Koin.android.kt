@@ -1,5 +1,7 @@
 package com.pixel.pokecollect.di
 
+import com.pixel.pokecollect.catalogue.buildCatalogueDatabase
+import com.pixel.pokecollect.catalogue.catalogueDatabaseBuilder
 import com.pixel.pokecollect.data.buildDatabase
 import com.pixel.pokecollect.data.databaseBuilder
 import com.pixel.pokecollect.model.AiPackModelDelivery
@@ -16,6 +18,7 @@ import org.koin.dsl.module
 
 actual val platformModule: Module = module {
     single { buildDatabase(databaseBuilder(androidContext())) }
+    single { buildCatalogueDatabase(catalogueDatabaseBuilder(androidContext())) }
     single { AiPackModelDelivery(androidContext()) }
     single<ModelDelivery> { get<AiPackModelDelivery>() }
     single<LocalModel> { LiteRtLmModel(androidContext(), modelFile = get<AiPackModelDelivery>()::modelFile) }

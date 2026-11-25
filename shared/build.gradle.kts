@@ -82,6 +82,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.room.testing) // MigrationTestHelper: iOS simulator and phone only (Android's needs Instrumentation)
         }
     }
 }
@@ -95,6 +96,14 @@ dependencies {
 
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// The iOS MigrationTestHelper reads the exported schemas from disk (Android's gets them as test
+// assets from the Room plugin). simctl passes SIMCTL_CHILD_-prefixed variables into the simulator.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    val schemas = layout.projectDirectory.dir("schemas").asFile.absolutePath
+    environment("ROOM_SCHEMA_DIR", schemas)
+    environment("SIMCTL_CHILD_ROOM_SCHEMA_DIR", schemas)
 }
 
 // Licence texts the Android app shows on its About screen. Copied from licenses/, LICENSE and
