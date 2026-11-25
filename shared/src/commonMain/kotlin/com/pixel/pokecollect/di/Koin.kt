@@ -16,7 +16,8 @@ import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
 /**
- * Provides the [AppDatabase], the [com.pixel.pokecollect.model.LocalModel], its
+ * Provides the [AppDatabase], the [com.pixel.pokecollect.catalogue.CatalogueDatabase], the
+ * [com.pixel.pokecollect.model.LocalModel], its
  * [com.pixel.pokecollect.model.ModelDelivery], the [com.pixel.pokecollect.voice.SpeechToText] and
  * the [com.pixel.pokecollect.settings.SettingsStore]: the things only a platform can build.
  */
