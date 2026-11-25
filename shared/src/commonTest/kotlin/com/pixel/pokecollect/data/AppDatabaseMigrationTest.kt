@@ -21,8 +21,8 @@ import kotlin.time.Clock
  */
 abstract class AppDatabaseMigrationTest {
 
-    /** Over a fresh, empty database file for each test. */
-    protected abstract val helper: MigrationTestHelper
+    /** Over a fresh, empty database file for each test. Public: the phone's subclass makes it a JUnit rule. */
+    abstract val helper: MigrationTestHelper
 
     /** The app's own database on the same file, built the way the app builds it (with its migrations). */
     protected abstract fun openAppDatabase(): AppDatabase

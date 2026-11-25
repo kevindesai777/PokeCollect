@@ -1,6 +1,10 @@
 package com.pixel.pokecollect.di
 
+import com.pixel.pokecollect.catalogue.CatalogueDatabase
+import com.pixel.pokecollect.catalogue.CatalogueLoader
+import com.pixel.pokecollect.catalogue.CatalogueRepository
 import com.pixel.pokecollect.data.AppDatabase
+import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.query.QueryPlanner
 import com.pixel.pokecollect.settings.SettingsRepository
@@ -25,7 +29,13 @@ expect val platformModule: Module
 
 val dataModule = module {
     single { get<AppDatabase>().pokemonDao() }
+    single { get<AppDatabase>().challengeDao() }
+    single { get<CatalogueDatabase>().catalogueDao() }
     singleOf(::CollectionRepository)
+    // explicit: singleOf can't use the constructors' default arguments
+    single { CatalogueLoader(get()) }
+    single { CatalogueRepository(get(), get()) }
+    single { ChallengeRepository(get()) }
     single { QueryPlanner(get()) } // explicit: singleOf can't use the constructor's default argument
     singleOf(::CardResolver)
     singleOf(::SettingsRepository)
@@ -39,8 +49,10 @@ val viewModelModule = module {
 
 /** Call once at process start: from the Application on Android, from the SwiftUI App on iOS. */
 fun initKoin(config: KoinAppDeclaration = {}) {
-    startKoin {
+    val koin = startKoin {
         config()
         modules(platformModule, dataModule, viewModelModule)
-    }
+    }.koin
+    // The card catalogue loads in the background from the start; the Dex Challenge doesn't wait for it.
+    koin.get<CatalogueRepository>().loadInBackground()
 }

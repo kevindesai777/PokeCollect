@@ -1,0 +1,109 @@
+package com.pixel.pokecollect.catalogue
+
+import androidx.room.useReaderConnection
+import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.setProgress
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.measureTime
+import kotlin.time.measureTimedValue
+
+/**
+ * Loading the real catalogue into catalogue.db, and reading it back through [CatalogueRepository].
+ * Room needs a platform, so this runs in the iOS simulator and on the phone.
+ */
+abstract class CatalogueStorageTest {
+
+    /** A fresh catalogue.db on disk, built the way the app builds it. */
+    protected abstract fun openCatalogueDatabase(): CatalogueDatabase
+
+    private val files = CatalogueSource { catalogueFileText(it) }
+    private val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
+
+    private val db by lazy { openCatalogueDatabase() }
+    private val dao by lazy { db.catalogueDao() }
+
+    @AfterTest
+    fun close() = db.close()
+
+    @Test
+    fun loadsTheWholeCatalogueOnce() = runTest {
+        val parse = measureTime {
+            index.sets.forEach { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        }
+        val (loaded, took) = measureTimedValue { CatalogueLoader(dao, files).loadIfNeeded() }
+        assertTrue(loaded)
+        assertEquals(index.version, dao.version())
+        assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount())
+        assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
+        println("catalogue: loaded ${dao.cardCount()} cards, ${dao.versionCount()} versions in $took (reading the files alone: $parse); ${databaseBytes()} bytes")
+
+        val again = measureTimedValue { CatalogueLoader(dao, files).loadIfNeeded() }
+        assertFalse(again.value, "the same version doesn't load again")
+        println("catalogue: start with the catalogue already loaded: ${again.duration}")
+    }
+
+    @Test
+    fun aNewVersionReplacesEverything() = runTest {
+        CatalogueLoader(dao, files).loadIfNeeded()
+        val updated = CatalogueSource { name ->
+            files.read(name).let { if (name == "index.json") it.replaceFirst(Regex("\"version\":\"[^\"]+\""), "\"version\":\"next\"") else it }
+        }
+
+        assertTrue(CatalogueLoader(dao, updated).loadIfNeeded())
+        assertEquals("next", dao.version())
+        assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount(), "replaced, not added")
+        assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
+    }
+
+    @Test
+    fun theRepositoryReadsSetsCardsAndVersions() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+
+        assertEquals(listOf("swsh", "sv", "me"), repository.eras().map { it.id })
+        assertEquals(index.sets.size, repository.sets().size)
+        assertEquals(
+            mapOf("normal" to 79, "holo" to 101, "reverse" to 100, "reverse-pokeball" to 100, "reverse-masterball" to 67),
+            repository.set("sv08.5")?.totals,
+        )
+        assertEquals(listOf("swsh9tg"), repository.subsets("swsh9").map { it.id })
+
+        val brilliantStars = repository.cards("swsh9")
+        assertEquals(216, brilliantStars.size)
+        assertEquals("001", brilliantStars.first().number)
+        assertEquals(List(186) { "swsh9" } + List(30) { "swsh9tg" }, brilliantStars.map { it.setId }, "the set, then its gallery")
+        assertEquals("TG01", brilliantStars[186].number)
+        assertEquals(listOf("sv08.5-001:normal", "sv08.5-001:reverse", "sv08.5-001:reverse-pokeball", "sv08.5-001:reverse-masterball"),
+            repository.cards("sv08.5").first().versions.map { it.id })
+
+        val versions = repository.versions("sv08.5")
+        assertEquals(447, setProgress(versions, emptySet(), ChallengeLevel.Master, emptySet()).total)
+    }
+
+    @Test
+    fun searchFindsSetsByNameCodeAndAlias() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+        suspend fun ids(query: String) = repository.search(query).map { it.id }
+
+        assertEquals(listOf("me03"), ids("por"))
+        assertEquals(listOf("me03"), ids("Perfect Order"))
+        assertEquals(listOf("2024sv"), ids("2025"))
+        assertEquals(listOf("2024sv"), ids("dragon disc"))
+        assertEquals(listOf("swsh10.5"), ids("Pokémon GO"))
+        assertEquals(listOf("swsh10.5"), ids("pokemon go"))
+        assertEquals(listOf("sv03.5"), ids("151"))
+        // A subset brings its parent.
+        assertEquals(listOf("swsh12", "swsh11", "swsh10", "swsh9"), ids("trainer gallery"))
+        assertEquals(emptyList(), ids("  "))
+    }
+
+    private suspend fun databaseBytes(): Long = db.useReaderConnection { connection ->
+        val pages = connection.usePrepared("PRAGMA page_count") { it.step(); it.getLong(0) }
+        val size = connection.usePrepared("PRAGMA page_size") { it.step(); it.getLong(0) }
+        pages * size
+    }
+}

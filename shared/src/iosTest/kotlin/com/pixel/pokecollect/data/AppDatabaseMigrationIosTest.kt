@@ -5,8 +5,6 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSTemporaryDirectory
 import platform.posix.getenv
 import kotlin.test.AfterTest
 
@@ -14,7 +12,7 @@ import kotlin.test.AfterTest
 @OptIn(ExperimentalForeignApi::class)
 class AppDatabaseMigrationIosTest : AppDatabaseMigrationTest() {
 
-    private val path = "${NSTemporaryDirectory()}migration-test.db".also(::deleteDatabase)
+    private val path = freshDatabasePath("migration-test.db")
 
     override val helper = MigrationTestHelper(
         // Set for the simulator test task in shared/build.gradle.kts.
@@ -30,12 +28,6 @@ class AppDatabaseMigrationIosTest : AppDatabaseMigrationTest() {
     @AfterTest
     fun closeAndDelete() {
         helper.finished()
-        deleteDatabase(path)
-    }
-
-    private fun deleteDatabase(path: String) {
-        for (file in listOf(path, "$path-wal", "$path-shm")) {
-            NSFileManager.defaultManager.removeItemAtPath(file, error = null)
-        }
+        deleteDatabaseFiles(path)
     }
 }
