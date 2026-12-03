@@ -85,6 +85,22 @@ abstract class CatalogueStorageTest {
     }
 
     @Test
+    fun cardsCountInTheSetWhosePacksTheyComeFrom() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+        fun master(versions: List<CatalogueVersion>) = setProgress(versions, emptySet(), ChallengeLevel.Master, emptySet()).total
+
+        val celebration = repository.cards("30th")
+        val energies = celebration.filter { it.fromSetId == "mee" }
+        assertEquals((9..16).map { "mee-${it.toString().padStart(3, '0')}" }, energies.map { it.id })
+        assertEquals(energies, celebration.filter { it.setId == "30th" }.takeLast(8), "after the set's own cards")
+        assertEquals("30th-c", celebration.last().setId, "the Classic Collection still comes last")
+
+        assertEquals(199, master(repository.versions("30th")), "TCG Watchtower's count")
+        assertEquals(16, master(repository.versions("mee")))
+        assertEquals((1..8).map { it.toString().padStart(3, '0') }, repository.cards("mee").map { it.number })
+    }
+
+    @Test
     fun searchFindsSetsByNameCodeAndAlias() = runTest {
         val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
         suspend fun ids(query: String) = repository.search(query).map { it.id }

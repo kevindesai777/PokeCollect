@@ -37,7 +37,7 @@ from pathlib import Path
 TCGDEX_REPO = "https://github.com/tcgdex/cards-database.git"
 TCGDEX_SHA = "f4c5c759a18d154fba6de71d96c49a56eac73602"  # 2026-11-24
 # Our own build number: bump when the rules below change the output for the same TCGdex commit.
-BUILD = 1
+BUILD = 2
 TSX = "tsx@4.23.15"
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,6 +69,13 @@ ENERGY = {"sve", "mee"}
 SUBSET_PARENTS = {
     "swsh4.5sv": "swsh4.5", "cel25cc": "cel25", "swsh9tg": "swsh9", "swsh10tg": "swsh10", "swsh11tg": "swsh11",
     "swsh12tg": "swsh12", "swsh12.5gg": "swsh12.5", "30th-c": "30th",
+}
+# Cards TCGdex files under one set that come out of another set's packs ("if a card can be pulled
+# from a pack then it belongs to the set", Kevin, 2026-12-03). They count toward the set whose
+# packs they're in, and keep their TCGdex ID, so version IDs and image URLs don't change.
+PACK_SET = {
+    # 30th Celebration's energies, one per pack, printed with the 30th anniversary stamp.
+    **{f"mee-{n:03d}": "30th" for n in range(9, 17)},
 }
 # Search aliases. 2024sv is the US Happy Meal of January 2025, "Dragon Discovery".
 ALIASES = {"2024sv": ["2025", "Dragon Discovery"]}
@@ -160,7 +167,7 @@ PUBLISHED = {
 # Sites disagree on these: print the comparison, never fail.
 DISPUTED = {
     "me02.5": [(613, "TCG Watchtower"), (512, "other sites")],
-    "30th": [(199, "TCG Watchtower: with 8 energies TCGdex files under MEE"), (190, "Limitless")],
+    "30th": [(199, "TCG Watchtower: with MEE 009-016"), (190, "Limitless")],
 }
 
 # Order of kinds inside a card and in the totals.
@@ -427,7 +434,9 @@ def build(raw):
             problems.add("listed set missing from TCGdex", sid)
     problems.exit_if_any("sets")
 
+    # Set ID -> [(card, its versions, the set TCGdex files it under)].
     cards_by_set = collections.defaultdict(list)
+    found_pack_set = set()
     not_english = 0
     for card in raw["cards"]:
         info = sets.get(card["setId"])
@@ -464,26 +473,42 @@ def build(raw):
         bases = [k for k, kind in versions.items() if kind in ("normal", "holo")]
         if len(bases) > 1 and info["kind"] not in ("promo", "mcdonalds"):
             problems.add("more than one non-reverse print from packs", f"{ref} {sorted(bases)}")
-        cards_by_set[info["id"]].append((card, versions))
+        card_id = f"{info['id']}-{card['localId']}"
+        target = PACK_SET.get(card_id, info["id"])
+        if target != info["id"]:
+            # The image URL takes the serie from the set the card counts in.
+            if target not in sets or sets[target]["serie"] != info["serie"]:
+                problems.add("PACK_SET's set is missing or in another serie", f"{ref} -> {target}")
+                continue
+            notes["counted in the set whose packs it's in"].append(f"{ref} -> {target}")
+        found_pack_set.add(card_id)
+        cards_by_set[target].append((card, versions, info["id"]))
+    for card_id in set(PACK_SET) - found_pack_set:
+        problems.add("card in PACK_SET not found", card_id)
     problems.exit_if_any("cards")
 
     set_files = {}
     all_ids = []
     for sid, info in sets.items():
         entries = cards_by_set[sid]
-        keys = sort_keys(sid, [c["localId"] for c, _ in entries], problems)
+        own = sort_keys(sid, [c["localId"] for c, _, src in entries if src == sid], problems)
+        sort = {(sid, local_id): key for local_id, key in own.items()}
+        # Cards filed under another set (PACK_SET) go after the set's own, lettered ones included.
+        moved = sorted((src, c["localId"]) for c, _, src in entries if src != sid)
+        sort.update({m: 20000 + n for n, m in enumerate(moved)})
         out_cards = []
         totals = collections.Counter()
-        for card, versions in sorted(entries, key=lambda e: keys.get(e[0]["localId"], 0)):
+        for card, versions, src in sorted(entries, key=lambda e: sort.get((e[2], e[0]["localId"]), 0)):
             local_id = card["localId"]
-            card_id = f"{sid}-{local_id}"
+            card_id = f"{src}-{local_id}"
             subtype = (TRAINER_TYPES.get(card.get("trainerType")) if card.get("trainerType")
                        else ENERGY_TYPES.get(card.get("energyType")))
             ordered = dict(sorted(versions.items(), key=lambda kv: (kind_sort(kv[1]), kv[0])))
             entry = {
                 "number": local_id,
-                "sort": keys.get(local_id),
-                "printed": printed_number(info, local_id),
+                "from": src if src != sid else None,
+                "sort": sort.get((src, local_id)),
+                "printed": printed_number(sets[src], local_id),
                 "name": card["name"]["en"],
                 "suffix": card.get("suffix"),
                 "rarity": RARITIES.get(card["rarity"]),
@@ -639,7 +664,7 @@ def main():
     finished = time.monotonic()
 
     if notes:
-        print("\nLeft out by rule (check these against TCGdex when it changes):")
+        print("\nMoved or left out by rule (check these against TCGdex when it changes):")
         for what, refs in sorted(notes.items()):
             print(f"  {what}: {len(refs)}")
             for r in refs:

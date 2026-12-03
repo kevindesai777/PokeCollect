@@ -40,9 +40,9 @@ object CatalogueFiles {
         val file = json.decodeFromString<SetFile>(text)
         check(file.set == set.id) { "${set.id}.json is for ${file.set}" }
         val cards = file.cards.map { c ->
-            val cardId = "${set.id}-${c.number}"
+            val cardId = "${c.from ?: set.id}-${c.number}"
             CatalogueCard(
-                id = cardId, setId = set.id, number = c.number, sortKey = c.sort, printedNumber = c.printed, name = c.name,
+                id = cardId, setId = set.id, fromSetId = c.from, number = c.number, sortKey = c.sort, printedNumber = c.printed, name = c.name,
                 suffix = c.suffix, rarity = c.rarity, category = CardCategory.of(c.category), types = c.types,
                 subtype = c.subtype, dexIds = c.dex, illustrator = c.illustrator,
                 versions = c.versions.map { (key, kind) -> CatalogueVersion("$cardId:$key", cardId, set.id, kind) },
@@ -86,6 +86,8 @@ private class SetFile(val set: String, val cards: List<CardLine>)
 @Serializable
 private class CardLine(
     val number: String,
+    /** The TCGdex set the card is filed under, when it counts in another set's file. */
+    val from: String? = null,
     val sort: Int,
     val printed: String? = null,
     val name: String,

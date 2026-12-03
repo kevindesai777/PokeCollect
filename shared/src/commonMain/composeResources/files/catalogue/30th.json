@@ -161,6 +161,14 @@
   {"number":"158","sort":158,"printed":"158/128","name":"Mew ex","suffix":"ex","rarity":"Futuristic Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
   {"number":"B","sort":10000,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
   {"number":"G","sort":10001,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
-  {"number":"R","sort":10002,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}}
+  {"number":"R","sort":10002,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"009","from":"mee","sort":20000,"name":"Basic Grass Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"010","from":"mee","sort":20001,"name":"Basic Fire Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"011","from":"mee","sort":20002,"name":"Basic Water Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"012","from":"mee","sort":20003,"name":"Basic Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"013","from":"mee","sort":20004,"name":"Basic Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"014","from":"mee","sort":20005,"name":"Basic Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"015","from":"mee","sort":20006,"name":"Basic Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"016","from":"mee","sort":20007,"name":"Basic Metal Energy","rarity":"Common","category":"energy","subtype":"basic","illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}}
  ]
 }
