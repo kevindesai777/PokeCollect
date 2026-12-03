@@ -1,0 +1,60 @@
+package com.pixel.pokecollect.ui
+
+import androidx.navigation3.runtime.NavKey
+import androidx.savedstate.serialization.SavedStateConfiguration
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+
+/** The app's destinations (Navigation 3 keys). Saved with the back stack, so each is serializable. */
+@Serializable
+sealed interface Route : NavKey
+
+/** What's tracked; with nothing tracked, the first question. */
+@Serializable
+data object Home : Route
+
+@Serializable
+data object DexChallenge : Route
+
+/** [draft]: what was typed in the Dex Challenge's search bar. [listen]: opened from the mic. */
+@Serializable
+data class Ask(val draft: String = "", val listen: Boolean = false) : Route
+
+@Serializable
+data object About : Route
+
+/** The two choices, Dex Challenge or a set, when the Dex Challenge isn't tracked yet. */
+@Serializable
+data object Track : Route
+
+/** Search plus the list of eras. */
+@Serializable
+data object PickSet : Route
+
+@Serializable
+data class EraSets(val eraId: String) : Route
+
+/** Set or Master and the switches: before tracking [setId], or for its challenge later. */
+@Serializable
+data class ChooseLevel(val setId: String) : Route
+
+@Serializable
+data class SetChallenge(val challengeId: Long) : Route
+
+/** Navigation 3 saves the back stack through kotlinx.serialization; off Android it needs every route listed. */
+internal val RouteSaving = SavedStateConfiguration {
+    serializersModule = SerializersModule {
+        polymorphic(NavKey::class) {
+            subclass(Home::class, Home.serializer())
+            subclass(DexChallenge::class, DexChallenge.serializer())
+            subclass(Ask::class, Ask.serializer())
+            subclass(About::class, About.serializer())
+            subclass(Track::class, Track.serializer())
+            subclass(PickSet::class, PickSet.serializer())
+            subclass(EraSets::class, EraSets.serializer())
+            subclass(ChooseLevel::class, ChooseLevel.serializer())
+            subclass(SetChallenge::class, SetChallenge.serializer())
+        }
+    }
+}

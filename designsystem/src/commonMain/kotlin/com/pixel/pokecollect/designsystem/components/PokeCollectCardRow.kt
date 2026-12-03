@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -154,9 +156,65 @@ fun PokeCollectCardRow(
     image: ImageBitmap? = null,
     motion: CardRowMotion? = null,
 ) {
+    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion) { textShadow ->
+        // The sleeves' labels get the same shadow as the row's text while an effect plays.
+        CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(SleeveGap),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                versions.forEach { PokeCollectVersionSleeve(it.label, it.foil, it.ticked, it.onTickedChange) }
+            }
+        }
+    }
+}
+
+/**
+ * One card of a set, counted once whatever its version (a set challenge's Set level): its
+ * thumbnail, name, "number · rarity" in mono, and one tick box, as on the Dex row. The box ticks;
+ * tapping anywhere else on the row is [onClick] (the card page). A screen reader hears a button
+ * named by the row's text, then a checkbox named by the card.
+ *
+ * The thumbnail is dimmed until the card is [caught]. A [motion] plays as on the other rows:
+ * `rememberCatchEffectPlayer(cardId, if (caught) 1 else 0, …)`.
+ */
+@Composable
+fun PokeCollectCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    caught: Boolean,
+    onCaughtChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    image: ImageBitmap? = null,
+    motion: CardRowMotion? = null,
+) {
+    SetCardRow(
+        name, number, rarity, type, caught, onClick, modifier, image, motion,
+        tickBox = { PokeCollectCheckbox(caught, onCaughtChange, Modifier.semantics { contentDescription = name }) },
+    )
+}
+
+/** A set's row: the thumbnail, the name and number, then [below] (the sleeves) or a [tickBox] at the end. */
+@Composable
+private fun SetCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    caught: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    image: ImageBitmap?,
+    motion: CardRowMotion?,
+    tickBox: (@Composable () -> Unit)? = null,
+    below: @Composable (textShadow: Shadow?) -> Unit = {},
+) {
     val muted = PokeColors.OnSurfaceVariant
     val textShadow = cardRowTextShadow(motion)
-    val caught = versions.any { it.ticked }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -182,17 +240,9 @@ fun PokeCollectCardRow(
                 style = NumberStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
                 color = muted,
             )
-            // The sleeves' labels get the same shadow as the row's text while an effect plays.
-            CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
-                FlowRow(
-                    Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(SleeveGap),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    versions.forEach { PokeCollectVersionSleeve(it.label, it.foil, it.ticked, it.onTickedChange) }
-                }
-            }
+            below(textShadow)
         }
+        tickBox?.invoke()
     }
 }
 

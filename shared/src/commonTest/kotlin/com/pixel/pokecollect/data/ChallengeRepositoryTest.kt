@@ -65,6 +65,17 @@ abstract class ChallengeRepositoryTest {
     }
 
     @Test
+    fun severalTicksChangeInOneGo() = runTest {
+        val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Set)
+        val exeggcuteNormal = CatalogueVersion("sv08.5-001:normal", "sv08.5-001", "sv08.5", "normal")
+        repository.setTicked(id, listOf(TickChange(exeggcuteReverse, true), TickChange(exeggcutePokeBall, true)))
+        assertEquals(setOf(exeggcuteReverse.id, exeggcutePokeBall.id), repository.observeTicks(id).first())
+
+        repository.setTicked(id, listOf(TickChange(exeggcuteReverse, false), TickChange(exeggcutePokeBall, false), TickChange(exeggcuteNormal, true)))
+        assertEquals(setOf(exeggcuteNormal.id), repository.observeTicks(id).first())
+    }
+
+    @Test
     fun theDexChallengeHasNoLevel() = runTest {
         val id = repository.startDexChallenge()
         assertFailsWith<IllegalArgumentException> { repository.setLevel(id, ChallengeLevel.Master) }

@@ -1,0 +1,75 @@
+package com.pixel.pokecollect.images
+
+import com.pixel.pokecollect.catalogue.CardSet
+import com.pixel.pokecollect.catalogue.CatalogueCard
+import com.pixel.pokecollect.catalogue.CatalogueFiles
+import com.pixel.pokecollect.catalogue.SetKind
+import com.pixel.pokecollect.catalogue.catalogueFileText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Which TCGdex folder each card's image URL uses, on the real catalogue (paths checked with curl 2026-12-03). */
+class TcgdexAssetsTest {
+
+    private val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
+    private val setsById = index.sets.associateBy { it.id }
+    private val subsets = index.sets.filter { it.kind == SetKind.Subset }
+
+    /** The subsets and their parents: every set where a number could clash. */
+    private val cards: Map<String, List<CatalogueCard>> =
+        (subsets.map { it.id } + subsets.mapNotNull { it.parentSetId } + "sv08.5").distinct()
+            .associateWith { id -> CatalogueFiles.parseSet(setsById.getValue(id), catalogueFileText("$id.json")) }
+
+    private fun ownNumbers(setId: String): Set<String> =
+        cards[setId].orEmpty().filter { it.fromSetId == null }.mapTo(HashSet()) { it.number }
+
+    private fun card(setId: String, number: String, fromSetId: String? = null): CatalogueCard =
+        cards.getValue(setId).single { it.number == number && it.fromSetId == fromSetId }
+
+    private fun folder(card: CatalogueCard): CardSet? = TcgdexAssets.imageFolder(card, setsById, ::ownNumbers)
+
+    private fun url(card: CatalogueCard, high: Boolean = false): String? =
+        folder(card)?.let { TcgdexAssets.card(it, card, high) }
+
+    @Test
+    fun aCardUsesItsOwnSet() {
+        assertEquals("https://assets.tcgdex.net/en/sv/sv08.5/001/low.webp", url(card("sv08.5", "001")))
+        assertEquals("https://assets.tcgdex.net/en/sv/sv08.5/001/high.webp", url(card("sv08.5", "001"), high = true))
+    }
+
+    @Test
+    fun aSubsetCardUsesItsParentsFolder() {
+        assertEquals("https://assets.tcgdex.net/en/swsh/swsh9/TG01/low.webp", url(card("swsh9tg", "TG01")))
+        assertEquals("https://assets.tcgdex.net/en/swsh/swsh12.5/GG01/low.webp", url(card("swsh12.5gg", "GG01")))
+        assertEquals("https://assets.tcgdex.net/en/swsh/swsh4.5/SV001/low.webp", url(card("swsh4.5sv", "SV001")))
+    }
+
+    @Test
+    fun aMovedCardUsesTheSetItIsFiledFrom() {
+        // Counts in 30th Celebration, but me/30th/009 is 30th's own 009, a different card.
+        val energy = cards.getValue("30th").first { it.fromSetId == "mee" }
+        assertEquals("mee", folder(energy)?.id)
+        assertEquals("https://assets.tcgdex.net/en/${setsById.getValue("mee").serie}/mee/${energy.number}/low.webp", url(energy))
+    }
+
+    @Test
+    fun aSubsetNumberedLikeItsParentKeepsItsOwnFolder() {
+        // The Classic Collection's 001 is Charizard; me/30th/001 is 30th's Exeggcute.
+        assertEquals("30th-c", folder(card("30th-c", "001"))?.id)
+    }
+
+    @Test
+    fun whichSubsetsBorrowTheirParentsFolder() {
+        val borrowing = subsets.associate { subset ->
+            subset.id to cards.getValue(subset.id).count { folder(it)?.id == subset.parentSetId }
+        }
+        // 312 cards with art (TG, GG, SV); the Celebrations Classic Collection's CC numbers find nothing there either way.
+        assertEquals(
+            mapOf(
+                "swsh4.5sv" to 122, "cel25cc" to 25, "swsh9tg" to 30, "swsh10tg" to 30, "swsh11tg" to 30,
+                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0,
+            ),
+            borrowing,
+        )
+    }
+}

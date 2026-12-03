@@ -52,6 +52,7 @@ kotlin {
             implementation(libs.androidx.activity.compose) // microphone permission request
             implementation(libs.litertlm.android)
             implementation(libs.play.aiDelivery) // the model arrives as a Play AI pack
+            implementation(libs.ktor.client.okhttp) // card images
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }
@@ -74,6 +75,13 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.compose.materialIconsExtended)
+            implementation(libs.navigation3.ui)
+            implementation(libs.androidx.lifecycle.viewmodelNavigation3) // a ViewModel per screen on the back stack
+            implementation(libs.coil.compose) // card images and set logos, fetched from TCGdex and cached
+            implementation(libs.coil.network.ktor3)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin) // card images
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)

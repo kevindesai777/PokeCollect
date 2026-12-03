@@ -1,5 +1,8 @@
 package com.pixel.pokecollect
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -7,35 +10,64 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pixel.pokecollect.ui.AboutScreen
-import com.pixel.pokecollect.ui.AskScreen
-import com.pixel.pokecollect.ui.AskViewModel
-import com.pixel.pokecollect.ui.CollectionScreen
-import com.pixel.pokecollect.ui.CollectionViewModel
-import com.pixel.pokecollect.ui.SettingsViewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
 import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.images.CardImages
+import com.pixel.pokecollect.images.LocalCardImages
+import com.pixel.pokecollect.ui.About
+import com.pixel.pokecollect.ui.AboutScreen
+import com.pixel.pokecollect.ui.Ask
+import com.pixel.pokecollect.ui.AskScreen
+import com.pixel.pokecollect.ui.AskViewModel
+import com.pixel.pokecollect.ui.ChooseLevel
+import com.pixel.pokecollect.ui.CollectionScreen
+import com.pixel.pokecollect.ui.CollectionViewModel
+import com.pixel.pokecollect.ui.DexChallenge
+import com.pixel.pokecollect.ui.EraSets
+import com.pixel.pokecollect.ui.EraSetsScreen
+import com.pixel.pokecollect.ui.Home
+import com.pixel.pokecollect.ui.HomeScreen
+import com.pixel.pokecollect.ui.HomeViewModel
+import com.pixel.pokecollect.ui.LevelScreen
+import com.pixel.pokecollect.ui.LevelViewModel
+import com.pixel.pokecollect.ui.PickSet
+import com.pixel.pokecollect.ui.PickSetScreen
+import com.pixel.pokecollect.ui.RootActions
+import com.pixel.pokecollect.ui.Route
+import com.pixel.pokecollect.ui.RouteSaving
+import com.pixel.pokecollect.ui.SetChallenge
+import com.pixel.pokecollect.ui.SetRow
+import com.pixel.pokecollect.ui.SetScreen
+import com.pixel.pokecollect.ui.SetViewModel
+import com.pixel.pokecollect.ui.SettingsViewModel
+import com.pixel.pokecollect.ui.StartViewModel
+import com.pixel.pokecollect.ui.Track
+import com.pixel.pokecollect.ui.TrackScreen
+import com.pixel.pokecollect.ui.TrackUiState
+import com.pixel.pokecollect.ui.TrackViewModel
 import com.pixel.pokecollect.ui.theme.SystemAppearance
 import com.pixel.pokecollect.ui.theme.isDark
+import com.pixel.pokecollect.data.ChallengeKind
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
-private enum class Screen { Collection, Ask, About }
-
-@OptIn(ExperimentalComposeUiApi::class) // BackHandler
 @Composable
 fun App() {
-    // Three screens; a navigation library would be more ceremony than it saves here.
-    var screen by rememberSaveable { mutableStateOf(Screen.Collection) }
-    // What was typed in the Collection screen's search bar when Ask was tapped.
-    var askDraft by rememberSaveable { mutableStateOf("") }
-    // The mic button opens Ask already listening; the search bar's Ask button opens it ready to type.
-    var listenOnOpen by rememberSaveable { mutableStateOf(false) }
-
     val settings = koinViewModel<SettingsViewModel>()
     val appearance by settings.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark()
@@ -45,65 +77,188 @@ fun App() {
     val playCatchEffects = catchEffectsSupported && catchEffects && !reducedMotion
 
     PokeCollectTheme(dark = dark) {
-        CompositionLocalProvider(LocalCatchEffects provides playCatchEffects) {
-            when (screen) {
-                Screen.Collection -> {
-                    val viewModel = koinViewModel<CollectionViewModel>()
-                    val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    CollectionScreen(
-                        state = state,
-                        query = viewModel.query,
-                        onQueryChange = viewModel::search,
-                        onSelectGeneration = viewModel::selectGeneration,
-                        onShow = viewModel::show,
-                        onOrderChange = viewModel::setOrder,
-                        onCaughtChange = viewModel::setCaught,
-                        onAsk = { text ->
-                            askDraft = text.trim()
-                            viewModel.search("") // the text moves to the Ask screen
-                            screen = Screen.Ask
-                        },
-                        onVoice = {
-                            askDraft = ""
-                            listenOnOpen = true
-                            screen = Screen.Ask
-                        },
-                        onAbout = { screen = Screen.About },
-                    )
-                }
-                Screen.About -> {
-                    BackHandler { screen = Screen.Collection }
-                    AboutScreen(
-                        appearance = appearance,
-                        onAppearanceChange = settings::setAppearance,
-                        catchEffects = catchEffects,
-                        onCatchEffectsChange = settings::setCatchEffects,
-                        onBack = { screen = Screen.Collection },
-                    )
-                }
-                Screen.Ask -> {
-                    val viewModel = koinViewModel<AskViewModel>()
-                    val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    BackHandler { screen = Screen.Collection }
-                    DisposableEffect(Unit) { onDispose { viewModel.leave() } }
-                    AskScreen(
-                        state = state,
-                        initialQuestion = askDraft,
-                        listenOnOpen = listenOnOpen,
-                        onListenOnOpenHandled = { listenOnOpen = false },
-                        onAsk = viewModel::ask,
-                        onStartListening = viewModel::startListening,
-                        onStopListening = viewModel::stopListening,
-                        onMicrophoneDenied = viewModel::microphoneDenied,
-                        onToggleCard = viewModel::toggleCard,
-                        onChooseCard = viewModel::chooseCard,
-                        onMarkCaught = viewModel::markCaught,
-                        onCaughtChange = viewModel::setCaught,
-                        onRetryDownload = viewModel::retryDownload,
-                        onBack = { screen = Screen.Collection },
-                    )
-                }
+        CompositionLocalProvider(
+            LocalCatchEffects provides playCatchEffects,
+            LocalCardImages provides koinInject<CardImages>(),
+        ) {
+            val starter = koinViewModel<StartViewModel>()
+            val start by starter.start.collectAsStateWithLifecycle()
+            // Where the app opens depends on what's tracked: a database read of a few rows.
+            val routes = start
+            if (routes == null) {
+                Box(Modifier.fillMaxSize().background(PokeColors.Background))
+            } else {
+                Navigation(routes, starter)
             }
         }
+    }
+}
+
+/**
+ * The back stack (Navigation 3): home → picker → era → level → set, with the Dex Challenge, Ask and
+ * About as before. Each entry gets its own ViewModel store, so a set's ViewModel goes when it's left.
+ */
+@Composable
+private fun Navigation(start: List<Route>, starter: StartViewModel) {
+    val backStack = rememberNavBackStack(RouteSaving, *start.toTypedArray())
+    val challenges by starter.challenges.collectAsStateWithLifecycle()
+    val dexTracked = challenges.any { it.kind == ChallengeKind.Dex }
+    // Ask keeps its ViewModel (and the model primed) for the whole visit, as before Navigation 3.
+    val appViewModels = checkNotNull(LocalViewModelStoreOwner.current)
+    val settings = koinViewModel<SettingsViewModel>()
+
+    val nav = object {
+        fun open(route: Route) = backStack.add(route)
+        fun back() {
+            backStack.removeLastOrNull()
+        }
+        fun isRoot(route: Route) = backStack.firstOrNull() == route
+        fun track() = open(if (dexTracked) PickSet else Track)
+
+        /** A challenge just started: back goes to home from now on. */
+        fun started(route: Route) = backStack.replaceWith(Home, route)
+        fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { nav.back() },
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        entryProvider = entryProvider {
+            entry<Home> {
+                val viewModel = koinViewModel<HomeViewModel>()
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                HomeScreen(
+                    state = state,
+                    onOpen = nav::open,
+                    onTrack = nav::track,
+                    onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                    onPickSet = { nav.open(PickSet) },
+                    onAbout = { nav.open(About) },
+                )
+            }
+            entry<DexChallenge> { key ->
+                val viewModel = koinViewModel<CollectionViewModel>()
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                CollectionScreen(
+                    state = state,
+                    query = viewModel.query,
+                    onQueryChange = viewModel::search,
+                    onSelectGeneration = viewModel::selectGeneration,
+                    onShow = viewModel::show,
+                    onOrderChange = viewModel::setOrder,
+                    onCaughtChange = viewModel::setCaught,
+                    onAsk = { text ->
+                        viewModel.search("") // the text moves to the Ask screen
+                        nav.open(Ask(draft = text.trim()))
+                    },
+                    onVoice = { nav.open(Ask(listen = true)) },
+                    onBack = if (nav.isRoot(key)) null else nav::back,
+                    rootActions = nav.rootActions(key),
+                )
+            }
+            entry<Ask> { key ->
+                val viewModel = koinViewModel<AskViewModel>(viewModelStoreOwner = appViewModels)
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                // The mic opens Ask listening once, not again after a rotation.
+                var listenOnOpen by rememberSaveable { mutableStateOf(key.listen) }
+                DisposableEffect(Unit) { onDispose { viewModel.leave() } }
+                AskScreen(
+                    state = state,
+                    initialQuestion = key.draft,
+                    listenOnOpen = listenOnOpen,
+                    onListenOnOpenHandled = { listenOnOpen = false },
+                    onAsk = viewModel::ask,
+                    onStartListening = viewModel::startListening,
+                    onStopListening = viewModel::stopListening,
+                    onMicrophoneDenied = viewModel::microphoneDenied,
+                    onToggleCard = viewModel::toggleCard,
+                    onChooseCard = viewModel::chooseCard,
+                    onMarkCaught = viewModel::markCaught,
+                    onCaughtChange = viewModel::setCaught,
+                    onRetryDownload = viewModel::retryDownload,
+                    onBack = nav::back,
+                )
+            }
+            entry<About> {
+                val appearance by settings.appearance.collectAsStateWithLifecycle()
+                val catchEffects by settings.catchEffects.collectAsStateWithLifecycle()
+                AboutScreen(
+                    appearance = appearance,
+                    onAppearanceChange = settings::setAppearance,
+                    catchEffects = catchEffects,
+                    onCatchEffectsChange = settings::setCatchEffects,
+                    onBack = nav::back,
+                )
+            }
+            entry<Track> {
+                val viewModel = koinViewModel<TrackViewModel>()
+                TrackScreen(
+                    onBack = nav::back,
+                    onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                    onPickSet = { nav.open(PickSet) },
+                )
+            }
+            entry<PickSet> {
+                val viewModel = koinViewModel<TrackViewModel>()
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                PickSetScreen(
+                    state = state,
+                    query = viewModel.query,
+                    onQueryChange = viewModel::search,
+                    onOpenEra = { nav.open(EraSets(it)) },
+                    onPickSet = { nav.open(it.destination()) },
+                    onBack = nav::back,
+                )
+            }
+            entry<EraSets> { key ->
+                val viewModel = koinViewModel<TrackViewModel>()
+                val state: TrackUiState by viewModel.uiState.collectAsStateWithLifecycle()
+                EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination()) }, onBack = nav::back)
+            }
+            entry<ChooseLevel> { key ->
+                val viewModel = koinViewModel<LevelViewModel> { parametersOf(key.setId) }
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                LevelScreen(
+                    state = state,
+                    onLevelChange = viewModel::setLevel,
+                    onSwitchChange = viewModel::setSwitch,
+                    onConfirm = {
+                        viewModel.confirm { challengeId, started ->
+                            if (started) nav.started(SetChallenge(challengeId)) else nav.back()
+                        }
+                    },
+                    onBack = nav::back,
+                )
+            }
+            entry<SetChallenge> { key ->
+                val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                SetScreen(
+                    state = state,
+                    query = viewModel.query,
+                    onQueryChange = viewModel::search,
+                    onShow = viewModel::show,
+                    onShowKind = viewModel::showKind,
+                    onOrderChange = viewModel::setOrder,
+                    onTick = viewModel::setTicked,
+                    onCardTick = viewModel::setCardTicked,
+                    onLevel = { (state as? com.pixel.pokecollect.ui.SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                    onBack = if (nav.isRoot(key)) null else nav::back,
+                    rootActions = nav.rootActions(key),
+                )
+            }
+        },
+    )
+}
+
+/** A tracked set opens; any other goes to the level step first. */
+private fun SetRow.destination(): Route = challengeId?.let { SetChallenge(it) } ?: ChooseLevel(set.id)
+
+/** Swaps the whole stack in one step, so the display never sees it empty. */
+private fun NavBackStack<NavKey>.replaceWith(vararg routes: Route) {
+    Snapshot.withMutableSnapshot {
+        clear()
+        addAll(routes)
     }
 }
