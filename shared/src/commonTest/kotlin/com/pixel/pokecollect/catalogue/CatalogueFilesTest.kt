@@ -39,6 +39,31 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun energiesCountEveryFinishFromPacks() {
+        // Cosmos from 151's packs, tinsel from Black Bolt's and White Flare's (plan.md, rule 6).
+        val sve = index.sets.single { it.id == "sve" }
+        val versions = CatalogueFiles.parseSet(sve, catalogueFileText("sve.json")).flatMap { it.versions }.map { it.id }
+
+        assertEquals(56, sve.masterCount)
+        assertTrue("sve-001:reverse-cosmos" in versions)
+        assertTrue("sve-017:reverse-tinsel" in versions)
+        assertTrue(versions.none { "cracked-ice" in it }, "cracked ice energies are a box exclusive")
+    }
+
+    @Test
+    fun mcDonalds2022HasSixHolos() {
+        // TCGdex lists all 15 as holo; only six came in holo (plan.md, rule 7).
+        val set = index.sets.single { it.id == "2022swsh" }
+        val cards = CatalogueFiles.parseSet(set, catalogueFileText("2022swsh.json"))
+
+        assertEquals(
+            listOf("Rowlet", "Gossifleur", "Growlithe", "Victini", "Pikachu", "Smeargle"),
+            cards.filter { it.versions.single().kind == "holo" }.map { it.name },
+        )
+        assertEquals(15, set.masterCount)
+    }
+
+    @Test
     fun subsetsHaveATrackableParent() {
         val byId = index.sets.associateBy { it.id }
         for (subset in index.sets.filter { it.kind == SetKind.Subset }) {
