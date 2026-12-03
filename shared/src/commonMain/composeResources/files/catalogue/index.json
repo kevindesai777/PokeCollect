@@ -1,5 +1,5 @@
 {
- "version":"tcgdex-f4c5c75.2",
+ "version":"tcgdex-f4c5c75.4",
  "source":{"name":"TCGdex","repo":"https://github.com/tcgdex/cards-database","commit":"f4c5c759a18d154fba6de71d96c49a56eac73602","license":"MIT"},
  "eras":[
   {"id":"swsh","name":"Sword & Shield","order":1},
@@ -27,7 +27,7 @@
   {"id":"swsh10","era":"swsh","serie":"swsh","name":"Astral Radiance","code":"ASR","kind":"main","released":"2022-05-27","printedTotal":189,"cards":216,"versions":{"normal":108,"holo":108,"reverse":128},"master":344},
   {"id":"swsh10tg","era":"swsh","serie":"swsh","name":"Astral Radiance Trainer Gallery","code":"ASR:TG","kind":"subset","parent":"swsh10","released":"2022-05-27","printedTotal":30,"cards":30,"versions":{"holo":30},"master":30},
   {"id":"swsh10.5","era":"swsh","serie":"swsh","name":"Pokémon GO","code":"PGO","kind":"special","released":"2022-07-01","printedTotal":78,"cards":88,"versions":{"normal":42,"holo":46,"reverse":57,"reverse-peelable-ditto":3},"master":148},
-  {"id":"2022swsh","era":"swsh","serie":"mc","name":"McDonald's Collection 2022","code":"MCD22","kind":"mcdonalds","released":"2022-08-03","printedTotal":15,"cards":15,"versions":{"holo":15},"master":15},
+  {"id":"2022swsh","era":"swsh","serie":"mc","name":"McDonald's Collection 2022","code":"MCD22","kind":"mcdonalds","released":"2022-08-03","printedTotal":15,"cards":15,"versions":{"normal":9,"holo":6},"master":15},
   {"id":"swsh11","era":"swsh","serie":"swsh","name":"Lost Origin","code":"LOR","kind":"main","released":"2022-09-09","printedTotal":196,"cards":217,"versions":{"normal":127,"holo":90,"reverse":149},"master":366},
   {"id":"swsh11tg","era":"swsh","serie":"swsh","name":"Lost Origin Trainer Gallery","code":"LOR:TG","kind":"subset","parent":"swsh11","released":"2022-09-09","printedTotal":30,"cards":30,"versions":{"holo":30},"master":30},
   {"id":"swsh12","era":"swsh","serie":"swsh","name":"Silver Tempest","code":"SIT","kind":"main","released":"2022-11-11","printedTotal":195,"cards":215,"versions":{"normal":130,"holo":85,"reverse":142},"master":357},
@@ -35,7 +35,7 @@
   {"id":"swsh12.5","era":"swsh","serie":"swsh","name":"Crown Zenith","code":"CRZ","kind":"special","released":"2023-01-20","printedTotal":159,"cards":160,"versions":{"normal":93,"holo":67,"reverse":112},"master":272},
   {"id":"swsh12.5gg","era":"swsh","serie":"swsh","name":"Crown Zenith Galarian Gallery","code":"CRZ:GG","kind":"subset","parent":"swsh12.5","released":"2023-01-20","printedTotal":70,"cards":70,"versions":{"holo":70},"master":70},
   {"id":"sv01","era":"sv","serie":"sv","name":"Scarlet & Violet","code":"SVI","kind":"main","released":"2023-03-31","printedTotal":198,"cards":258,"versions":{"normal":165,"holo":93,"reverse":186},"master":444},
-  {"id":"sve","era":"sv","serie":"sv","name":"Scarlet & Violet Energy","code":"SVE","kind":"energy","released":"2023-03-31","printedTotal":24,"cards":24,"versions":{"normal":24,"reverse":8,"reverse-pokeball":8},"master":40},
+  {"id":"sve","era":"sv","serie":"sv","name":"Scarlet & Violet Energy","code":"SVE","kind":"energy","released":"2023-03-31","printedTotal":24,"cards":24,"versions":{"normal":24,"reverse":24,"reverse-pokeball":8},"master":56},
   {"id":"svp","era":"sv","serie":"sv","name":"SVP Black Star Promos","code":"SVP","kind":"promo","released":"2023-03-31","printedTotal":225,"cards":225,"versions":{"normal":25,"holo":206,"reverse":1},"master":232},
   {"id":"sv02","era":"sv","serie":"sv","name":"Paldea Evolved","code":"PAL","kind":"main","released":"2023-06-09","printedTotal":193,"cards":279,"versions":{"normal":151,"holo":128,"reverse":176},"master":455},
   {"id":"2023sv","era":"sv","serie":"mc","name":"McDonald's Collection 2023","code":"MCD23","kind":"mcdonalds","released":"2023-08-01","printedTotal":15,"cards":15,"versions":{"normal":9,"holo":6},"master":15},

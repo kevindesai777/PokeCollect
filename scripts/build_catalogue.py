@@ -37,7 +37,7 @@ from pathlib import Path
 TCGDEX_REPO = "https://github.com/tcgdex/cards-database.git"
 TCGDEX_SHA = "f4c5c759a18d154fba6de71d96c49a56eac73602"  # 2026-11-24
 # Our own build number: bump when the rules below change the output for the same TCGdex commit.
-BUILD = 2
+BUILD = 4
 TSX = "tsx@4.23.15"
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,6 +76,14 @@ SUBSET_PARENTS = {
 PACK_SET = {
     # 30th Celebration's energies, one per pack, printed with the 30th anniversary stamp.
     **{f"mee-{n:03d}": "30th" for n in range(9, 17)},
+}
+# Where TCGdex's variants are wrong, each checked against a source: card ID -> (TCGdex's version
+# keys today, the variants to use). The build fails when TCGdex's entry changes, so a fix made
+# upstream (by hand: TCGdex takes no AI-assisted data) shows up and this entry can go.
+VARIANT_FIXES = {
+    # McDonald's 2022: one holo per Happy Meal pack, and only Rowlet, Gossifleur, Growlithe, Victini,
+    # Pikachu and Smeargle came in holo (Bulbapedia, checked 2026-12-03). TCGdex has all 15 as holo.
+    **{f"2022swsh-{n}": (["holo"], [{"type": "normal"}]) for n in (1, 6, 8, 9, 10, 11, 12, 13, 14)},
 }
 # Search aliases. 2024sv is the US Happy Meal of January 2025, "Dragon Discovery".
 ALIASES = {"2024sv": ["2025", "Dragon Discovery"]}
@@ -119,6 +127,10 @@ OTHER_FOILS = {
     "tinsel": "a second holo beside the pack print", "cracked-ice": "theme deck holos",
     "league": "League promos", "player-reward": "Play! Pokémon prizes",
 }
+# Basic energies come one per booster pack, in a finish that depends on the expansion: cosmos from
+# 151, tinsel from Black Bolt and White Flare (Kevin, 2026-12-03). Pack prints in energy sets only;
+# cracked ice energies are a box exclusive.
+ENERGY_PACK_FOILS = {"cosmos", "tinsel"}
 # Pokémon GO's peel-off Ditto stickers, a reverse-holo print from packs.
 PACK_SUBTYPES = {"peelable-ditto"}
 # Every stamp in these eras is a promo stamp, so a stamped print is left out ...
@@ -314,7 +326,7 @@ def pack_prints(card, set_info, problems, notes):
     for v in variants:
         if not standard_english(v) or v["type"] not in PACK_TYPES:
             continue
-        if v.get("foil") in OTHER_FOILS:
+        if v.get("foil") in OTHER_FOILS and not (set_info["kind"] == "energy" and v["foil"] in ENERGY_PACK_FOILS):
             continue
         if set(v.get("stamp") or []) - {base_stamp}:
             continue
@@ -437,6 +449,7 @@ def build(raw):
     # Set ID -> [(card, its versions, the set TCGdex files it under)].
     cards_by_set = collections.defaultdict(list)
     found_pack_set = set()
+    found_fixes = set()
     not_english = 0
     for card in raw["cards"]:
         info = sets.get(card["setId"])
@@ -446,6 +459,14 @@ def build(raw):
             not_english += 1
             continue
         ref = f"{info['id']}-{card['localId']} {card['name']['en']}"
+        fix = VARIANT_FIXES.get(f"{info['id']}-{card['localId']}")
+        if fix:
+            tcgdex_keys, variants = fix
+            if [version_key(v, None) for v in variant_list(card)] != tcgdex_keys:
+                problems.add("TCGdex changed a card in VARIANT_FIXES (fixed upstream?)", ref)
+            card = {**card, "variants": variants}
+            found_fixes.add(f"{info['id']}-{card['localId']}")
+            notes["variants corrected (VARIANT_FIXES)"].append(ref)
         rarity = card["rarity"]
         if rarity not in RARITIES:
             problems.add(f"unknown rarity {rarity!r}", ref)
@@ -483,6 +504,8 @@ def build(raw):
             notes["counted in the set whose packs it's in"].append(f"{ref} -> {target}")
         found_pack_set.add(card_id)
         cards_by_set[target].append((card, versions, info["id"]))
+    for card_id in set(VARIANT_FIXES) - found_fixes:
+        problems.add("card in VARIANT_FIXES not found", card_id)
     for card_id in set(PACK_SET) - found_pack_set:
         problems.add("card in PACK_SET not found", card_id)
     problems.exit_if_any("cards")
