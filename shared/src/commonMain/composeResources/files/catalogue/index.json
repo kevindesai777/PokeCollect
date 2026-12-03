@@ -1,5 +1,5 @@
 {
- "version":"tcgdex-f4c5c75.5",
+ "version":"tcgdex-f4c5c75.6",
  "source":{"name":"TCGdex","repo":"https://github.com/tcgdex/cards-database","commit":"f4c5c759a18d154fba6de71d96c49a56eac73602","license":"MIT"},
  "eras":[
   {"id":"swsh","name":"Sword & Shield","order":1},
@@ -23,7 +23,7 @@
   {"id":"cel25cc","era":"swsh","serie":"swsh","name":"Celebrations Classic Collection","code":"CEL:CC","kind":"subset","parent":"cel25","released":"2021-10-08","printedTotal":25,"cards":25,"versions":{"holo":25},"master":25},
   {"id":"swsh8","era":"swsh","serie":"swsh","name":"Fusion Strike","code":"FST","kind":"main","released":"2021-11-12","printedTotal":264,"cards":284,"versions":{"normal":204,"holo":80,"reverse":217},"master":501},
   {"id":"swsh9","era":"swsh","serie":"swsh","name":"Brilliant Stars","code":"BRS","kind":"main","released":"2022-02-25","printedTotal":172,"cards":186,"versions":{"normal":114,"holo":72,"reverse":124},"master":310},
-  {"id":"swsh9tg","era":"swsh","serie":"swsh","name":"Brilliant Stars Trainer Gallery","code":"BRS:TG","kind":"subset","parent":"swsh9","released":"2022-02-25","printedTotal":30,"cards":30,"versions":{"holo":30,"reverse":2},"master":32},
+  {"id":"swsh9tg","era":"swsh","serie":"swsh","name":"Brilliant Stars Trainer Gallery","code":"BRS:TG","kind":"subset","parent":"swsh9","released":"2022-02-25","printedTotal":30,"cards":30,"versions":{"holo":30},"master":30},
   {"id":"swsh10","era":"swsh","serie":"swsh","name":"Astral Radiance","code":"ASR","kind":"main","released":"2022-05-27","printedTotal":189,"cards":216,"versions":{"normal":108,"holo":108,"reverse":128},"master":344},
   {"id":"swsh10tg","era":"swsh","serie":"swsh","name":"Astral Radiance Trainer Gallery","code":"ASR:TG","kind":"subset","parent":"swsh10","released":"2022-05-27","printedTotal":30,"cards":30,"versions":{"holo":30},"master":30},
   {"id":"swsh10.5","era":"swsh","serie":"swsh","name":"Pokémon GO","code":"PGO","kind":"special","released":"2022-07-01","printedTotal":78,"cards":88,"versions":{"normal":42,"holo":46,"reverse":57,"reverse-peelable-ditto":3},"master":148},

@@ -1,4 +1,4 @@
-# Every version ID in the bundled catalogue (tcgdex-f4c5c75.5), written by scripts/build_catalogue.py.
+# Every version ID in the bundled catalogue (tcgdex-f4c5c75.6), written by scripts/build_catalogue.py.
 # The build fails if one disappears, unless it's in removed-version-ids.txt with a reason.
 2021swsh-10:holo
 2021swsh-10:normal
@@ -14086,10 +14086,8 @@ swsh9tg-TG21:holo
 swsh9tg-TG22:holo
 swsh9tg-TG23:holo
 swsh9tg-TG24:holo
-swsh9tg-TG24:reverse
 swsh9tg-TG25:holo
 swsh9tg-TG26:holo
-swsh9tg-TG26:reverse
 swsh9tg-TG27:holo
 swsh9tg-TG28:holo
 swsh9tg-TG29:holo

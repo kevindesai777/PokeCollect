@@ -64,6 +64,16 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun trainerGalleryCardsHaveNoReverse() {
+        // TCGdex gave Brilliant Stars' TG24 and TG26 a reverse; no gallery card has one (plan.md, "TCGdex data
+        // that looks wrong").
+        for (id in listOf("swsh9tg", "swsh10tg", "swsh11tg", "swsh12tg")) {
+            val versions = CatalogueFiles.parseSet(index.sets.single { it.id == id }, catalogueFileText("$id.json")).flatMap { it.versions }
+            assertEquals(setOf("holo"), versions.map { it.kind }.toSet(), id)
+        }
+    }
+
+    @Test
     fun mcDonaldsNumbersAsPrinted() {
         // Plain until 2022, three digits from 2023 (plan.md, rule 8).
         fun firstPrinted(setId: String) =

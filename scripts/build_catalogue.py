@@ -37,7 +37,7 @@ from pathlib import Path
 TCGDEX_REPO = "https://github.com/tcgdex/cards-database.git"
 TCGDEX_SHA = "f4c5c759a18d154fba6de71d96c49a56eac73602"  # 2026-11-24
 # Our own build number: bump when the rules below change the output for the same TCGdex commit.
-BUILD = 5
+BUILD = 6
 TSX = "tsx@4.23.15"
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +87,11 @@ VARIANT_FIXES = {
     # McDonald's 2022: one holo per Happy Meal pack, and only Rowlet, Gossifleur, Growlithe, Victini,
     # Pikachu and Smeargle came in holo (Bulbapedia, checked 2026-12-03). TCGdex has all 15 as holo.
     **{f"2022swsh-{n}": (["holo"], [{"type": "normal"}]) for n in (1, 6, 8, 9, 10, 11, 12, 13, 14)},
+    # Brilliant Stars Trainer Gallery: no gallery card has a reverse (the other 28 here, and every TG
+    # of Astral Radiance, Lost Origin and Silver Tempest, are holo only). These two share their
+    # TCGplayer product with the main-set card (BRS 129, 141), sold as Normal and Reverse Holofoil,
+    # which is likely where the reverse came from (TCGdex f1426e5f, 2026-07-05). Checked 2026-12-03.
+    **{f"swsh9tg-TG{n}": (["holo", "reverse"], [{"type": "holo"}]) for n in (24, 26)},
 }
 # Search aliases. 2024sv is the US Happy Meal of January 2025, "Dragon Discovery".
 ALIASES = {"2024sv": ["2025", "Dragon Discovery"]}
@@ -178,6 +183,7 @@ PUBLISHED = {
     "sv08.5": [(447, "TCG Watchtower")], "sv10": [(409, "TCG Watchtower")],
     "sv10.5b": [(404, "TCG Watchtower")], "me01": [(310, "TCG Watchtower")],
     "me02": [(214, "TCG Watchtower")], "me03": [(203, "PokeCottage")],
+    "swsh9": [(340, "PokeCottage")],
 }
 # Sites disagree on these: print the comparison, never fail.
 DISPUTED = {

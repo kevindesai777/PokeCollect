@@ -9,3 +9,5 @@
 2022swsh-12:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
 2022swsh-13:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
 2022swsh-14:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+swsh9tg-TG24:reverse	No reverse: no Trainer Gallery card has one; TCGdex listed one for TG24 (VARIANT_FIXES, 2026-12-03, before release 1)
+swsh9tg-TG26:reverse	No reverse: no Trainer Gallery card has one; TCGdex listed one for TG26 (VARIANT_FIXES, 2026-12-03, before release 1)
