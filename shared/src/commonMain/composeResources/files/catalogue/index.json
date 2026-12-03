@@ -1,5 +1,5 @@
 {
- "version":"tcgdex-f4c5c75.4",
+ "version":"tcgdex-f4c5c75.5",
  "source":{"name":"TCGdex","repo":"https://github.com/tcgdex/cards-database","commit":"f4c5c759a18d154fba6de71d96c49a56eac73602","license":"MIT"},
  "eras":[
   {"id":"swsh","name":"Sword & Shield","order":1},

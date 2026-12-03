@@ -37,7 +37,7 @@ from pathlib import Path
 TCGDEX_REPO = "https://github.com/tcgdex/cards-database.git"
 TCGDEX_SHA = "f4c5c759a18d154fba6de71d96c49a56eac73602"  # 2026-11-24
 # Our own build number: bump when the rules below change the output for the same TCGdex commit.
-BUILD = 4
+BUILD = 5
 TSX = "tsx@4.23.15"
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,6 +57,9 @@ SPARSE = ["/interfaces.d.ts", "/LICENSE"] + [p for f in SERIE_FOLDERS for p in (
 ERAS = ["swsh", "sv", "me"]
 # McDonald's sets join the era their ID names. 2011-2019 and 2026 come later.
 MCDONALDS = {"2021swsh": "swsh", "2022swsh": "swsh", "2023sv": "sv", "2024sv": "sv"}
+# How many digits each McDonald's year prints (Bulbapedia's set lists, checked 2026-12-03):
+# "1/25" and "1/15" until 2022, "001/015" from 2023. A new year needs its entry.
+MCDONALDS_DIGITS = {"2021swsh": 1, "2022swsh": 1, "2023sv": 3, "2024sv": 3}
 # In the serie folders but not in the catalogue: a deck product and an oddity.
 LEFT_OUT = {"mfb": "My First Battle (a deck product)", "fut2020": "Pokémon Futsal 2020 (an oddity)"}
 
@@ -375,7 +378,7 @@ def sort_keys(set_id, local_ids, problems):
 
 
 def printed_number(set_info, local_id):
-    """The number as printed (120/088, TG05/TG30, SWSH001), where the format is certain."""
+    """The number as printed (120/088, TG05/TG30, SWSH001, McDonald's 1/25), where the format is certain."""
     total = set_info["printedTotal"]
     if set_info["kind"] in ("main", "special") and local_id.isdigit() and total > 0:
         return f"{int(local_id):03d}/{total:03d}"
@@ -384,6 +387,9 @@ def printed_number(set_info, local_id):
         return f"{local_id}/{m.group(1)}{total:0{len(m.group(2))}d}"
     if set_info["id"] == "swshp":
         return local_id
+    digits = MCDONALDS_DIGITS.get(set_info["id"])
+    if digits and local_id.isdigit() and total > 0:
+        return f"{int(local_id):0{digits}d}/{total:0{digits}d}"
     return None
 
 
@@ -441,6 +447,8 @@ def build(raw):
     for child, parent in SUBSET_PARENTS.items():
         if child not in sets or parent not in sets:
             problems.add("subset or parent missing", f"{child} -> {parent}")
+    if set(MCDONALDS_DIGITS) != set(MCDONALDS):
+        problems.add("MCDONALDS_DIGITS doesn't cover exactly the McDonald's sets", sorted(set(MCDONALDS) ^ set(MCDONALDS_DIGITS)))
     for sid in set(MCDONALDS) | set(ALIASES):
         if sid not in sets:
             problems.add("listed set missing from TCGdex", sid)
