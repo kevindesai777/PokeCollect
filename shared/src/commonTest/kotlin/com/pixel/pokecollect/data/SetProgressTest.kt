@@ -74,7 +74,7 @@ class SetProgressTest {
     @Test
     fun brilliantStarsWithAndWithoutItsTrainerGallery() {
         assertEquals(216, setProgress(brilliantStars, emptySet(), Set, emptySet()).total)
-        assertEquals(342, setProgress(brilliantStars, emptySet(), Master, emptySet()).total)
+        assertEquals(340, setProgress(brilliantStars, emptySet(), Master, emptySet()).total, "PokéCottage's count")
         assertEquals(186, setProgress(brilliantStars, emptySet(), Set, setOf("swsh9tg")).total)
         assertEquals(310, setProgress(brilliantStars, emptySet(), Master, setOf("swsh9tg")).total)
         // With every reverse off, Master is one of each card, like Set.
@@ -87,7 +87,7 @@ class SetProgressTest {
         assertEquals(1, setProgress(brilliantStars, flareon, Set, emptySet()).ticked)
         assertEquals(0, setProgress(brilliantStars, flareon, Set, setOf("swsh9tg")).ticked)
         assertEquals(
-            listOf(KindProgress("normal", 0, 114), KindProgress("holo", 1, 102), KindProgress("reverse", 0, 126)),
+            listOf(KindProgress("normal", 0, 114), KindProgress("holo", 1, 102), KindProgress("reverse", 0, 124)),
             setProgress(brilliantStars, flareon, Master, emptySet()).byKind,
         )
     }
