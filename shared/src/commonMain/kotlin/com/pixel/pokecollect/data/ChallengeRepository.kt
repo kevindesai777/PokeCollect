@@ -47,4 +47,13 @@ class ChallengeRepository(
             dao.deleteTick(challengeId, version.id)
         }
     }
+
+    /** Ticks and unticks several versions in one transaction. */
+    suspend fun setTicked(challengeId: Long, changes: List<TickChange>) {
+        dao.changeTicks(
+            challengeId,
+            tick = changes.filter { it.ticked }.map { SetTickEntity(challengeId, it.version.id, it.version.kind) },
+            untick = changes.filter { !it.ticked }.map { it.version.id },
+        )
+    }
 }

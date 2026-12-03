@@ -67,7 +67,7 @@ internal fun CardRowPage() {
         "Card row",
         "One card in a challenge's list. The Dex Challenge's row is one checkbox: its dex circle, name, " +
             "generation, types and tick box. A set's row has the card's thumbnail where the circle is and a sleeve " +
-            "per version. The app passes a sprite or an image when it has one; the catalogue never shows either.",
+            "per version, or one tick box when the set counts each card once. The app passes a sprite or an image when it has one; the catalogue never shows either.",
     )
     Section(
         "PokeCollectCardRow",
@@ -126,6 +126,34 @@ internal fun CardRowPage() {
             }
             Text(
                 opened?.let { "Opened: $it" } ?: "Tap a row outside its sleeves to open it.",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFontFamily()),
+                color = PokeColors.OnSurfaceVariant,
+            )
+        }
+    }
+    Section(
+        "For a set, each card once",
+        "A set tracked at the Set level counts a card once, whatever its version: the row has one tick box at " +
+            "the end instead of the sleeves, as on the Dex row. The box ticks (48 dp touch target); a tap anywhere " +
+            "else opens the card page. A screen reader hears a button named by the text, then a checkbox named by " +
+            "the card.",
+    ) {
+        var opened by remember { mutableStateOf<String?>(null) }
+        val caught = remember { mutableStateListOf(*setSamples.map { it.ticked.any { t -> t } }.toTypedArray()) }
+        Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            setSamples.forEachIndexed { i, card ->
+                PokeCollectCardRow(
+                    name = card.name,
+                    number = card.number,
+                    rarity = card.rarity,
+                    type = card.type,
+                    caught = caught[i],
+                    onCaughtChange = { caught[i] = it },
+                    onClick = { opened = card.name },
+                )
+            }
+            Text(
+                opened?.let { "Opened: $it" } ?: "Tap a row outside its tick box to open it.",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFontFamily()),
                 color = PokeColors.OnSurfaceVariant,
             )

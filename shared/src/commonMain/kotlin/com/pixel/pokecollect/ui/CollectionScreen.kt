@@ -75,14 +75,20 @@ fun CollectionScreen(
     onCaughtChange: (pokemonId: Int, caught: Boolean) -> Unit,
     onAsk: (question: String) -> Unit,
     onVoice: () -> Unit,
-    onAbout: () -> Unit,
+    /** Opened from home: a back arrow, without "+" and About (those are on home). */
+    onBack: (() -> Unit)?,
+    /** The app's first screen: "+" (track something) and About in the title bar. */
+    rootActions: RootActions?,
 ) {
     // View-only state. Anything that shapes the data lives in CollectionViewModel.
     var browsing by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+        val title: @Composable () -> Unit = {
+            ScreenTitle(if (onBack != null) "Dex Challenge" else "PokeCollect", onBack = onBack, rootActions = rootActions)
+        }
         if (state !is CollectionUiState.Ready) {
-            Title(onAbout)
+            title()
             return@Box
         }
         val empty = state.caught == 0 && !browsing
@@ -92,7 +98,7 @@ fun CollectionScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { Title(onAbout) }
+            item { title() }
             if (!empty) item { SearchBar(query, onQueryChange, onAsk = { onAsk(query) }) }
             // While searching, the matches get the room (the keyboard is up).
             if (!state.searching) item { ProgressCard(caught = state.caught, total = state.total) }
@@ -131,17 +137,6 @@ fun CollectionScreen(
                 Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun Title(onAbout: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("PokeCollect", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        PokeCollectIconButton(Icons.Outlined.Info, "About", onAbout, size = IconButtonSize.Small)
     }
 }
 
@@ -229,7 +224,7 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
         Text("Start your collection", style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp))
         Spacer(Modifier.height(10.dp))
         Text(
-            "Say the cards you own and PokeCollect adds them. Nothing leaves this phone.",
+            "Say the cards you own and PokeCollect adds them. Your ticks stay on this phone.",
             style = MaterialTheme.typography.bodyMedium,
             color = PokeColors.OnSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -240,6 +235,3 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
         PokeCollectButton("Add a card by name", onBrowse, Modifier.width(240.dp), ButtonSize.Large, ButtonStyle.Secondary)
     }
 }
-
-private fun Int.withThousands(): String =
-    toString().reversed().chunked(3).joinToString(",").reversed()

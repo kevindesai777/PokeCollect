@@ -11,6 +11,12 @@ import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.AskViewModel
 import com.pixel.pokecollect.ui.CollectionViewModel
 import com.pixel.pokecollect.ui.SettingsViewModel
+import com.pixel.pokecollect.ui.StartViewModel
+import com.pixel.pokecollect.ui.HomeViewModel
+import com.pixel.pokecollect.ui.TrackViewModel
+import com.pixel.pokecollect.ui.LevelViewModel
+import com.pixel.pokecollect.ui.SetViewModel
+import org.koin.core.module.dsl.viewModel
 import com.pixel.pokecollect.voice.CardResolver
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -42,6 +48,11 @@ val dataModule = module {
 }
 
 val viewModelModule = module {
+    viewModelOf(::StartViewModel)
+    viewModelOf(::HomeViewModel)
+    viewModelOf(::TrackViewModel)
+    viewModel { (setId: String) -> LevelViewModel(setId, get(), get()) }
+    viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get()) }
     viewModelOf(::CollectionViewModel)
     viewModelOf(::AskViewModel)
     viewModelOf(::SettingsViewModel)

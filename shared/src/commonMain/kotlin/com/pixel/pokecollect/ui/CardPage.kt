@@ -1,0 +1,151 @@
+package com.pixel.pokecollect.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.pixel.pokecollect.catalogue.CatalogueVersion
+import com.pixel.pokecollect.designsystem.components.CardImageSize
+import com.pixel.pokecollect.designsystem.components.CardSize
+import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectCardImage
+import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
+import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
+import com.pixel.pokecollect.designsystem.components.PokeCollectVersionSleeve
+import com.pixel.pokecollect.designsystem.components.SleeveSize
+import com.pixel.pokecollect.designsystem.components.TagStyle
+import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.images.rememberRemoteImage
+
+/**
+ * A card's full page (plan.md section 8, "The card page"): the image as large as fits with every
+ * version still on screen, its facts, and a tick row per counted version. Swipe for the previous and
+ * next card on screen; Back closes it. No catch effect here (Kevin: list only).
+ */
+@OptIn(ExperimentalComposeUiApi::class) // BackHandler
+@Composable
+internal fun CardPage(
+    cards: List<SetCardUi>,
+    startId: String,
+    onTick: (CatalogueVersion, Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = cards.indexOfFirst { it.id == startId }.coerceAtLeast(0)) { cards.size }
+    var zoomed by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler { if (zoomed != null) zoomed = null else onClose() }
+
+    Column(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PokeCollectIconButton(Icons.Default.Close, "Close", onClose, size = IconButtonSize.Small)
+            Text(
+                "${pager.currentPage + 1} of ${cards.size}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PokeColors.OnSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalPager(pager, Modifier.fillMaxSize(), key = { cards[it].id }) { page ->
+            CardDetails(cards[page], onTick = onTick, onZoom = { zoomed = cards[page].id })
+        }
+    }
+
+    val zoomedCard = zoomed?.let { id -> cards.firstOrNull { it.id == id } }
+    if (zoomedCard != null) {
+        Box(
+            Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding().padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CardImage(zoomedCard, Modifier.fillMaxWidth(), onClick = { zoomed = null })
+        }
+    }
+}
+
+@Composable
+private fun CardDetails(card: SetCardUi, onTick: (CatalogueVersion, Boolean) -> Unit, onZoom: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 20.dp, bottom = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // About 70% wide: with four versions (Prismatic) every tick row still fits on a Pixel 8.
+        CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp), onClick = onZoom)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(card.name, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                listOfNotNull(card.number, card.rarity).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PokeColors.OnSurfaceVariant,
+            )
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (type in card.types) designType(type)?.let { PokeCollectTypeTag(it) }
+                card.subtype?.let { PokeCollectTag(it, style = TagStyle.Info) }
+            }
+            card.illustrator?.let {
+                Text("Illustrated by $it", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant)
+            }
+        }
+        for (version in card.versions) {
+            PokeCollectCard(size = CardSize.Small) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().toggleable(version.ticked, role = Role.Checkbox) { onTick(version.version, it) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PokeCollectVersionSleeve(version.label, kindLabel(version.version.kind).foil, version.ticked, onTickedChange = null, size = SleeveSize.Small)
+                    Text(version.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                    PokeCollectCheckbox(version.ticked, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+/** The low-res image (cached from the list) at once, the high-res one when it arrives, else the placeholder. */
+@Composable
+private fun CardImage(card: SetCardUi, modifier: Modifier, onClick: () -> Unit) {
+    val low = rememberRemoteImage(card.lowImage)
+    val high = rememberRemoteImage(card.highImage)
+    PokeCollectCardImage(
+        number = card.number.substringBefore('/'),
+        type = card.type,
+        modifier = modifier,
+        image = high ?: low,
+        size = CardImageSize.Large,
+        contentDescription = card.name,
+        onClick = onClick,
+    )
+}

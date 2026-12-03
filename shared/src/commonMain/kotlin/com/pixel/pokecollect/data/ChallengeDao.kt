@@ -33,6 +33,13 @@ abstract class ChallengeDao {
     @Query("DELETE FROM set_tick WHERE challengeId = :challengeId AND versionId = :versionId")
     abstract suspend fun deleteTick(challengeId: Long, versionId: String)
 
+    /** Several ticks at once (a Set-level tick clears every version of a card): one change for the screen. */
+    @Transaction
+    open suspend fun changeTicks(challengeId: Long, tick: List<SetTickEntity>, untick: List<String>) {
+        tick.forEach { insertTick(it) }
+        untick.forEach { deleteTick(challengeId, it) }
+    }
+
     @Insert
     protected abstract suspend fun insert(challenge: ChallengeEntity): Long
 

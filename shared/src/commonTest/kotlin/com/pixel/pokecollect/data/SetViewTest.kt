@@ -1,0 +1,166 @@
+package com.pixel.pokecollect.data
+
+import com.pixel.pokecollect.catalogue.CardSet
+import com.pixel.pokecollect.catalogue.CatalogueCard
+import com.pixel.pokecollect.catalogue.CatalogueFiles
+import com.pixel.pokecollect.catalogue.catalogueFileText
+import com.pixel.pokecollect.catalogue.searchWords
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** A set's screen on the real catalogue: sections, Have / Missing per level and kind, search, kept cards. */
+class SetViewTest {
+
+    private val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
+    private fun set(id: String) = index.sets.single { it.id == id }
+    private fun cards(vararg ids: String): List<CatalogueCard> =
+        ids.flatMap { CatalogueFiles.parseSet(set(it), catalogueFileText("$it.json")) }
+    private val names = index.sets.associate { it.id to it.name }
+
+    private val prismatic = set("sv08.5")
+    private val prismaticCards = cards("sv08.5")
+    private val brilliantStars = set("swsh9")
+    private val brilliantStarsCards = cards("swsh9", "swsh9tg")
+    private val exeggcute = listOf("normal", "reverse", "reverse-pokeball", "reverse-masterball").map { "sv08.5-001:$it" }.toSet()
+
+    private fun sections(
+        set: CardSet,
+        cards: List<CatalogueCard>,
+        subsets: List<CardSet> = emptyList(),
+        ticks: Set<String> = emptySet(),
+        level: ChallengeLevel = ChallengeLevel.Master,
+        off: Set<String> = emptySet(),
+        view: SetViewOptions = SetViewOptions(),
+        keep: Set<String> = emptySet(),
+        query: String = "",
+    ) = setSections(set, subsets, names, cards, ticks, level, off, view, keep, query)
+
+    @Test
+    fun theMainSetSecretRaresAndSubsetsAreSections() {
+        val bySection = sections(brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg"))).associate { it.title to it.cards.size }
+        assertEquals(mapOf<String?, Int>("Main set" to 172, "Secret rares" to 14, "Trainer Gallery" to 30), bySection)
+
+        val galleryOff = sections(brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg")), off = setOf("swsh9tg"))
+        assertEquals(listOf("Main set", "Secret rares"), galleryOff.map { it.title })
+    }
+
+    @Test
+    fun cardsFiledFromAnotherSetGetTheirOwnSection() {
+        // MEE 009-016 count in 30th Celebration (plan.md, rule 3).
+        val titles = sections(set("30th"), cards("30th")).associate { it.title to it.cards.size }
+        assertEquals(8, titles["Mega Evolution Energy"])
+        assertEquals(128, titles["Main set"])
+    }
+
+    @Test
+    fun missingDependsOnTheLevel() {
+        fun missing(level: ChallengeLevel, ticks: Set<String>) =
+            sections(prismatic, prismaticCards, ticks = ticks, level = level, view = SetViewOptions(show = SetShow.Missing)).sumOf { it.cards.size }
+
+        val oneReverse = setOf("sv08.5-001:reverse")
+        // Set level: one ticked version is the card. Master: every version.
+        assertEquals(179, missing(ChallengeLevel.Set, oneReverse))
+        assertEquals(180, missing(ChallengeLevel.Master, oneReverse))
+        assertEquals(179, missing(ChallengeLevel.Master, exeggcute))
+    }
+
+    @Test
+    fun theVersionFilterNarrowsToOneKind() {
+        val missingMasterBalls = sections(
+            prismatic, prismaticCards, ticks = exeggcute,
+            view = SetViewOptions(show = SetShow.Missing, kind = "reverse-masterball"),
+        ).sumOf { it.cards.size }
+        assertEquals(66, missingMasterBalls, "67 Master Ball reverses, one ticked")
+
+        val allWithPokeBall = sections(prismatic, prismaticCards, view = SetViewOptions(kind = "reverse-pokeball")).sumOf { it.cards.size }
+        assertEquals(100, allWithPokeBall)
+    }
+
+    @Test
+    fun aCardTickedUnderMissingStaysUntilTheViewChanges() {
+        val missing = SetViewOptions(show = SetShow.Missing)
+        val shown = sections(prismatic, prismaticCards, ticks = exeggcute, view = missing, keep = setOf("sv08.5-001"))
+        assertTrue(shown.flatMap { it.cards }.any { it.id == "sv08.5-001" })
+    }
+
+    @Test
+    fun searchFindsByNameOrNumberAndIgnoresTheView() {
+        fun find(query: String) = sections(
+            brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg")), query = query,
+            view = SetViewOptions(show = SetShow.Have),
+        ).single().cards.map { it.id }
+
+        assertEquals(listOf("swsh9-001"), find("1").filter { it == "swsh9-001" })
+        assertEquals(listOf("swsh9tg-TG01"), find("TG01"))
+        assertTrue(find("charizard").isNotEmpty())
+        assertTrue(find("charizard").all { "charizard" in brilliantStarsCards.first { c -> c.id == it }.name.lowercase() })
+    }
+
+    @Test
+    fun aLetteredNumberIsFoundWhileItIsTyped() {
+        fun find(query: String) = sections(brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg")), query = query)
+            .single().cards
+        assertEquals((1..9).map { "swsh9tg-TG0$it" }, find("TG0").map { it.id })
+        assertEquals(30, find("tg").size)
+        assertEquals(listOf("swsh9tg-TG01") + (10..19).map { "swsh9tg-TG$it" }, find("tg1").map { it.id })
+        assertEquals(listOf("swsh9tg-TG01"), find("tg01").map { it.id })
+        // One letter stays a name search...
+        assertTrue(find("t").all { card -> searchWords(card.name).any { it.startsWith("t") } })
+        // ...except for a card numbered just that letter.
+        val mews = sections(set("30th"), cards("30th"), query = "b").single().cards
+        assertTrue(mews.any { it.number == "B" })
+    }
+
+    @Test
+    fun theOwnPrintIsNormalThenHoloThenTheOnlyVersion() {
+        val exeggcuteCard = prismaticCards.single { it.id == "sv08.5-001" }
+        assertEquals("normal", exeggcuteCard.ownPrint(emptySet())?.kind)
+        val holoOnly = prismaticCards.first { card -> card.versions.map { it.kind } == listOf("holo") }
+        assertEquals("holo", holoOnly.ownPrint(emptySet())?.kind)
+        // McDonald's 2021 has both a normal and a holo of each card.
+        val mcdonalds = cards("2021swsh").first { card -> card.versions.map { it.kind }.containsAll(listOf("normal", "holo")) }
+        assertEquals("normal", mcdonalds.ownPrint(emptySet())?.kind)
+        // Two holos (a promo and its cosmos holo): the first, the plain one.
+        val dondozo = cards("svp").single { it.number == "012" }
+        assertEquals("svp-012:holo", dondozo.ownPrint(emptySet())?.id)
+    }
+
+    @Test
+    fun theSetLevelTickRecordsTheOwnPrintAndUnticksEveryVersion() {
+        val card = prismaticCards.single { it.id == "sv08.5-001" }
+        fun v(kind: String) = card.versions.single { it.kind == kind }
+
+        assertEquals(listOf(TickChange(v("normal"), true)), card.setLevelTick(emptySet(), emptySet(), ticked = true))
+        // Unticking takes off every counted version, a reverse from the card page included...
+        assertEquals(
+            listOf(TickChange(v("normal"), false), TickChange(v("reverse"), false)),
+            card.setLevelTick(setOf(v("normal").id, v("reverse").id), emptySet(), ticked = false),
+        )
+        // ...but not a switched-off one, which isn't on screen.
+        assertEquals(
+            listOf(TickChange(v("normal"), false)),
+            card.setLevelTick(setOf(v("normal").id, v("reverse-masterball").id), setOf("reverse-masterball"), ticked = false),
+        )
+    }
+
+    @Test
+    fun cardsTickedAsTheirOwnPrintAreCountedForTheMoveToMaster() {
+        val ticks = setOf(
+            "sv08.5-001:normal", // only its own print: counted
+            "sv08.5-002:normal", "sv08.5-002:reverse", // two versions ticked: the person said which
+            "sv08.5-003:reverse", // a reverse, ticked on the card page
+        )
+        val holoOnly = prismaticCards.first { card -> card.versions.map { it.kind } == listOf("holo") }
+        // A card with one version can't be anything else.
+        assertEquals(1, ticksAsOwnPrint(prismaticCards, ticks + holoOnly.versions.single().id, emptySet()))
+    }
+
+    @Test
+    fun ordersByNameAndRarity() {
+        val byName = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.NameUp)).first().cards
+        assertEquals(byName.map { it.name.lowercase() }, byName.map { it.name.lowercase() }.sorted())
+        val byRarity = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.Rarity)).first().cards
+        assertEquals("Common", byRarity.first().rarity)
+    }
+}
