@@ -64,6 +64,18 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun mcDonaldsNumbersAsPrinted() {
+        // Plain until 2022, three digits from 2023 (plan.md, rule 8).
+        fun firstPrinted(setId: String) =
+            CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json")).first().printedNumber
+
+        assertEquals("1/25", firstPrinted("2021swsh"))
+        assertEquals("1/15", firstPrinted("2022swsh"))
+        assertEquals("001/015", firstPrinted("2023sv"))
+        assertEquals("001/015", firstPrinted("2024sv"))
+    }
+
+    @Test
     fun subsetsHaveATrackableParent() {
         val byId = index.sets.associateBy { it.id }
         for (subset in index.sets.filter { it.kind == SetKind.Subset }) {
