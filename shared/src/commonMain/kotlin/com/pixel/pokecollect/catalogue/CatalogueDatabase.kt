@@ -23,7 +23,7 @@ import kotlinx.coroutines.IO
         EraEntity::class, CardSetEntity::class, SetTotalEntity::class, CardEntity::class, VersionEntity::class,
         CatalogueMetaEntity::class,
     ],
-    version = 1,
+    version = 2,
 )
 @TypeConverters(CatalogueConverters::class)
 @ConstructedBy(CatalogueDatabaseConstructor::class)

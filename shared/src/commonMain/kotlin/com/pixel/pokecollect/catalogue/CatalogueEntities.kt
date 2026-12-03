@@ -7,7 +7,8 @@ import androidx.room.TypeConverter
 
 // Reference data from files/catalogue/ (scripts/build_catalogue.py). Replaced wholesale when the
 // bundled catalogue version changes; nothing here is the person's data. Image and logo URLs aren't
-// stored: they follow from the IDs (assets.tcgdex.net/en/{serie}/{set}/{number}/low.webp).
+// stored: they follow from the IDs (assets.tcgdex.net/en/{serie}/{set}/{number}/low.webp, with a
+// card's fromSetId as {set} when it has one).
 
 @Entity(tableName = "era")
 data class EraEntity(
@@ -51,9 +52,12 @@ data class SetTotalEntity(
 
 @Entity(tableName = "card", indices = [Index(value = ["setId", "sortKey"])])
 data class CardEntity(
-    /** "me03-120": the set ID and [number]. */
+    /** "me03-120": TCGdex's set ID ([fromSetId] if there is one) and [number]. */
     @PrimaryKey val id: String,
+    /** The set it counts in. */
     val setId: String,
+    /** TCGdex's set, when the card counts in another (MEE 009–016 in 30th Celebration); in the ID and image URL. */
+    val fromSetId: String?,
     /** TCGdex's number ("120", "TG05", "3"); part of the ID and the image URL. */
     val number: String,
     val sortKey: Int,

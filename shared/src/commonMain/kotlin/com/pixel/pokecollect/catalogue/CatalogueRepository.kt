@@ -115,7 +115,7 @@ private fun CardSetEntity.toCardSet(totals: Map<String, Int>) = CardSet(
 )
 
 private fun CardEntity.toCard(versions: List<VersionEntity>) = CatalogueCard(
-    id = id, setId = setId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
+    id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
     suffix = suffix, rarity = rarity, category = CardCategory.of(category), types = types, subtype = subtype,
     dexIds = dexIds, illustrator = illustrator,
     versions = versions.map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind) },

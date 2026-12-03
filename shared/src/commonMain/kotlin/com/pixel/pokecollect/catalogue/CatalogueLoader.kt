@@ -43,7 +43,7 @@ private fun CardSet.toEntity() = CardSetEntity(
 )
 
 private fun CatalogueCard.toEntity() = CardEntity(
-    id = id, setId = setId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
+    id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
     suffix = suffix, rarity = rarity, category = category.code, types = types, subtype = subtype, dexIds = dexIds,
     illustrator = illustrator,
 )

@@ -58,12 +58,18 @@ data class CardSet(
 }
 
 data class CatalogueCard(
-    /** "me03-120". */
+    /** "me03-120": TCGdex's set ID ([fromSetId] if there is one) and [number]. */
     val id: String,
+    /** The set the card counts in: the one whose packs it comes out of. */
     val setId: String,
+    /**
+     * The set TCGdex files the card under, when that isn't [setId]: MEE 009–016 are 30th Celebration's
+     * energies. The ID and the image URL use it. Null for nearly every card.
+     */
+    val fromSetId: String?,
     /** TCGdex's number ("120", "TG05"): part of the ID and the image URL. */
     val number: String,
-    /** Order in the set: the number, with lettered cards (30th Celebration's R, G, B Mews) after. */
+    /** Order in the set: the number, then lettered cards (30th Celebration's R, G, B Mews), then [fromSetId]'s. */
     val sortKey: Int,
     /** As printed ("120/088"), where the catalogue knows it. */
     val printedNumber: String?,
