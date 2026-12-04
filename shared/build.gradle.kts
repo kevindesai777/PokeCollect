@@ -52,6 +52,7 @@ kotlin {
             implementation(libs.androidx.activity.compose) // microphone permission request
             implementation(libs.litertlm.android)
             implementation(libs.play.aiDelivery) // the model arrives as a Play AI pack
+            implementation(libs.ktor.client.okhttp) // card images
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }
@@ -74,6 +75,13 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.compose.materialIconsExtended)
+            implementation(libs.navigation3.ui)
+            implementation(libs.androidx.lifecycle.viewmodelNavigation3) // a ViewModel per screen on the back stack
+            implementation(libs.coil.compose) // card images and set logos, fetched from TCGdex and cached
+            implementation(libs.coil.network.ktor3)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin) // card images
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
@@ -82,6 +90,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.room.testing) // MigrationTestHelper: iOS simulator and phone only (Android's needs Instrumentation)
         }
     }
 }
@@ -95,6 +104,20 @@ dependencies {
 
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them
+// as test assets from the Room plugin) and the bundled catalogue. simctl passes SIMCTL_CHILD_-prefixed
+// variables into the simulator.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    val folders = mapOf(
+        "ROOM_SCHEMA_DIR" to layout.projectDirectory.dir("schemas"),
+        "CATALOGUE_DIR" to layout.projectDirectory.dir("src/commonMain/composeResources/files/catalogue"),
+    )
+    for ((name, folder) in folders) {
+        environment(name, folder.asFile.absolutePath)
+        environment("SIMCTL_CHILD_$name", folder.asFile.absolutePath)
+    }
 }
 
 // Licence texts the Android app shows on its About screen. Copied from licenses/, LICENSE and

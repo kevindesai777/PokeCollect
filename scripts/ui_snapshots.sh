@@ -1,7 +1,18 @@
 #!/bin/bash
-# Captures the same screens of the benchmark build in light and dark, so a UI refactor can be
-# checked against a "before" set (scripts/ui_diff.swift). Dark mode is switched with the app's own
-# Appearance control on the About screen; the phone's settings are left alone. Ends on System.
+# Captures the same 40 screens of the benchmark build, 20 in light and 20 in dark, so a UI
+# refactor can be checked against a "before" set (scripts/ui_diff.swift). Dark mode is switched
+# with the app's own Appearance control on the About screen; the phone's settings are left alone.
+# Ends on System.
+#
+# Each pass starts by clearing the benchmark build's data (pm clear, that package only), so the app
+# opens on the first question. It picks the Dex Challenge there and relaunches, so the Dex Challenge
+# is the root and the first ten screens keep their names from before the master sets. Nothing is
+# caught, so it opens the list with "Add a card by name" (sets taken before this show caught
+# cards). Then it tracks Perfect Order (POR) from the Dex Challenge's "+": the set picker, the level
+# step, the set at Master and at the Set level, the binder, a card page, home with both challenges,
+# and the Dex Challenge opened from home (the empty collection). Nothing is ticked anywhere (catch
+# effects would make shots vary), and Mark caught is never tapped. Card images are off in the
+# benchmark build, so placeholders show.
 #
 # Install the build first: ./gradlew :androidApp:installBenchmark
 #
@@ -48,6 +59,15 @@ tap() {
   sleep "${2:-1.5}"
 }
 
+# Waits up to 30 s for a node (as find_node), for screens that wait on data (the catalogue load).
+wait_for() {
+  for _ in $(seq 30); do
+    find_node "$1" >/dev/null && return 0
+    sleep 1
+  done
+  echo "never appeared: $1" >&2; exit 1
+}
+
 hide_keyboard() {
   if "${A[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then
     "${A[@]}" shell input keyevent BACK; sleep 1
@@ -59,11 +79,60 @@ shot() {
   echo "  $1"
 }
 
+launch() {
+  "${A[@]}" shell am force-stop "$PKG"
+  "${A[@]}" shell am start -W -n "$PKG/com.pixel.pokecollect.MainActivity" >/dev/null
+}
+
+# A fresh install: the first question, then the Dex Challenge. [appearance] is set from its About.
+first_question() {  # first_question <suffix> <System|Light|Dark>
+  local s=$1
+  "${A[@]}" shell pm clear "$PKG" >/dev/null
+  launch
+  wait_for "Dex Challenge"
+  appearance "$2"
+  shot "first-question$s"
+  tap "Dex Challenge" 2
+}
+
+# Phase 4 (master sets), from the Dex Challenge as the root. Perfect Order is tracked at Master,
+# then moved to the Set level.
+set_screens() {  # set_screens <suffix>
+  local s=$1
+  tap "desc=Track something"
+  wait_for "Mega Evolution"  # the eras: the catalogue has loaded
+  shot "set-picker$s"
+  tap "EditText" 1
+  "${A[@]}" shell input text "por"; sleep 1.5
+  # The keyboard's Search action clears the field's focus; Back only hid the keyboard and left
+  # the cursor blinking, so the shot varied.
+  "${A[@]}" shell input keyevent ENTER; sleep 1.5
+  shot "set-picker-search$s"
+  tap "Perfect Order"
+  wait_for "Start tracking"
+  shot "level$s"
+  tap "Master" 1
+  tap "Start tracking" 3
+  shot "set-master$s"
+  tap "desc=Show as a binder page"; shot "set-binder$s"
+  tap "desc=Show as a list"
+  tap "Spinarak" 2;     shot "card-page$s"
+  "${A[@]}" shell input keyevent BACK; sleep 1.5
+  tap "desc=Level and switches"
+  tap "Set" 1
+  tap "Save" 3;         shot "set-setlevel$s"
+  tap "desc=Back" 2;    shot "home$s"
+  tap "Dex Challenge" 3; shot "dex-from-home$s"
+  tap "desc=Back" 2
+}
+
 screens() {  # screens <suffix>
   local s=$1
   "${A[@]}" shell am force-stop "$PKG"
   "${A[@]}" shell am start -W -n "$PKG/com.pixel.pokecollect.MainActivity" >/dev/null
   sleep 4  # dataset, counts and sprites
+  # Nothing is caught after the clear: "Add a card by name" shows the list without ticking anything.
+  if find_node "Add a card by name" >/dev/null; then tap "Add a card by name"; fi
   shot "collection$s"
   tap "Generation: *";  shot "menu-generation$s"; "${A[@]}" shell input keyevent BACK; sleep 1
   tap "Show: *";        shot "menu-show$s";       "${A[@]}" shell input keyevent BACK; sleep 1
@@ -73,12 +142,11 @@ screens() {  # screens <suffix>
   hide_keyboard
   tap "Back"
   tap "About";          shot "about$s"
-  # A drag that holds still before lifting, so nothing flings: the list moves by the same
-  # distance every run (`input swipe` leaves a little velocity, which varied by a few pixels).
-  "${A[@]}" shell 'input motionevent DOWN 540 1800
-    for y in 1700 1600 1500 1400 1300 1200 1100 1000 900 800 700 600; do input motionevent MOVE 540 $y; done
-    sleep 0.5; input motionevent UP 540 600'
-  sleep 1
+  # Six mouse-wheel notches (64 dp each), which Compose animates to the same place every run.
+  # Drags didn't: `input swipe` left a little velocity, and a held `input motionevent` drag still
+  # landed up to 20 px apart on the emulator (2026-12-03).
+  "${A[@]}" shell input mouse scroll 540 1500 --axis VSCROLL,-6
+  sleep 1.5
   shot "about-scrolled$s"
   "${A[@]}" shell input keyevent BACK; sleep 1.5  # the top bar has scrolled away
   # A search with no match ("Ask about it"), then the same words sent from Ask: cards heard,
@@ -94,6 +162,7 @@ screens() {  # screens <suffix>
   tap "Pikachu" 1; tap "Eevee" 1
   shot "heard-none$s"
   "${A[@]}" shell input keyevent BACK; sleep 1
+  set_screens "$s"
 }
 
 appearance() {  # appearance System|Light|Dark
@@ -105,11 +174,9 @@ appearance() {  # appearance System|Light|Dark
 sleep 1
 
 echo "light → $OUT"
-"${A[@]}" shell am force-stop "$PKG"
-"${A[@]}" shell am start -W -n "$PKG/com.pixel.pokecollect.MainActivity" >/dev/null; sleep 3
-appearance Light
+first_question "" Light
 screens ""
 echo "dark"
-appearance Dark
+first_question "-dark" Dark
 screens "-dark"
-appearance System
+appearance System  # from home

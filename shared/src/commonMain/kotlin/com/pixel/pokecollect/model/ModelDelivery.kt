@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * How the model file reaches the phone, before [LocalModel.load] can use it.
  *
- * Android ships its own model: Google Play downloads it as an AI pack after install. iOS has
- * nothing to deliver, because the OS owns the model ([NothingToDeliver]).
+ * Android ships its own model: Google Play downloads it as an AI pack the first time Ask opens.
+ * iOS has nothing to deliver, because the OS owns the model ([NothingToDeliver]).
  */
 interface ModelDelivery {
     val state: StateFlow<DeliveryState>

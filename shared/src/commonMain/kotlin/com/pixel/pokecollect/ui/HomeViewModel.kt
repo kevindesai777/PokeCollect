@@ -1,0 +1,139 @@
+package com.pixel.pokecollect.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.catalogue.CatalogueRepository
+import com.pixel.pokecollect.data.ChallengeEntity
+import com.pixel.pokecollect.data.ChallengeKind
+import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.ChallengeRepository
+import com.pixel.pokecollect.data.CollectionRepository
+import com.pixel.pokecollect.data.SetProgress
+import com.pixel.pokecollect.data.setProgress
+import com.pixel.pokecollect.images.TcgdexAssets
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * Where the app opens, from how many challenges are tracked (Kevin, 2026-11-24): none → home with
+ * the first question; one → that challenge; two or more → home. Read once per launch.
+ */
+class StartViewModel(challenges: ChallengeRepository) : ViewModel() {
+
+    val start: StateFlow<List<Route>?> = flow { emit(startRoutes(challenges.observeChallenges().first())) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Every challenge, for decisions like whether "+" asks the two-choice question. */
+    val challenges: StateFlow<List<ChallengeEntity>> =
+        challenges.observeChallenges().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+}
+
+internal fun startRoutes(challenges: List<ChallengeEntity>): List<Route> {
+    val only = challenges.singleOrNull() ?: return listOf(Home)
+    return listOf(only.route())
+}
+
+internal fun ChallengeEntity.route(): Route = when (kind) {
+    ChallengeKind.Dex -> DexChallenge
+    ChallengeKind.Set -> SetChallenge(id)
+}
+
+/** One card on home. */
+data class ChallengeSummary(
+    val challengeId: Long,
+    val route: Route,
+    val title: String,
+    /** "Master · POR", or the Dex Challenge's "1,025 Pokémon". */
+    val subtitle: String,
+    val ticked: Int,
+    val total: Int,
+    /** "Cards 88/124 · Reverse 32/79"; null for the Dex Challenge. */
+    val breakdown: String?,
+    val code: String?,
+    val logoUrl: String?,
+)
+
+sealed interface HomeUiState {
+    data object Loading : HomeUiState
+
+    data class Ready(val challenges: List<ChallengeSummary>, val dexTracked: Boolean) : HomeUiState
+}
+
+class HomeViewModel(
+    private val challenges: ChallengeRepository,
+    private val catalogue: CatalogueRepository,
+    private val collection: CollectionRepository,
+) : ViewModel() {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<HomeUiState> = challenges.observeChallenges()
+        .flatMapLatest { list ->
+            if (list.isEmpty()) {
+                flowOf(HomeUiState.Ready(emptyList(), dexTracked = false))
+            } else {
+                combine(list.map(::summary)) { HomeUiState.Ready(it.toList(), list.any { c -> c.kind == ChallengeKind.Dex }) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
+
+    /** The first question's Dex Challenge choice: its row is created straight away, even with nothing ticked. */
+    fun startDexChallenge(onStarted: () -> Unit) {
+        viewModelScope.launch {
+            challenges.startDexChallenge()
+            onStarted()
+        }
+    }
+
+    private fun summary(challenge: ChallengeEntity): Flow<ChallengeSummary> = when (challenge.kind) {
+        ChallengeKind.Dex -> collection.observeCollection().map { all ->
+            ChallengeSummary(
+                challengeId = challenge.id, route = DexChallenge, title = "Dex Challenge",
+                subtitle = "${all.size.withThousands()} Pokémon", ticked = all.count { it.caught }, total = all.size,
+                breakdown = null, code = null, logoUrl = null,
+            )
+        }
+        ChallengeKind.Set -> flow {
+            val setId = requireNotNull(challenge.setId)
+            val set = catalogue.set(setId)
+            val versions = catalogue.versions(setId)
+            emitAll(
+                challenges.observeTicks(challenge.id).map { ticks ->
+                    val level = challenge.level ?: ChallengeLevel.Set
+                    val progress = setProgress(versions, ticks, level, challenge.switchedOff)
+                    ChallengeSummary(
+                        challengeId = challenge.id, route = SetChallenge(challenge.id), title = set?.name ?: setId,
+                        subtitle = listOfNotNull(level.label, set?.code).joinToString(" · "),
+                        ticked = progress.ticked, total = progress.total, breakdown = progress.breakdown(level),
+                        code = set?.code, logoUrl = set?.let(TcgdexAssets::logo),
+                    )
+                },
+            )
+        }
+    }
+}
+
+internal val ChallengeLevel.label: String
+    get() = when (this) {
+        ChallengeLevel.Set -> "Set"
+        ChallengeLevel.Master -> "Master"
+    }
+
+/** "Cards 88/124 · Reverse 32/79 · Poké Ball 3/100": a card's own print is "Cards", then each reverse kind. */
+/** At Master, cards and each version kind beyond the card's own print; null at the Set level, where it would repeat the count. */
+internal fun SetProgress.breakdown(level: ChallengeLevel): String? = if (level == ChallengeLevel.Set) null else
+    (listOf("Cards $cardsTicked/$cards") + byKind.filter { it.kind != "normal" && it.kind != "holo" }
+        .map { "${breakdownLabel(it.kind)} ${it.ticked}/${it.total}" })
+        .joinToString(" · ")
+
+internal fun Int.withThousands(): String = toString().reversed().chunked(3).joinToString(",").reversed()

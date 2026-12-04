@@ -29,11 +29,18 @@ import kotlin.random.Random
  * card is and what to draw. Everything that changes every frame is read only inside draw and layer
  * lambdas, so a playing effect never recomposes the row; the row recomposes when the effect starts,
  * when the circle fills, and when it ends.
+ *
+ * It counts ticks: a Dex row has 0 or 1, a set's card row one per version ticked. Every rise is a
+ * catch. Only a catch from 0 waits for the effect's peak to fill the circle (or the thumbnail); a
+ * card that already had a version stays filled while the next one plays.
  */
 @Stable
-internal class CatchEffectPlayer(caught: Boolean) : CardRowMotion {
-    /** The caught value last acted on. A change from false to true is a catch. */
-    private var settledCaught by mutableStateOf(caught)
+internal class CatchEffectPlayer(ticks: Int) : CardRowMotion {
+    /** The tick count last acted on. A rise is a catch. */
+    private var settledTicks by mutableStateOf(ticks)
+
+    /** Whether the playing effect started from no ticks, so the circle waits for its peak to fill. */
+    private var fillsAtPeak by mutableStateOf(false)
 
     /** This card's effect if it would play now (switch on, type built), set on every composition. */
     internal var available: CatchEffect? = null
@@ -60,7 +67,7 @@ internal class CatchEffectPlayer(caught: Boolean) : CardRowMotion {
     private val beforeFill by derivedStateOf {
         val e = effect
         val r = run
-        e != null && r != null && !r.circleFilled(ms, e.timing)
+        e != null && r != null && fillsAtPeak && !r.circleFilled(ms, e.timing)
     }
 
     /**
@@ -69,24 +76,25 @@ internal class CatchEffectPlayer(caught: Boolean) : CardRowMotion {
      */
     override fun circleFilled(caught: Boolean): Boolean {
         if (!caught) return false
-        val justTicked = !settledCaught && available != null
+        val justTicked = settledTicks == 0 && available != null
         return !justTicked && !beforeFill
     }
 
     /**
-     * Acts on [caught]: plays [effect] if the card was just ticked. Suspends while it plays. Time
-     * comes from [clock] when there is one (the catalogue's gallery), else it is real time.
+     * Acts on [ticks]: plays [effect] if it rose. Suspends while it plays. Time comes from [clock]
+     * when there is one (the catalogue's gallery), else it is real time.
      */
-    suspend fun settle(caught: Boolean, effect: CatchEffect?, density: Density, clock: EffectClock? = null) {
-        val wasCaught = settledCaught
-        settledCaught = caught
-        if (caught && !wasCaught && effect != null) play(effect, density, clock)
+    suspend fun settle(ticks: Int, effect: CatchEffect?, density: Density, clock: EffectClock? = null) {
+        val before = settledTicks
+        settledTicks = ticks
+        if (ticks > before && effect != null) play(effect, density, clock, fromNothing = before == 0)
     }
 
-    private suspend fun play(effect: CatchEffect, density: Density, clock: EffectClock?) {
+    private suspend fun play(effect: CatchEffect, density: Density, clock: EffectClock?, fromNothing: Boolean) {
         val card = geometry(density) ?: return
         val run = effect.start(card, Random(Random.nextInt()))
         val scale = animatorDurationScale()
+        this.fillsAtPeak = fromNothing
         this.effect = effect
         this.run = run
         ms = clock?.advance(0f, 0f) ?: 0f
@@ -163,13 +171,32 @@ private inline fun DrawScope.inDp(crossinline block: DrawScope.() -> Unit) {
  * row appears never plays (scrolling, filters, launch). Plays only where [LocalCatchEffects] is on.
  */
 @Composable
-fun rememberCatchEffectPlayer(pokemonId: Int, caught: Boolean, type1: String, type2: String?): CardRowMotion {
-    val player = remember(pokemonId) { CatchEffectPlayer(caught) }
-    val effect = if (LocalCatchEffects.current) catchEffectFor(effectTypeFor(type1, type2)) else null
+fun rememberCatchEffectPlayer(pokemonId: Int, caught: Boolean, type1: String, type2: String?): CardRowMotion =
+    rememberPlayer(pokemonId, if (caught) 1 else 0, effectTypeFor(type1, type2))
+
+/**
+ * The catch effect for one card of a set, for a set's
+ * [PokeCollectCardRow][com.pixel.pokecollect.designsystem.components.PokeCollectCardRow]: pass it
+ * as the row's motion. It plays each time [ticks] rises while the row is on screen. Pass the
+ * number of versions ticked to play on every version, or 0 and 1 (any version ticked) to play only
+ * on the card's first. Ticks the row already has when it appears never play.
+ *
+ * [type1] and [type2] are the design system's type names ("electric", not the card game's
+ * "Lightning"). A card without a type (a Trainer, an Energy) plays nothing; its thumbnail just
+ * fills. Plays only where [LocalCatchEffects] is on.
+ */
+@Composable
+fun rememberCatchEffectPlayer(cardId: String, ticks: Int, type1: String?, type2: String?): CardRowMotion =
+    rememberPlayer(cardId, ticks, type1?.let { effectTypeFor(it, type2) })
+
+@Composable
+private fun rememberPlayer(key: Any, ticks: Int, effectType: String?): CardRowMotion {
+    val player = remember(key) { CatchEffectPlayer(ticks) }
+    val effect = if (LocalCatchEffects.current && effectType != null) catchEffectFor(effectType) else null
     player.available = effect
     val density = LocalDensity.current
     val clock = LocalEffectClock.current
-    // Restarts on every change of caught; un-ticking cancels a playing effect.
-    LaunchedEffect(player, caught) { player.settle(caught, effect, density, clock) }
+    // Restarts on every change of ticks; un-ticking cancels a playing effect.
+    LaunchedEffect(player, ticks) { player.settle(ticks, effect, density, clock) }
     return player
 }

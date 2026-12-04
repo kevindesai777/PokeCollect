@@ -1,0 +1,151 @@
+package com.pixel.pokecollect.data
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.room.useWriterConnection
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+
+/**
+ * pokecollect.db 1 → 2, the app's first migration on people's phones (1.2 has version 1).
+ *
+ * Room's MigrationTestHelper builds version 1 from shared/schemas/…AppDatabase/1.json. Android's
+ * helper needs Instrumentation, so this runs on the phone (AppDatabaseMigrationDeviceTest) and in
+ * the iOS simulator (AppDatabaseMigrationIosTest), not on the JVM.
+ */
+abstract class AppDatabaseMigrationTest {
+
+    /** Over a fresh, empty database file for each test. Public: the phone's subclass makes it a JUnit rule. */
+    abstract val helper: MigrationTestHelper
+
+    /** The app's own database on the same file, built the way the app builds it (with its migrations). */
+    protected abstract fun openAppDatabase(): AppDatabase
+
+    @Test
+    fun aTickedPokemonGetsTheDexChallenge() {
+        val before = Clock.System.now().toEpochMilliseconds()
+        helper.createDatabase(1).use { it.seedVersion1(caught = listOf(4, 25, 133), unticked = listOf(1)) }
+
+        helper.runMigrationsAndValidate(2, listOf(AppDatabaseMigrations.MIGRATION_1_2)).use { db ->
+            val rows = db.rows("SELECT kind, setId, level, switchedOff, createdAt FROM challenge")
+            assertEquals(1, rows.size)
+            val (kind, setId, level, switchedOff, createdAt) = rows.single()
+            assertEquals(listOf<String?>("dex", null, null, ""), listOf(kind, setId, level, switchedOff))
+            // Whole seconds: strftime('%s') has no milliseconds.
+            assertTrue(createdAt!!.toLong() in (before / 1000 * 1000)..Clock.System.now().toEpochMilliseconds())
+            assertEquals(0, db.rows("SELECT * FROM set_tick").size)
+        }
+    }
+
+    @Test
+    fun nothingTickedGetsNoChallenge() {
+        // Someone who ticked and unticked again: rows with caught = 0, which count as nothing.
+        helper.createDatabase(1).use { it.seedVersion1(caught = emptyList(), unticked = listOf(1, 25)) }
+
+        helper.runMigrationsAndValidate(2, listOf(AppDatabaseMigrations.MIGRATION_1_2)).use { db ->
+            assertEquals(0, db.rows("SELECT * FROM challenge").size)
+        }
+    }
+
+    @Test
+    fun aNeverUsedDatabaseGetsNoChallenge() {
+        helper.createDatabase(1).close()
+
+        helper.runMigrationsAndValidate(2, listOf(AppDatabaseMigrations.MIGRATION_1_2)).use { db ->
+            assertEquals(0, db.rows("SELECT * FROM challenge").size)
+        }
+    }
+
+    @Test
+    fun theDexChallengesTablesAreUnchanged() {
+        val before = helper.createDatabase(1).use { db ->
+            db.seedVersion1(caught = listOf(4, 25, 133), unticked = listOf(1, 7))
+            dexTables.associateWith { db.rows("SELECT * FROM $it ORDER BY 1") }
+        }
+
+        helper.runMigrationsAndValidate(2, listOf(AppDatabaseMigrations.MIGRATION_1_2)).use { db ->
+            for (table in dexTables) {
+                assertEquals(before.getValue(table), db.rows("SELECT * FROM $table ORDER BY 1"), table)
+            }
+        }
+    }
+
+    /** What a 1.2 user sees after the update: the app's own Room upgrade, then its own query. */
+    @Test
+    fun theDexListIsTheSameAfterTheAppUpgrades() = runTest {
+        helper.createDatabase(1).use { it.seedVersion1(caught = listOf(4, 25, 133), unticked = listOf(1)) }
+
+        val db = openAppDatabase()
+        try {
+            val list = db.pokemonDao().observeAll().first()
+            assertEquals(SPECIES, list.size)
+            assertEquals(listOf(4, 25, 133), list.filter { it.caught }.map { it.pokemon.id })
+            assertEquals(1, db.count("SELECT COUNT(*) FROM challenge WHERE kind = 'dex'"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun setTicksGoWithTheirChallenge() = runTest {
+        helper.createDatabase(1).close()
+
+        val db = openAppDatabase()
+        try {
+            db.exec("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (7, 'set', 'me03', 'master', '', 0)")
+            db.exec("INSERT INTO set_tick VALUES (7, 'me03-006:holo', 'holo'), (7, 'me03-019:reverse', 'reverse')")
+            assertEquals(2, db.count("SELECT COUNT(*) FROM set_tick"))
+
+            // One challenge per set.
+            assertFailsWith<Exception> {
+                db.exec("INSERT INTO challenge (kind, setId, level, switchedOff, createdAt) VALUES ('set', 'me03', 'set', '', 0)")
+            }
+
+            db.exec("DELETE FROM challenge WHERE id = 7")
+            assertEquals(0, db.count("SELECT COUNT(*) FROM set_tick"))
+        } finally {
+            db.close()
+        }
+    }
+
+    private companion object {
+        const val SPECIES = 151
+        val dexTables = listOf("pokemon", "collection", "dataset_meta")
+    }
+
+    /** The shape 1.0 to 1.2 left behind: the species list, its version, and a row per Pokémon ever ticked. */
+    private fun SQLiteConnection.seedVersion1(caught: List<Int>, unticked: List<Int>) {
+        for (id in 1..SPECIES) {
+            execSQL(
+                "INSERT INTO pokemon (id, name, slug, generation, type1, type2, imageUrl) " +
+                    "VALUES ($id, 'Species $id', 'species-$id', 1, 'normal', ${if (id % 2 == 0) "'flying'" else "NULL"}, " +
+                    "'https://example.invalid/$id.png')",
+            )
+        }
+        execSQL("INSERT INTO dataset_meta (`key`, value) VALUES ('version', 'pokeapi-89289e3')")
+        for (id in caught) execSQL("INSERT INTO collection (pokemonId, caught) VALUES ($id, 1)")
+        for (id in unticked) execSQL("INSERT INTO collection (pokemonId, caught) VALUES ($id, 0)")
+    }
+
+    private fun SQLiteConnection.rows(sql: String): List<List<String?>> = prepare(sql).use { statement ->
+        buildList {
+            while (statement.step()) {
+                add((0 until statement.getColumnCount()).map { if (statement.isNull(it)) null else statement.getText(it) })
+            }
+        }
+    }
+
+    private suspend fun AppDatabase.exec(sql: String) = useWriterConnection { connection ->
+        connection.usePrepared(sql) { it.step() }
+    }
+
+    private suspend fun AppDatabase.count(sql: String): Int = useWriterConnection { connection ->
+        connection.usePrepared(sql) { it.step(); it.getLong(0).toInt() }
+    }
+}
