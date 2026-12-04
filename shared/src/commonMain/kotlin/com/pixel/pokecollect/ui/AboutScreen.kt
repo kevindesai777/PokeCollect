@@ -76,10 +76,12 @@ private val Credits = listOf(
     Credit("PokeCollect", "Apache License 2.0. Copyright 2026 Kevin Desai.", "https://github.com/kevindesai777/PokeCollect"),
     Credit("Pokémon data", "PokéAPI, BSD 3-Clause License.", "https://github.com/PokeAPI/pokeapi"),
     Credit("Card data", "TCGdex, MIT License.", "https://github.com/tcgdex/cards-database"),
+    Credit("Card images", "Downloaded from TCGdex. Card images © Pokémon / Nintendo / Creatures / GAME FREAK.", "https://tcgdex.dev"),
     Credit("Sprites", "From PokeAPI/sprites. Pokémon sprites © 1995–2026 Nintendo / Creatures Inc. / GAME FREAK inc.", "https://github.com/PokeAPI/sprites"),
     Credit("Space Grotesk, JetBrains Mono", "SIL Open Font License 1.1.", "https://openfontlicense.org"),
     Credit(
-        "Compose Multiplatform, AndroidX (Room, SQLite, Lifecycle), Kotlin libraries, Koin",
+        "Compose Multiplatform, AndroidX (Room, SQLite, Lifecycle, Navigation 3), Kotlin libraries, Ktor, Koin, Coil, " +
+            "OkHttp, Okio",
         "Apache License 2.0.",
         "https://www.apache.org/licenses/LICENSE-2.0",
     ),
@@ -139,7 +141,8 @@ fun AboutScreen(
             PokeCollectSection("Your data") {
                 Body(
                     "PokeCollect collects nothing. Your collection, your questions and your voice stay on this phone: " +
-                        "speech is recognized on the device and the model runs on the device.",
+                        "speech is recognized on the device and the model runs on the device. Card pictures are " +
+                        "downloaded from TCGdex's image server and kept on the phone.",
                 )
                 Link(Credit("Privacy policy", "", PRIVACY_POLICY_URL))
                 // Gemma ships only in the Android app.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks a release bundle before it goes to Play: signed, the model in the AI pack, sprites and
-# licence texts in the base, no INTERNET / AD_ID permission, no 32-bit libraries.
+# Checks a release bundle before it goes to Play: signed, the model in the on-demand AI pack, the card
+# catalogue, sprites and licence texts in the base, INTERNET (card images) but no AD_ID, no 32-bit libraries.
 #
 #   scripts/check_bundle.sh [path/to/app.aab]   (default: the bundleRelease output)
 set -uo pipefail
@@ -29,6 +29,18 @@ grep -q "gemma_pack/assets/gemma3-1b-it-int4.litertlm" <<<"$listing" && ok "mode
 bundletool dump manifest --bundle="$aab" --module=gemma_pack 2>/dev/null | grep -q "dist:on-demand" \
   && ok "gemma_pack is on-demand" || bad "gemma_pack is not on-demand"
 
+# The catalogue: the index, and a file for every set it lists.
+catalogue='base/assets/composeResources/pokecollect.shared.generated.resources/files/catalogue'
+if index="$(unzip -p "$aab" "$catalogue/index.json" 2>/dev/null)" && [[ -n "$index" ]]; then
+  absent=0
+  for id in $(jq -r '.sets[].id' <<<"$index"); do
+    grep -qF "$catalogue/$id.json" <<<"$listing" || { bad "catalogue file missing: $id.json"; absent=1; }
+  done
+  (( absent == 0 )) && ok "catalogue $(jq -r .version <<<"$index"): $(jq '.sets | length' <<<"$index") sets"
+else
+  bad "no catalogue (files/catalogue/index.json)"
+fi
+
 sprites=$(grep -c 'files/sprites/.*\.png' <<<"$listing")
 (( sprites > 0 )) && ok "$sprites sprites" || bad "no sprites (scripts/fetch_sprites.py, then ./gradlew :shared:clean)"
 
@@ -38,10 +50,9 @@ for f in Gemma-Terms-of-Use NOTICE Apache-2.0 TCGdex-MIT SpaceGrotesk-OFL JetBra
 done
 (( missing == 0 )) && ok "licence texts"
 
-for p in android.permission.INTERNET com.google.android.gms.permission.AD_ID; do
-  grep -q "\"$p\"" <<<"$manifest" && bad "unexpected permission $p"
-done
-grep -qE '"android.permission.(INTERNET|.*AD_ID)"' <<<"$manifest" || ok "no INTERNET or AD_ID permission"
+# INTERNET is for card images only (TCGdex's image server); AD_ID would mean an ads or analytics SDK slipped in.
+grep -q '"android.permission.INTERNET"' <<<"$manifest" && ok "INTERNET (card images)" || bad "no INTERNET permission: card images can't load"
+grep -qE '"[^"]*permission.AD_ID"' <<<"$manifest" && bad "unexpected AD_ID permission" || ok "no AD_ID permission"
 
 grep -qE "lib/(armeabi-v7a|x86)/" <<<"$listing" && bad "32-bit libraries in the bundle" || ok "64-bit libraries only"
 grep -q 'android:debuggable="true"' <<<"$manifest" && bad "debuggable" || ok "not debuggable"

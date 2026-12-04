@@ -103,7 +103,8 @@ Other libraries
 
 The app also uses open-source libraries under the Apache License 2.0,
 including Kotlin and kotlinx libraries, Compose Multiplatform, Jetpack
-(AndroidX) libraries including Room, and Koin.
+(AndroidX) libraries including Room and Navigation 3, Koin, Coil, Ktor and
+Okio.
 
 On iPhone, questions are understood by Apple's on-device Foundation Models,
 which are part of iOS and not shipped with the app.
