@@ -116,7 +116,8 @@ Other libraries
 
 The app also uses open-source libraries under the Apache License 2.0,
 including LiteRT-LM, Kotlin and kotlinx libraries, Compose Multiplatform,
-Jetpack (AndroidX) libraries including Room, and Koin.
+Jetpack (AndroidX) libraries including Room and Navigation 3, Koin, Coil, Ktor,
+OkHttp and Okio.
 
 Google Play's AI delivery and asset delivery libraries are used under the Play
 Core Software Development Kit Terms of Service:

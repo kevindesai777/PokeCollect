@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Required-reason APIs found in Shared.framework (nm -u, 2026-11-10): stat/fstat/lstat and
-  statfs/fstatfs (bundled SQLite on its own database file), mach_absolute_time (Kotlin/Compose
-  timing). Re-check after adding a library: nm -u Shared.framework/Shared.
+  Required-reason APIs found in Shared.framework (nm -u, 2026-11-10, re-checked 2026-12-03 after Coil
+  and Ktor): stat/fstat/lstat and statfs/fstatfs (bundled SQLite on its own database file, Coil's
+  image cache in the app's Caches folder), mach_absolute_time (Kotlin/Compose timing), NSUserDefaults
+  (the app's own settings: light/dark, and the cardImages launch argument). Re-check after adding a
+  library: nm -u Shared.framework/Shared.
 -->
 <plist version="1.0">
 <dict>
@@ -37,6 +39,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
 			</array>
 		</dict>
 	</array>
