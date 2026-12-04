@@ -1,0 +1,20 @@
+{
+ "set":"2023sv",
+ "cards":[
+  {"number":"1","sort":1,"printed":"001/015","name":"Sprigatito","category":"pokemon","types":["grass"],"dex":[906],"illustrator":"Saya Tsuruta","versions":{"holo":"holo"}},
+  {"number":"2","sort":2,"printed":"002/015","name":"Fuecoco","category":"pokemon","types":["fire"],"dex":[909],"illustrator":"Akira Komayama","versions":{"holo":"holo"}},
+  {"number":"3","sort":3,"printed":"003/015","name":"Quaxly","category":"pokemon","types":["water"],"dex":[912],"illustrator":"Mizue","versions":{"holo":"holo"}},
+  {"number":"4","sort":4,"printed":"004/015","name":"Cetoddle","category":"pokemon","types":["water"],"dex":[974],"illustrator":"Kouki Saitou","versions":{"normal":"normal"}},
+  {"number":"5","sort":5,"printed":"005/015","name":"Cetitan","category":"pokemon","types":["water"],"dex":[975],"illustrator":"Anesaki Dynamic","versions":{"holo":"holo"}},
+  {"number":"6","sort":6,"printed":"006/015","name":"Pikachu","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"OKACHEKE","versions":{"holo":"holo"}},
+  {"number":"7","sort":7,"printed":"007/015","name":"Pawmi","category":"pokemon","types":["lightning"],"dex":[921],"illustrator":"kantaro","versions":{"normal":"normal"}},
+  {"number":"8","sort":8,"printed":"008/015","name":"Kilowattrel","category":"pokemon","types":["lightning"],"dex":[941],"illustrator":"Kouki Saitou","versions":{"normal":"normal"}},
+  {"number":"9","sort":9,"printed":"009/015","name":"Flittle","category":"pokemon","types":["psychic"],"dex":[955],"illustrator":"Hitoshi Ariga","versions":{"normal":"normal"}},
+  {"number":"10","sort":10,"printed":"010/015","name":"Sandaconda","category":"pokemon","types":["fighting"],"dex":[844],"illustrator":"Yuya Oka","versions":{"normal":"normal"}},
+  {"number":"11","sort":11,"printed":"011/015","name":"Klawf","category":"pokemon","types":["fighting"],"dex":[950],"illustrator":"nagimiso","versions":{"holo":"holo"}},
+  {"number":"12","sort":12,"printed":"012/015","name":"Blissey","category":"pokemon","types":["colorless"],"dex":[242],"illustrator":"chibi","versions":{"normal":"normal"}},
+  {"number":"13","sort":13,"printed":"013/015","name":"Tandemaus","category":"pokemon","types":["colorless"],"dex":[924],"illustrator":"yuu","versions":{"normal":"normal"}},
+  {"number":"14","sort":14,"printed":"014/015","name":"Cyclizar","category":"pokemon","types":["colorless"],"dex":[967],"illustrator":"Ryota Murayama","versions":{"normal":"normal"}},
+  {"number":"15","sort":15,"printed":"015/015","name":"Kirlia","category":"pokemon","types":["psychic"],"dex":[281],"illustrator":"kawayoo","versions":{"normal":"normal"}}
+ ]
+}

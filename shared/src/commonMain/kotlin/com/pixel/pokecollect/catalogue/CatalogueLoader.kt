@@ -1,0 +1,49 @@
+package com.pixel.pokecollect.catalogue
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Loads the bundled catalogue into catalogue.db, like DatasetSeeder does for the species list.
+ *
+ * Reads only index.json when the stored version matches, so most starts cost one small file. When
+ * it differs (a new install, or an app update with new card data), every set is read and swapped in
+ * in one transaction. A bad file throws before anything is written, and the next start tries again.
+ */
+class CatalogueLoader(
+    private val dao: CatalogueDao,
+    private val source: CatalogueSource = BundledCatalogue,
+) {
+
+    /** Returns true if it loaded, false if the catalogue was already this version. */
+    suspend fun loadIfNeeded(): Boolean {
+        val index = CatalogueFiles.parseIndex(source.read("index.json"))
+        if (dao.version() == index.version) return false
+        val cards = withContext(Dispatchers.Default) {
+            index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }
+        }
+        dao.replaceAll(
+            version = index.version,
+            eras = index.eras.map { EraEntity(it.id, it.name, it.sortOrder) },
+            sets = index.sets.map { it.toEntity() },
+            totals = index.sets.flatMap { set -> set.totals.map { (kind, total) -> SetTotalEntity(set.id, kind, total) } },
+            cards = cards.map { it.toEntity() },
+            versions = cards.flatMap { card ->
+                card.versions.mapIndexed { position, v -> VersionEntity(v.id, v.cardId, v.setId, v.kind, position) }
+            },
+        )
+        return true
+    }
+}
+
+private fun CardSet.toEntity() = CardSetEntity(
+    id = id, eraId = eraId, serie = serie, name = name, code = code, kind = kind.code, parentSetId = parentSetId,
+    releaseDate = releaseDate, printedTotal = printedTotal, cardCount = cardCount, masterCount = masterCount,
+    aliases = aliases,
+)
+
+private fun CatalogueCard.toEntity() = CardEntity(
+    id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
+    suffix = suffix, rarity = rarity, category = category.code, types = types, subtype = subtype, dexIds = dexIds,
+    illustrator = illustrator,
+)

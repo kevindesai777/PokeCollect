@@ -1,0 +1,13 @@
+# Version IDs that may disappear from the catalogue, one per line: <id><TAB><reason>.
+# Ticks on them stay in people's data, not shown or counted, and come back if the version does.
+2022swsh-1:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-6:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-8:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-9:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-10:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-11:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-12:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-13:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+2022swsh-14:holo	Non-holo, not holo: TCGdex listed all of McDonald's 2022 as holo (VARIANT_FIXES, 2026-12-03, before release 1)
+swsh9tg-TG24:reverse	No reverse: no Trainer Gallery card has one; TCGdex listed one for TG24 (VARIANT_FIXES, 2026-12-03, before release 1)
+swsh9tg-TG26:reverse	No reverse: no Trainer Gallery card has one; TCGdex listed one for TG26 (VARIANT_FIXES, 2026-12-03, before release 1)

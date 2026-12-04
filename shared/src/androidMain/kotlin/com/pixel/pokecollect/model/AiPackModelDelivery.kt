@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
- * Gets the Gemma file from Google Play: the fast-follow AI pack `gemma_pack` (module :gemma_pack),
- * which Play downloads right after install and unpacks to internal storage, where LiteRT-LM can
- * open it by path.
+ * Gets the Gemma file from Google Play: the on-demand AI pack `gemma_pack` (module :gemma_pack),
+ * which Play downloads when [request] first asks for it (the first time Ask opens) and unpacks to
+ * internal storage, where LiteRT-LM can open it by path.
  *
  * Debug builds use a file pushed with adb first, so development never waits for Play. Release
  * builds only use the pack, so a phone that has the adb file still shows the real download.
@@ -45,8 +45,8 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
             manager.registerListener(listener)
             listening = true
         }
-        // fast-follow starts on its own after install; fetch() resumes it, or starts it under
-        // bundletool's local testing, where fast-follow packs behave like on-demand ones.
+        // On-demand: nothing downloads until this call. fetch() starts the download, or resumes
+        // one that stopped (the app closed, or the connection dropped).
         manager.fetch(listOf(PACK))
             .addOnSuccessListener { states -> states.packStates()[PACK]?.let(::update) }
             .addOnFailureListener { e ->

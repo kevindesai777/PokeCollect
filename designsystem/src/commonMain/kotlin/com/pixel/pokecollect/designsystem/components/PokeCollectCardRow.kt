@@ -1,6 +1,7 @@
 package com.pixel.pokecollect.designsystem.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +31,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -76,12 +81,7 @@ fun PokeCollectCardRow(
     motion: CardRowMotion? = null,
 ) {
     val muted = PokeColors.OnSurfaceVariant
-    // In dark mode the text is cream, which an effect's fills drown out: a hard ink shadow while one plays.
-    val textShadow = if (motion?.isPlaying == true && PokeColors.OnSurface != PokeColors.Ink) {
-        Shadow(PokeColors.Ink, with(LocalDensity.current) { Offset(1.5.dp.toPx(), 1.5.dp.toPx()) })
-    } else {
-        null
-    }
+    val textShadow = cardRowTextShadow(motion)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -123,6 +123,144 @@ fun PokeCollectCardRow(
         PokeCollectCheckbox(caught, onCheckedChange = null)
     }
 }
+
+/**
+ * One version in a set's [PokeCollectCardRow]: its sleeve's [label] ("Reverse", "Poké") and
+ * [foil], whether it's [ticked], and what ticking it does.
+ */
+class VersionTick(val label: String, val foil: SleeveFoil, val ticked: Boolean, val onTickedChange: (Boolean) -> Unit)
+
+/**
+ * One card of a set: its thumbnail, name, "number · rarity" in mono (the number as printed,
+ * "063/088"), and a [PokeCollectVersionSleeve] for each of its [versions], on one line. The sleeves
+ * tick; tapping anywhere else on the row is [onClick] (the card page). A screen reader hears a
+ * button named by the row's text, then each sleeve as a checkbox.
+ *
+ * Four versions, the most any card has (Prismatic Evolutions), fit on one line from a 360 dp
+ * screen up; more would wrap.
+ *
+ * The thumbnail stands where the Dex row has its circle, and is as wide: a [PokeCollectCardImage]
+ * of [image], or the placeholder in [type]'s colour without one. It's dimmed until a version is
+ * ticked. A [motion] (the catch effects, `rememberCatchEffectPlayer(cardId, ticks, …)`) plays on
+ * the row as on the Dex row, and the thumbnail is what it pops and fills.
+ */
+@Composable
+fun PokeCollectCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    versions: List<VersionTick>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    image: ImageBitmap? = null,
+    motion: CardRowMotion? = null,
+) {
+    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion) { textShadow ->
+        // The sleeves' labels get the same shadow as the row's text while an effect plays.
+        CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(SleeveGap),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                versions.forEach { PokeCollectVersionSleeve(it.label, it.foil, it.ticked, it.onTickedChange) }
+            }
+        }
+    }
+}
+
+/**
+ * One card of a set, counted once whatever its version (a set challenge's Set level): its
+ * thumbnail, name, "number · rarity" in mono, and one tick box, as on the Dex row. The box ticks;
+ * tapping anywhere else on the row is [onClick] (the card page). A screen reader hears a button
+ * named by the row's text, then a checkbox named by the card.
+ *
+ * The thumbnail is dimmed until the card is [caught]. A [motion] plays as on the other rows:
+ * `rememberCatchEffectPlayer(cardId, if (caught) 1 else 0, …)`.
+ */
+@Composable
+fun PokeCollectCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    caught: Boolean,
+    onCaughtChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    image: ImageBitmap? = null,
+    motion: CardRowMotion? = null,
+) {
+    SetCardRow(
+        name, number, rarity, type, caught, onClick, modifier, image, motion,
+        tickBox = { PokeCollectCheckbox(caught, onCaughtChange, Modifier.semantics { contentDescription = name }) },
+    )
+}
+
+/** A set's row: the thumbnail, the name and number, then [below] (the sleeves) or a [tickBox] at the end. */
+@Composable
+private fun SetCardRow(
+    name: String,
+    number: String,
+    rarity: String?,
+    type: String?,
+    caught: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    image: ImageBitmap?,
+    motion: CardRowMotion?,
+    tickBox: (@Composable () -> Unit)? = null,
+    below: @Composable (textShadow: Shadow?) -> Unit = {},
+) {
+    val muted = PokeColors.OnSurfaceVariant
+    val textShadow = cardRowTextShadow(motion)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .cardRowBox(motion, PokeColors.Surface, PokeShapes.Medium)
+            .clip(PokeShapes.Medium.inside(RowElevation.border))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = RowPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        PokeCollectCardImage(
+            number = number,
+            type = type,
+            modifier = Modifier.cardRowCircle(motion),
+            image = image,
+            size = CardImageSize.Thumbnail,
+            missing = !(motion?.circleFilled(caught) ?: caught),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(name, style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow), color = PokeColors.OnSurface)
+            Text(
+                if (rarity != null) "$number · $rarity" else number,
+                style = NumberStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
+                color = muted,
+            )
+            below(textShadow)
+        }
+        tickBox?.invoke()
+    }
+}
+
+/** Room inside a card row at each side, and between its circle or thumbnail, its text and its tick box. */
+internal val RowPadding = 16.dp
+internal val RowGap = 12.dp
+
+/** The row's text shadow, for what it holds that draws its own text (the sleeves' labels). */
+internal val LocalRowTextShadow = staticCompositionLocalOf<Shadow?> { null }
+
+/** In dark mode the text is cream, which an effect's fills drown out: a hard ink shadow while one plays. */
+@Composable
+private fun cardRowTextShadow(motion: CardRowMotion?): Shadow? =
+    if (motion?.isPlaying == true && PokeColors.OnSurface != PokeColors.Ink) {
+        Shadow(PokeColors.Ink, with(LocalDensity.current) { Offset(1.5.dp.toPx(), 1.5.dp.toPx()) })
+    } else {
+        null
+    }
 
 /**
  * A card's dex circle on its own, for rows that aren't [PokeCollectCardRow] yet (the heard cards).

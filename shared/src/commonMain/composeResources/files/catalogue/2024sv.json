@@ -1,0 +1,20 @@
+{
+ "set":"2024sv",
+ "cards":[
+  {"number":"1","sort":1,"printed":"001/015","name":"Charizard","category":"pokemon","types":["fire"],"dex":[6],"illustrator":"Ryuta Fuse","versions":{"normal":"normal"}},
+  {"number":"2","sort":2,"printed":"002/015","name":"Pikachu","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"Naoyo Kimura","versions":{"holo":"holo"}},
+  {"number":"3","sort":3,"printed":"003/015","name":"Miraidon","category":"pokemon","types":["lightning"],"dex":[1008],"illustrator":"Kouki Saitou","versions":{"holo":"holo"}},
+  {"number":"4","sort":4,"printed":"004/015","name":"Jigglypuff","category":"pokemon","types":["psychic"],"dex":[39],"illustrator":"Saya Tsuruta","versions":{"normal":"normal"}},
+  {"number":"5","sort":5,"printed":"005/015","name":"Hatenna","category":"pokemon","types":["psychic"],"dex":[856],"illustrator":"Akira Komayama","versions":{"normal":"normal"}},
+  {"number":"6","sort":6,"printed":"006/015","name":"Dragapult","category":"pokemon","types":["psychic"],"dex":[887],"illustrator":"Teeziro","versions":{"normal":"normal"}},
+  {"number":"7","sort":7,"printed":"007/015","name":"Quagsire","category":"pokemon","types":["fighting"],"dex":[195],"illustrator":"otumami","versions":{"normal":"normal"}},
+  {"number":"8","sort":8,"printed":"008/015","name":"Koraidon","category":"pokemon","types":["fighting"],"dex":[1007],"illustrator":"Kouki Saitou","versions":{"holo":"holo"}},
+  {"number":"9","sort":9,"printed":"009/015","name":"Umbreon","category":"pokemon","types":["darkness"],"dex":[197],"illustrator":"Souichirou Gunjima","versions":{"normal":"normal"}},
+  {"number":"10","sort":10,"printed":"010/015","name":"Hydreigon","category":"pokemon","types":["darkness"],"dex":[635],"illustrator":"Teeziro","versions":{"holo":"holo"}},
+  {"number":"11","sort":11,"printed":"011/015","name":"Roaring Moon","category":"pokemon","types":["darkness"],"dex":[1005],"illustrator":"hncl","versions":{"holo":"holo"}},
+  {"number":"12","sort":12,"printed":"012/015","name":"Dragonite","category":"pokemon","types":["dragon"],"dex":[149],"illustrator":"Sanosuke Sakuma","versions":{"holo":"holo"}},
+  {"number":"13","sort":13,"printed":"013/015","name":"Eevee","category":"pokemon","types":["colorless"],"dex":[133],"illustrator":"0313","versions":{"normal":"normal"}},
+  {"number":"14","sort":14,"printed":"014/015","name":"Rayquaza","category":"pokemon","types":["colorless"],"dex":[384],"illustrator":"so-taro","versions":{"normal":"normal"}},
+  {"number":"15","sort":15,"printed":"015/015","name":"Drampa","category":"pokemon","types":["colorless"],"dex":[780],"illustrator":"Toshinao Aoki","versions":{"holo":"holo"}}
+ ]
+}

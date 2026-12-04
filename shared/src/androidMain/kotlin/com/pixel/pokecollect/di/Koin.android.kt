@@ -1,6 +1,10 @@
 package com.pixel.pokecollect.di
 
+import com.pixel.pokecollect.catalogue.buildCatalogueDatabase
+import com.pixel.pokecollect.catalogue.catalogueDatabaseBuilder
 import com.pixel.pokecollect.data.buildDatabase
+import com.pixel.pokecollect.images.CardImages
+import com.pixel.pokecollect.images.cardImageCacheDirectory
 import com.pixel.pokecollect.data.databaseBuilder
 import com.pixel.pokecollect.model.AiPackModelDelivery
 import com.pixel.pokecollect.model.LiteRtLmModel
@@ -16,6 +20,9 @@ import org.koin.dsl.module
 
 actual val platformModule: Module = module {
     single { buildDatabase(databaseBuilder(androidContext())) }
+    single { buildCatalogueDatabase(catalogueDatabaseBuilder(androidContext())) }
+    // The app passes its build's switch as the "cardImages" property (off in the benchmark build).
+    single { CardImages.build(getProperty("cardImages", true), androidContext(), cardImageCacheDirectory(androidContext())) }
     single { AiPackModelDelivery(androidContext()) }
     single<ModelDelivery> { get<AiPackModelDelivery>() }
     single<LocalModel> { LiteRtLmModel(androidContext(), modelFile = get<AiPackModelDelivery>()::modelFile) }

@@ -1,0 +1,30 @@
+{
+ "set":"cel25",
+ "cards":[
+  {"number":"1","sort":1,"printed":"001/025","name":"Ho-Oh","rarity":"Rare","category":"pokemon","types":["fire"],"dex":[250],"illustrator":"Kouki Saitou","versions":{"holo":"holo"}},
+  {"number":"2","sort":2,"printed":"002/025","name":"Reshiram","rarity":"Rare","category":"pokemon","types":["fire"],"dex":[643],"illustrator":"Aya Kusube","versions":{"holo":"holo"}},
+  {"number":"3","sort":3,"printed":"003/025","name":"Kyogre","rarity":"Rare","category":"pokemon","types":["water"],"dex":[382],"illustrator":"Ryuta Fuse","versions":{"holo":"holo"}},
+  {"number":"4","sort":4,"printed":"004/025","name":"Palkia","rarity":"Rare","category":"pokemon","types":["water"],"dex":[484],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"5","sort":5,"printed":"005/025","name":"Pikachu","rarity":"Holo Rare","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"6","sort":6,"printed":"006/025","name":"Flying Pikachu V","suffix":"V","rarity":"Holo Rare V","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"aky CG Works","versions":{"holo":"holo"}},
+  {"number":"7","sort":7,"printed":"007/025","name":"Flying Pikachu VMAX","rarity":"Holo Rare VMAX","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"aky CG Works","versions":{"holo":"holo"}},
+  {"number":"8","sort":8,"printed":"008/025","name":"Surfing Pikachu V","suffix":"V","rarity":"Holo Rare V","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"aky CG Works","versions":{"holo":"holo"}},
+  {"number":"9","sort":9,"printed":"009/025","name":"Surfing Pikachu VMAX","rarity":"Holo Rare VMAX","category":"pokemon","types":["lightning"],"dex":[25],"illustrator":"aky CG Works","versions":{"holo":"holo"}},
+  {"number":"10","sort":10,"printed":"010/025","name":"Zekrom","rarity":"Rare","category":"pokemon","types":["lightning"],"dex":[644],"illustrator":"Aya Kusube","versions":{"holo":"holo"}},
+  {"number":"11","sort":11,"printed":"011/025","name":"Mew","rarity":"Holo Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"Yuu Nishida","versions":{"holo":"holo"}},
+  {"number":"12","sort":12,"printed":"012/025","name":"Xerneas","rarity":"Rare","category":"pokemon","types":["psychic"],"dex":[716],"illustrator":"AKIRA EGAWA","versions":{"holo":"holo"}},
+  {"number":"13","sort":13,"printed":"013/025","name":"Cosmog","rarity":"Rare","category":"pokemon","types":["psychic"],"dex":[789],"illustrator":"kirisAki","versions":{"holo":"holo"}},
+  {"number":"14","sort":14,"printed":"014/025","name":"Cosmoem","rarity":"Rare","category":"pokemon","types":["psychic"],"dex":[790],"illustrator":"kirisAki","versions":{"holo":"holo"}},
+  {"number":"15","sort":15,"printed":"015/025","name":"Lunala","rarity":"Holo Rare","category":"pokemon","types":["psychic"],"dex":[792],"illustrator":"kirisAki","versions":{"holo":"holo"}},
+  {"number":"16","sort":16,"printed":"016/025","name":"Zacian V","suffix":"V","rarity":"Holo Rare V","category":"pokemon","types":["psychic"],"dex":[888],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"17","sort":17,"printed":"017/025","name":"Groudon","rarity":"Rare","category":"pokemon","types":["fighting"],"dex":[383],"illustrator":"Ryuta Fuse","versions":{"holo":"holo"}},
+  {"number":"18","sort":18,"printed":"018/025","name":"Zamazenta V","suffix":"V","rarity":"Holo Rare V","category":"pokemon","types":["fighting"],"dex":[889],"illustrator":"Mitsuhiro Arita","versions":{"holo":"holo"}},
+  {"number":"19","sort":19,"printed":"019/025","name":"Yveltal","rarity":"Rare","category":"pokemon","types":["darkness"],"dex":[717],"illustrator":"AKIRA EGAWA","versions":{"holo":"holo"}},
+  {"number":"20","sort":20,"printed":"020/025","name":"Dialga","rarity":"Rare","category":"pokemon","types":["metal"],"dex":[483],"illustrator":"5ban Graphics","versions":{"holo":"holo"}},
+  {"number":"21","sort":21,"printed":"021/025","name":"Solgaleo","rarity":"Holo Rare","category":"pokemon","types":["metal"],"dex":[791],"illustrator":"kirisAki","versions":{"holo":"holo"}},
+  {"number":"22","sort":22,"printed":"022/025","name":"Lugia","rarity":"Rare","category":"pokemon","types":["colorless"],"dex":[249],"illustrator":"Kouki Saitou","versions":{"holo":"holo"}},
+  {"number":"23","sort":23,"printed":"023/025","name":"Professor's Research (Professor Oak)","rarity":"Holo Rare","category":"trainer","subtype":"supporter","illustrator":"KIYOTAKA OSHIYAMA","versions":{"holo":"holo"}},
+  {"number":"24","sort":24,"printed":"024/025","name":"Professor's Research (Professor Oak)","rarity":"Ultra Rare","category":"trainer","subtype":"supporter","illustrator":"Ken Sugimori","versions":{"holo":"holo"}},
+  {"number":"25","sort":25,"printed":"025/025","name":"Mew","rarity":"Secret Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"Saki Hayashiro","versions":{"holo":"holo"}}
+ ]
+}

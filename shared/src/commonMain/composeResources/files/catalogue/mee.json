@@ -1,0 +1,13 @@
+{
+ "set":"mee",
+ "cards":[
+  {"number":"001","sort":1,"name":"Grass Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"002","sort":2,"name":"Fire Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"003","sort":3,"name":"Water Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"004","sort":4,"name":"Lightning Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"005","sort":5,"name":"Psychic Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"006","sort":6,"name":"Fighting Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"007","sort":7,"name":"Darkness Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}},
+  {"number":"008","sort":8,"name":"Metal Energy","rarity":"Common","category":"energy","subtype":"basic","versions":{"normal":"normal","reverse":"reverse"}}
+ ]
+}

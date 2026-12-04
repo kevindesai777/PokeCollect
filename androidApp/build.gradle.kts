@@ -37,13 +37,15 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 4
         versionName = "1.2"
+        // Card images and set logos from TCGdex; off in the benchmark build (below).
+        buildConfigField("boolean", "CARD_IMAGES", "true")
         ndk {
             // LiteRT-LM ships its native library for these two only. Without the filter, Play would
             // also serve 32-bit phones (sqlite-bundled has 32-bit libraries), which crash on the model.
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
-    // The model, downloaded by Play after install (fast-follow). Only bundles carry it, not APKs.
+    // The model, downloaded by Play when Ask first opens (on-demand). Only bundles carry it, not APKs.
     assetPacks += ":gemma_pack"
     signingConfigs {
         if (uploadKey != null) {
@@ -78,6 +80,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".benchmark"
             isProfileable = true
+            // Placeholders instead of card art: ui_snapshots.sh stays the same from run to run, and store
+            // screenshots carry no card images. -PbenchmarkCardImages=true turns them on to check R8.
+            buildConfigField("boolean", "CARD_IMAGES", (findProperty("benchmarkCardImages") == "true").toString())
             matchingFallbacks += listOf("release")
         }
     }
@@ -87,6 +92,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
