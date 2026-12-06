@@ -102,8 +102,9 @@ internal enum class SharedRole {
 
     /**
      * The same picture, looking different on each side: a card's art dimmed in a list (not had yet),
-     * full on its page. Both copies are drawn, crossfading while they move, so the dim changes
-     * smoothly. As an [Element] the big image dimmed at once before shrinking (2026-12-05).
+     * full on its page. Both copies are drawn while they move: the leaving one solid underneath, the
+     * arriving one fading in on top, so the dim changes smoothly and the frame stays black. As an
+     * [Element] the big image dimmed at once before shrinking (2026-12-05).
      */
     Image,
 
