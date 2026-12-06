@@ -99,8 +99,11 @@ fun App() {
                 Box(Modifier.fillMaxSize().background(PokeColors.Background))
             } else {
                 // Things on one screen travel into the next (docs/research/shared-transitions/plan.md);
-                // not while the phone asks for less motion.
-                SharedTransitions(enabled = !reducedMotion) { Navigation(routes, starter) }
+                // not while the phone asks for less motion. The page colour behind the screens: mid-fade
+                // neither is opaque, and iOS's window showed through black in dark mode (2026-12-05).
+                SharedTransitions(enabled = !reducedMotion, Modifier.fillMaxSize().background(PokeColors.Background)) {
+                    Navigation(routes, starter)
+                }
             }
         }
     }
