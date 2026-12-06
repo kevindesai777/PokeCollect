@@ -67,6 +67,8 @@ private val ScreenMargin = 20.dp
 @Composable
 fun CollectionScreen(
     state: CollectionUiState,
+    /** What home's card showed, drawn until [state] is ready (null when not opened from home). */
+    preview: ChallengePreview?,
     query: String,
     onQueryChange: (String) -> Unit,
     onSelectGeneration: (Int?) -> Unit,
@@ -94,11 +96,15 @@ fun CollectionScreen(
                 sharedKey = if (fromHome) ChallengePart(DexChallenge, ChallengePart.Part.Title) else null,
             )
         }
-        if (state !is CollectionUiState.Ready) {
+        val ready = state as? CollectionUiState.Ready
+        // The counts, or until they load, what home's card showed: the parts that travel are there from the first frame.
+        val caught = ready?.caught ?: preview?.ticked
+        val total = ready?.total ?: preview?.total
+        if (caught == null || total == null) {
             title()
             return@Box
         }
-        val empty = state.caught == 0 && !browsing
+        val empty = caught == 0 && !browsing
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -108,7 +114,9 @@ fun CollectionScreen(
             item { title() }
             if (!empty) item { SearchBar(query, onQueryChange, onAsk = { onAsk(query) }) }
             // While searching, the matches get the room (the keyboard is up).
-            if (!state.searching) item { ProgressCard(caught = state.caught, total = state.total) }
+            if (ready?.searching != true) item { ProgressCard(caught = caught, total = total) }
+            if (ready == null) return@LazyColumn
+            val state = ready
 
             if (empty) {
                 item { EmptyState(onVoice = onVoice, onBrowse = { browsing = true }) }

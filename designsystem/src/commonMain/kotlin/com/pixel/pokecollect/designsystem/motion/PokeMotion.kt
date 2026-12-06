@@ -18,9 +18,12 @@ import androidx.compose.ui.geometry.Rect
  * almost no overshoot, and a quick fade-through around it.
  */
 object PokeMotion {
-    /** How a shared thing's box moves and resizes. Settles in about 350 ms. */
+    /**
+     * How a shared thing's box moves and resizes. Settles in about 450 ms. Stiffness 700 (the first
+     * try) covered 85% of the way in 100 ms, too quick to see on a phone.
+     */
     internal val SharedBounds = BoundsTransform { _, _ ->
-        spring(dampingRatio = 0.85f, stiffness = 700f, visibilityThreshold = Rect.VisibilityThreshold)
+        spring(dampingRatio = 0.85f, stiffness = 380f, visibilityThreshold = Rect.VisibilityThreshold)
     }
 
     /**

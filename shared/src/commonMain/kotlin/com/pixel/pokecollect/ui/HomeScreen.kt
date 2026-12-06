@@ -51,7 +51,8 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
 @Composable
 fun HomeScreen(
     state: HomeUiState,
-    onOpen: (Route) -> Unit,
+    /** A challenge's card was tapped. */
+    onOpen: (ChallengeSummary) -> Unit,
     onTrack: () -> Unit,
     onStartDex: () -> Unit,
     onPickSet: () -> Unit,
@@ -72,7 +73,7 @@ fun HomeScreen(
             item { TrackChoices(dexTracked = false, onStartDex = onStartDex, onPickSet = onPickSet) }
             return@LazyColumn
         }
-        items(state.challenges, key = { it.challengeId }) { ChallengeCard(it, onClick = { onOpen(it.route) }) }
+        items(state.challenges, key = { it.challengeId }) { ChallengeCard(it, onClick = { onOpen(it) }) }
         item {
             PokeCollectButton(
                 "Track something",

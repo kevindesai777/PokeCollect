@@ -62,7 +62,12 @@ data class ChallengeSummary(
     val breakdown: String?,
     val code: String?,
     val logoUrl: String?,
-)
+    /** A set's level; null for the Dex Challenge. */
+    val level: ChallengeLevel? = null,
+) {
+    /** What the challenge's screen draws while its own data loads. */
+    fun preview() = ChallengePreview(title, ticked, total, level, breakdown)
+}
 
 sealed interface HomeUiState {
     data object Loading : HomeUiState
@@ -115,7 +120,7 @@ class HomeViewModel(
                         challengeId = challenge.id, route = SetChallenge(challenge.id), title = set?.name ?: setId,
                         subtitle = listOfNotNull(level.label, set?.code).joinToString(" · "),
                         ticked = progress.ticked, total = progress.total, breakdown = progress.breakdown(level),
-                        code = set?.code, logoUrl = set?.let(TcgdexAssets::logo),
+                        code = set?.code, logoUrl = set?.let(TcgdexAssets::logo), level = level,
                     )
                 },
             )
