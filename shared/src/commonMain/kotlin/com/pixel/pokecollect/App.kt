@@ -1,5 +1,6 @@
 package com.pixel.pokecollect
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -123,8 +125,9 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
 
     val nav = object {
         fun open(route: Route) = backStack.add(route)
+        /** Never the last screen: NavDisplay can't show an empty back stack. */
         fun back() {
-            backStack.removeLastOrNull()
+            if (backStack.size > 1) backStack.removeLastOrNull()
         }
         fun isRoot(route: Route) = backStack.firstOrNull() == route
         fun track() = open(if (dexTracked) PickSet else Track)
@@ -140,7 +143,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
-            rememberSharedVisibilityDecorator(),
+            rememberScreenTransitionDecorator(),
         ),
         transitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
         popTransitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
@@ -279,12 +282,23 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
 }
 
 /**
- * Gives every screen its navigation transition as the [SharedVisibility] its shared things travel
- * in, so no screen wires it itself.
+ * Every screen's part in a screen change, so no screen wires it itself: its navigation transition is
+ * the [SharedVisibility] its shared things travel in, and while it leaves it takes no taps. Without
+ * that, a quick second tap landed on the screen going away: its back arrow emptied the back stack
+ * (a crash, 2026-12-05) and a home card could open its screen twice.
  */
 @Composable
-private fun rememberSharedVisibilityDecorator(): NavEntryDecorator<NavKey> = remember {
-    NavEntryDecorator { entry -> SharedVisibility(LocalNavAnimatedContentScope.current) { entry.Content() } }
+private fun rememberScreenTransitionDecorator(): NavEntryDecorator<NavKey> = remember {
+    NavEntryDecorator { entry ->
+        val transition = LocalNavAnimatedContentScope.current
+        Box {
+            SharedVisibility(transition) { entry.Content() }
+            if (transition.transition.targetState == EnterExitState.PostExit) {
+                // On top of the leaving screen, so taps stop here.
+                Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+            }
+        }
+    }
 }
 
 /** A tracked set opens; any other goes to the level step first. */
