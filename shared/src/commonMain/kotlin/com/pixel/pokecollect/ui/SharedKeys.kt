@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.ui
 
+import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.designsystem.motion.SharedKey
 
 /*
@@ -28,3 +29,18 @@ data class ChallengePart(val challenge: Route, val part: Part) : SharedKey {
         Progress,
     }
 }
+
+/**
+ * What home's card shows of a challenge, handed to its screen as it opens. The screen draws its title
+ * and progress card from it until its own data arrives, so the parts that travel are there in its
+ * first frame. A shared part that turns up later doesn't travel: it joins the transition partway and
+ * appears already in place (the iPhone simulator, 2026-12-05).
+ */
+data class ChallengePreview(
+    val title: String,
+    val ticked: Int,
+    val total: Int,
+    /** A set's level; null for the Dex Challenge. */
+    val level: ChallengeLevel?,
+    val breakdown: String?,
+)

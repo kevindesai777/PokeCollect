@@ -40,6 +40,7 @@ import com.pixel.pokecollect.ui.AboutScreen
 import com.pixel.pokecollect.ui.Ask
 import com.pixel.pokecollect.ui.AskScreen
 import com.pixel.pokecollect.ui.AskViewModel
+import com.pixel.pokecollect.ui.ChallengePreview
 import com.pixel.pokecollect.ui.ChooseLevel
 import com.pixel.pokecollect.ui.CollectionScreen
 import com.pixel.pokecollect.ui.CollectionViewModel
@@ -117,6 +118,9 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
     val appViewModels = checkNotNull(LocalViewModelStoreOwner.current)
     val settings = koinViewModel<SettingsViewModel>()
 
+    // What home's card showed of the challenge it opened, for that screen's first frame (ChallengePreview).
+    val previews = remember { mutableMapOf<Route, ChallengePreview>() }
+
     val nav = object {
         fun open(route: Route) = backStack.add(route)
         fun back() {
@@ -146,7 +150,10 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 HomeScreen(
                     state = state,
-                    onOpen = nav::open,
+                    onOpen = { challenge ->
+                        previews[challenge.route] = challenge.preview()
+                        nav.open(challenge.route)
+                    },
                     onTrack = nav::track,
                     onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
                     onPickSet = { nav.open(PickSet) },
@@ -158,6 +165,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 CollectionScreen(
                     state = state,
+                    preview = previews[key],
                     query = viewModel.query,
                     onQueryChange = viewModel::search,
                     onSelectGeneration = viewModel::selectGeneration,
@@ -253,6 +261,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
                 SetScreen(
                     challengeId = key.challengeId,
                     state = state,
+                    preview = previews[key],
                     query = viewModel.query,
                     onQueryChange = viewModel::search,
                     onShow = viewModel::show,

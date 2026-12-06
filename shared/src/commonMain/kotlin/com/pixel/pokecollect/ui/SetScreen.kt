@@ -68,6 +68,8 @@ fun SetScreen(
     /** The challenge shown: its parts are where home's card for it opens into. */
     challengeId: Long,
     state: SetUiState,
+    /** What home's card showed, drawn until [state] is ready (null when not opened from home). */
+    preview: ChallengePreview?,
     query: String,
     onQueryChange: (String) -> Unit,
     onShow: (SetShow) -> Unit,
@@ -91,10 +93,14 @@ fun SetScreen(
 
     Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
         val ready = state as? SetUiState.Ready
+        val challenge = SetChallenge(challengeId)
+        // The set's own name and numbers, or until they load, what home's card showed: the parts that
+        // travel are there from the first frame.
+        val header = ready?.let { ChallengePreview(it.title, it.ticked, it.total, it.level, it.breakdown) } ?: preview
         val title: @Composable () -> Unit = {
-            // The name travels in only once it's here: an empty title would swallow home's.
-            val sharedTitle = ready?.let { ChallengePart(SetChallenge(challengeId), ChallengePart.Part.Title) }
-            ScreenTitle(ready?.title ?: "", onBack = onBack, rootActions = rootActions, sharedKey = sharedTitle) {
+            // No name yet, no shared title: an empty one would swallow home's.
+            val sharedTitle = header?.let { ChallengePart(challenge, ChallengePart.Part.Title) }
+            ScreenTitle(header?.title ?: "", onBack = onBack, rootActions = rootActions, sharedKey = sharedTitle) {
                 if (ready != null) {
                     PokeCollectIconButton(
                         if (binder) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
@@ -106,19 +112,21 @@ fun SetScreen(
                 }
             }
         }
-        if (ready == null) {
+        if (header == null) {
             title()
             return@Box
         }
-        val header: LazyGridScope.() -> Unit = {
+        val top: LazyGridScope.() -> Unit = {
             full { title() }
             full { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
-            if (!ready.searching) {
-                full { ProgressCard(ready, SetChallenge(challengeId)) }
-                full { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
+            if (ready?.searching != true) {
+                full { ProgressCard(header, challenge) }
+                if (ready != null) full { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
-            if (ready.sections.all { it.cards.isEmpty() }) full { NothingHere(ready, query) }
+            if (ready != null && ready.sections.all { it.cards.isEmpty() }) full { NothingHere(ready, query) }
         }
+        val sections = ready?.sections.orEmpty()
+        val level = ready?.level ?: ChallengeLevel.Set
         val padding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp)
         if (binder) {
             LazyVerticalGrid(
@@ -128,10 +136,10 @@ fun SetScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                header()
-                for (section in ready.sections) {
+                top()
+                for (section in sections) {
                     if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
-                    items(section.cards, key = { it.id }) { card -> BinderTile(card, ready.level, onOpen = { open(card.id) }) }
+                    items(section.cards, key = { it.id }) { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
                 }
             }
         } else {
@@ -142,17 +150,17 @@ fun SetScreen(
                 contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                header()
-                for (section in ready.sections) {
+                top()
+                for (section in sections) {
                     if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
                     items(section.cards, key = { it.id }) { card ->
-                        SetCardRow(card, ready.level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                        SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
                     }
                 }
             }
         }
 
-        val cards = ready.cards
+        val cards = ready?.cards.orEmpty()
         val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
         if (shownCard != null) {
             CardPage(cards = cards, startId = shownCard, onTick = onTick, onClose = { openCard = null })
@@ -164,16 +172,16 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) {
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
-/** The set's progress: where its card on home opens into. */
+/** The set's progress: where its card on home opens into. From [state] even while the set loads (see [ChallengePreview]). */
 @Composable
-private fun ProgressCard(state: SetUiState.Ready, challenge: Route) {
+private fun ProgressCard(state: ChallengePreview, challenge: Route) {
     val fraction = if (state.total == 0) 0f else state.ticked.toFloat() / state.total
     fun part(part: ChallengePart.Part) = ChallengePart(challenge, part)
     PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(state.ticked.toString(), style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
-                Text(" / ${state.total} · ${state.level.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
+                Text(listOfNotNull(" / ${state.total}", state.level?.label).joinToString(" · "), style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
             }
             PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent, sharedKey = part(ChallengePart.Part.Percent))
         }
