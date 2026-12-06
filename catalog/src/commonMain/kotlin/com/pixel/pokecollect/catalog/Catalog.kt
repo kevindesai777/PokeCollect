@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.catalog.animations.CatchEffectsPage
 import com.pixel.pokecollect.catalog.animations.FrameTimesPage
+import com.pixel.pokecollect.catalog.animations.SharedTransitionsPage
 import com.pixel.pokecollect.catalog.components.ButtonsPage
 import com.pixel.pokecollect.catalog.components.CardImagePage
 import com.pixel.pokecollect.catalog.components.CardRowPage
@@ -77,6 +78,7 @@ enum class Page(val title: String, val group: String) {
     VersionSleeves("Version sleeves", "Components"),
     CardRow("Card row", "Components"),
     CatchEffects("Catch effects", "Animations"),
+    SharedTransitions("Shared transitions", "Animations"),
     FrameTimes("Frame times", "Animations");
 
     /** The page name in kebab case: `#icon-buttons`. */
@@ -149,6 +151,7 @@ private fun PageContent(page: Page) {
             Page.VersionSleeves -> VersionSleevesPage()
             Page.CardRow -> CardRowPage()
             Page.CatchEffects -> CatchEffectsPage()
+            Page.SharedTransitions -> SharedTransitionsPage()
             Page.FrameTimes -> FrameTimesPage()
         }
     }

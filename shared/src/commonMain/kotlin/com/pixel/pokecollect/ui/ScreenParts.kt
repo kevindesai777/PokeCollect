@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.sharedText
 import androidx.compose.ui.graphics.takeOrElse
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -33,12 +36,15 @@ import com.pixel.pokecollect.images.rememberRemoteImage
 /**
  * A screen's title row. With [onBack], a back arrow first; [actions] sit at the end. A challenge that
  * is the app's first screen has no back arrow: [rootActions] then adds "+" (track something) and About.
+ * With [sharedKey], the title is where that text from the previous screen grows into (a challenge's
+ * name on its home card).
  */
 @Composable
 internal fun ScreenTitle(
     title: String,
     onBack: (() -> Unit)? = null,
     rootActions: RootActions? = null,
+    sharedKey: SharedKey? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -52,7 +58,8 @@ internal fun ScreenTitle(
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() },
+            // As wide as its words, so a shared title scales by its text, not the row's room.
+            modifier = Modifier.weight(1f).wrapContentWidth(Alignment.Start).sharedText(sharedKey).semantics { heading() },
         )
         actions()
         if (rootActions != null) {

@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.SharedRole
+import com.pixel.pokecollect.designsystem.motion.shared
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -45,17 +48,22 @@ enum class ProgressBarSize(internal val height: Dp) {
  * How far along something is: a Flat pill that fills with yellow from the start, with an ink line
  * where the fill ends. [progress] runs from 0 to 1; anything outside is clamped. A screen reader
  * hears a progress bar at that percentage.
+ *
+ * With [sharedKey], the bar travels to the bar with the same key on the next screen, changing size
+ * on the way (a Small bar on a home card becomes the Large one on its screen).
  */
 @Composable
 fun PokeCollectProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     size: ProgressBarSize = ProgressBarSize.Large,
+    sharedKey: SharedKey? = null,
 ) {
     val value = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
     val border = PokeElevation.Flat.border
     Box(
         modifier
+            .shared(sharedKey, SharedRole.Element)
             .fillMaxWidth()
             .height(size.height)
             .progressSemantics(value)

@@ -40,6 +40,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
 import com.pixel.pokecollect.designsystem.components.ProgressBarSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
+import com.pixel.pokecollect.designsystem.motion.sharedText
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 
@@ -85,21 +86,29 @@ fun HomeScreen(
     }
 }
 
+/** A tracked challenge. It opens into its screen: the card into the progress card, the name into the title. */
 @Composable
 private fun ChallengeCard(challenge: ChallengeSummary, onClick: () -> Unit) {
     val fraction = if (challenge.total == 0) 0f else challenge.ticked.toFloat() / challenge.total
-    PokeCollectCard(onClick = onClick) {
+    fun part(part: ChallengePart.Part) = ChallengePart(challenge.route, part)
+    PokeCollectCard(onClick = onClick, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (challenge.logoUrl != null || challenge.code != null) {
                 SetLogo(challenge.logoUrl, challenge.code, Modifier.size(width = 72.dp, height = 40.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(challenge.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    challenge.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.sharedText(part(ChallengePart.Part.Title)),
+                )
                 Text(challenge.subtitle, style = MaterialTheme.typography.bodySmall, color = LocalMutedContentColor.current)
             }
-            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent)
+            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent, sharedKey = part(ChallengePart.Part.Percent))
         }
-        PokeCollectProgressBar(fraction, size = ProgressBarSize.Small)
+        PokeCollectProgressBar(fraction, size = ProgressBarSize.Small, sharedKey = part(ChallengePart.Part.Progress))
         Text(
             "${challenge.ticked.withThousands()} / ${challenge.total.withThousands()}" +
                 (challenge.breakdown?.let { " · $it" } ?: ""),

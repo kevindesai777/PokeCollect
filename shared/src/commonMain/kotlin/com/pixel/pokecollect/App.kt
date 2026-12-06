@@ -1,5 +1,6 @@
 package com.pixel.pokecollect
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -16,14 +18,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
 import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
+import com.pixel.pokecollect.designsystem.motion.PokeMotion
+import com.pixel.pokecollect.designsystem.motion.SharedTransitions
+import com.pixel.pokecollect.designsystem.motion.SharedVisibility
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.CardImages
@@ -88,7 +95,9 @@ fun App() {
             if (routes == null) {
                 Box(Modifier.fillMaxSize().background(PokeColors.Background))
             } else {
-                Navigation(routes, starter)
+                // Things on one screen travel into the next (docs/research/shared-transitions/plan.md);
+                // not while the phone asks for less motion.
+                SharedTransitions(enabled = !reducedMotion) { Navigation(routes, starter) }
             }
         }
     }
@@ -97,6 +106,7 @@ fun App() {
 /**
  * The back stack (Navigation 3): home → picker → era → level → set, with the Dex Challenge, Ask and
  * About as before. Each entry gets its own ViewModel store, so a set's ViewModel goes when it's left.
+ * Every screen comes and goes the same way ([PokeMotion]); what it shares with the next travels.
  */
 @Composable
 private fun Navigation(start: List<Route>, starter: StartViewModel) {
@@ -123,7 +133,13 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
     NavDisplay(
         backStack = backStack,
         onBack = { nav.back() },
-        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+            rememberSharedVisibilityDecorator(),
+        ),
+        transitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
+        popTransitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
         entryProvider = entryProvider {
             entry<Home> {
                 val viewModel = koinViewModel<HomeViewModel>()
@@ -235,6 +251,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
                 val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 SetScreen(
+                    challengeId = key.challengeId,
                     state = state,
                     query = viewModel.query,
                     onQueryChange = viewModel::search,
@@ -250,6 +267,15 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
             }
         },
     )
+}
+
+/**
+ * Gives every screen its navigation transition as the [SharedVisibility] its shared things travel
+ * in, so no screen wires it itself.
+ */
+@Composable
+private fun rememberSharedVisibilityDecorator(): NavEntryDecorator<NavKey> = remember {
+    NavEntryDecorator { entry -> SharedVisibility(LocalNavAnimatedContentScope.current) { entry.Content() } }
 }
 
 /** A tracked set opens; any other goes to the level step first. */

@@ -85,7 +85,14 @@ fun CollectionScreen(
 
     Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
         val title: @Composable () -> Unit = {
-            ScreenTitle(if (onBack != null) "Dex Challenge" else "PokeCollect", onBack = onBack, rootActions = rootActions)
+            // Opened from home, the title is where the card's name grows into; as the first screen it's the app's name.
+            val fromHome = onBack != null
+            ScreenTitle(
+                if (fromHome) "Dex Challenge" else "PokeCollect",
+                onBack = onBack,
+                rootActions = rootActions,
+                sharedKey = if (fromHome) ChallengePart(DexChallenge, ChallengePart.Part.Title) else null,
+            )
         }
         if (state !is CollectionUiState.Ready) {
             title()
@@ -197,7 +204,9 @@ private fun NothingInView(view: CardView, onShowAll: () -> Unit) {
 @Composable
 private fun ProgressCard(caught: Int, total: Int) {
     val fraction = if (total == 0) 0f else caught.toFloat() / total
-    PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature) {
+    // Where the Dex Challenge's card on home opens into.
+    fun part(part: ChallengePart.Part) = ChallengePart(DexChallenge, part)
+    PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(caught.toString(), style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
@@ -207,9 +216,9 @@ private fun ProgressCard(caught: Int, total: Int) {
                     modifier = Modifier.alignByBaseline(),
                 )
             }
-            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent)
+            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent, sharedKey = part(ChallengePart.Part.Percent))
         }
-        PokeCollectProgressBar(fraction)
+        PokeCollectProgressBar(fraction, sharedKey = part(ChallengePart.Part.Progress))
     }
 }
 
