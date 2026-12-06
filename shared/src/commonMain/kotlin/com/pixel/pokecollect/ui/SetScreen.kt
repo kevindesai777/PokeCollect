@@ -65,6 +65,8 @@ import com.pixel.pokecollect.images.rememberRemoteImage
  */
 @Composable
 fun SetScreen(
+    /** The challenge shown: its parts are where home's card for it opens into. */
+    challengeId: Long,
     state: SetUiState,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -90,7 +92,9 @@ fun SetScreen(
     Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
         val ready = state as? SetUiState.Ready
         val title: @Composable () -> Unit = {
-            ScreenTitle(ready?.title ?: "", onBack = onBack, rootActions = rootActions) {
+            // The name travels in only once it's here: an empty title would swallow home's.
+            val sharedTitle = ready?.let { ChallengePart(SetChallenge(challengeId), ChallengePart.Part.Title) }
+            ScreenTitle(ready?.title ?: "", onBack = onBack, rootActions = rootActions, sharedKey = sharedTitle) {
                 if (ready != null) {
                     PokeCollectIconButton(
                         if (binder) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
@@ -110,7 +114,7 @@ fun SetScreen(
             full { title() }
             full { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
             if (!ready.searching) {
-                full { ProgressCard(ready) }
+                full { ProgressCard(ready, SetChallenge(challengeId)) }
                 full { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
             if (ready.sections.all { it.cards.isEmpty() }) full { NothingHere(ready, query) }
@@ -160,18 +164,20 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) {
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
+/** The set's progress: where its card on home opens into. */
 @Composable
-private fun ProgressCard(state: SetUiState.Ready) {
+private fun ProgressCard(state: SetUiState.Ready, challenge: Route) {
     val fraction = if (state.total == 0) 0f else state.ticked.toFloat() / state.total
-    PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature) {
+    fun part(part: ChallengePart.Part) = ChallengePart(challenge, part)
+    PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(state.ticked.toString(), style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
                 Text(" / ${state.total} · ${state.level.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
             }
-            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent)
+            PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent, sharedKey = part(ChallengePart.Part.Percent))
         }
-        PokeCollectProgressBar(fraction)
+        PokeCollectProgressBar(fraction, sharedKey = part(ChallengePart.Part.Progress))
         state.breakdown?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = LocalMutedContentColor.current) }
     }
 }

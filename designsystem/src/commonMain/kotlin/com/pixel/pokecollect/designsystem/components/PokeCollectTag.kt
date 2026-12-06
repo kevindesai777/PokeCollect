@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.SharedRole
+import com.pixel.pokecollect.designsystem.motion.shared
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -35,6 +38,8 @@ enum class TagStyle {
 /**
  * A small flat label: it says something about what it's on and can't be tapped (a tappable one is
  * a chip). One size; the style says what kind of thing it says. The text is shown as given.
+ *
+ * With [sharedKey], the tag travels to the tag with the same key on the next screen.
  */
 @Composable
 fun PokeCollectTag(
@@ -42,8 +47,9 @@ fun PokeCollectTag(
     modifier: Modifier = Modifier,
     style: TagStyle = TagStyle.Positive,
     icon: ImageVector? = null,
+    sharedKey: SharedKey? = null,
 ) {
-    TagBox(text, style.fill, modifier, icon)
+    TagBox(text, style.fill, modifier.shared(sharedKey, SharedRole.Element), icon)
 }
 
 /**
