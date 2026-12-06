@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GridView
@@ -54,6 +55,7 @@ import com.pixel.pokecollect.designsystem.components.SleeveSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.components.VersionTick
+import com.pixel.pokecollect.designsystem.motion.SharedStage
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.rememberRemoteImage
@@ -128,42 +130,48 @@ fun SetScreen(
         val sections = ready?.sections.orEmpty()
         val level = ready?.level ?: ChallengeLevel.Set
         val padding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp)
-        if (binder) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                top()
-                for (section in sections) {
-                    if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
-                    items(section.cards, key = { it.id }) { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
+        val cards = ready?.cards.orEmpty()
+        val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
+        // Out here, so each layout keeps its place while a card's page is open (the stage drops the list then).
+        val listState = rememberLazyGridState()
+        val binderState = rememberLazyGridState()
+        // The cards and a card's page are two stages of this screen: the card's image travels between them.
+        SharedStage(shownCard, Modifier.fillMaxSize()) { stageCard ->
+            if (stageCard != null) {
+                CardPage(cards = cards, startId = stageCard, onTick = onTick, onClose = { openCard = null })
+            } else if (binder) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxSize(),
+                    state = binderState,
+                    contentPadding = padding,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    top()
+                    for (section in sections) {
+                        if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
+                        items(section.cards, key = { it.id }) { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
+                    }
                 }
-            }
-        } else {
-            // The list is a one-column grid, so the header code is shared with the binder page.
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(1),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                top()
-                for (section in sections) {
-                    if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
-                    items(section.cards, key = { it.id }) { card ->
-                        SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+            } else {
+                // The list is a one-column grid, so the header code is shared with the binder page.
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(1),
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = padding,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    top()
+                    for (section in sections) {
+                        if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
+                        items(section.cards, key = { it.id }) { card ->
+                            SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                        }
                     }
                 }
             }
-        }
-
-        val cards = ready?.cards.orEmpty()
-        val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
-        if (shownCard != null) {
-            CardPage(cards = cards, startId = shownCard, onTick = onTick, onClose = { openCard = null })
         }
     }
 }
@@ -280,6 +288,7 @@ private fun SetCardRow(
                 onCaughtChange = { onCardTick(card.id, it) },
                 onClick = onOpen,
                 image = image,
+                imageSharedKey = CardArt(card.id),
                 // Plays when the card is first had, not on each version the card page adds.
                 motion = rememberCatchEffectPlayer(card.id, if (have) 1 else 0, card.type, card.type2),
             )
@@ -292,6 +301,7 @@ private fun SetCardRow(
             versions = card.versions.map { v -> VersionTick(v.label, kindLabel(v.version.kind).foil, v.ticked) { onTick(v.version, it) } },
             onClick = onOpen,
             image = image,
+            imageSharedKey = CardArt(card.id),
             // Plays on every version ticked (the plan's recommendation); trainers and energy just fill.
             motion = rememberCatchEffectPlayer(card.id, card.tickedCount, card.type, card.type2),
         )
@@ -314,6 +324,7 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, onOpen: () -> Uni
             missing = card.tickedCount == 0,
             contentDescription = card.name,
             onClick = onOpen,
+            sharedKey = CardArt(card.id),
         )
         if (level == ChallengeLevel.Master) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (v in card.versions) {

@@ -22,9 +22,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.components.CardImageSize
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectCardImage
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
@@ -70,6 +72,62 @@ internal fun SharedTransitionsPage() {
         SharedTransitions(enabled = true, Modifier.widthIn(max = 420.dp)) {
             SharedStage(open) { shown ->
                 if (shown == null) DemoHome(onOpen = { open = it }) else DemoScreen(shown, onBack = { open = null })
+            }
+        }
+    }
+    Section(
+        "Card into its page",
+        "A set's card opening into its page, as in the app (Element): the same image moves and grows, and " +
+            "the page around it fades in. Tap a card; tap the big one to close it.",
+    ) {
+        CardIntoPage()
+    }
+}
+
+/** A binder page's cards, as placeholders: the catalogue never shows card art. */
+private class DemoCard(val number: String, val name: String, val type: String)
+
+private val DemoCards = listOf(
+    DemoCard("004", "Charmander", "fire"),
+    DemoCard("007", "Squirtle", "water"),
+    DemoCard("001", "Bulbasaur", "grass"),
+)
+
+/** A card's image wherever it shows: the tile and the card's page. */
+private data class DemoArt(val number: String) : SharedKey
+
+@Composable
+private fun CardIntoPage() {
+    var open by remember { mutableStateOf<DemoCard?>(null) }
+    SharedTransitions(enabled = true, Modifier.widthIn(max = 420.dp)) {
+        SharedStage(open) { shown ->
+            if (shown == null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (card in DemoCards) {
+                        PokeCollectCardImage(
+                            number = card.number,
+                            type = card.type,
+                            modifier = Modifier.weight(1f),
+                            size = CardImageSize.Tile,
+                            contentDescription = card.name,
+                            onClick = { open = card },
+                            sharedKey = DemoArt(card.number),
+                        )
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PokeCollectCardImage(
+                        number = shown.number,
+                        type = shown.type,
+                        modifier = Modifier.fillMaxWidth(0.7f),
+                        size = CardImageSize.Large,
+                        contentDescription = shown.name,
+                        onClick = { open = null },
+                        sharedKey = DemoArt(shown.number),
+                    )
+                    Text(shown.name, style = MaterialTheme.typography.headlineSmall)
+                }
             }
         }
     }
