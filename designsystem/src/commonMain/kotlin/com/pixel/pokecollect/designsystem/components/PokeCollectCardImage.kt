@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.SharedRole
+import com.pixel.pokecollect.designsystem.motion.shared
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -63,6 +66,9 @@ enum class CardImageSize {
  * text beside it already says which card it is (a card row). The number is never read out twice.
  *
  * Thumbnail has its own size; Tile and Large are as wide as [modifier] lets them be.
+ *
+ * With [sharedKey], the image travels to the image with the same key on the next screen or stage,
+ * changing size on the way (a row's thumbnail becomes the card page's Large image).
  */
 @Composable
 fun PokeCollectCardImage(
@@ -74,11 +80,13 @@ fun PokeCollectCardImage(
     missing: Boolean = false,
     contentDescription: String? = null,
     onClick: (() -> Unit)? = null,
+    sharedKey: SharedKey? = null,
 ) {
     val spec = size.spec
     // Under the art: the surface, which shows through dimmed art and transparent corners.
     val fill = if (image != null) PokeColors.Surface else placeholderFill(type, missing, PokeColors.Surface)
     val box = modifier
+        .shared(sharedKey, SharedRole.Element)
         .then(if (size == CardImageSize.Thumbnail) Modifier.size(spec.width, spec.width / CardAspect) else Modifier.fillMaxWidth().aspectRatio(CardAspect))
         .let {
             if (onClick != null) {

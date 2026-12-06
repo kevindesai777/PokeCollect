@@ -6,13 +6,16 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 /**
  * Names one thing that moves from one screen to another: the same key on both screens is what pairs
@@ -24,8 +27,8 @@ interface SharedKey
 /** The [SharedTransitions] in charge; null when there is none or it's off. */
 private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
-/** What is appearing or leaving around this content. */
-private val LocalSharedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+/** What is appearing or leaving around this content: the screen's change, then any stages inside it. */
+private val LocalSharedVisibilityScopes = compositionLocalOf<List<AnimatedVisibilityScope>> { emptyList() }
 
 /**
  * Where shared things can travel: once around the app's screens, or around a catalogue demo. With
@@ -42,11 +45,26 @@ fun SharedTransitions(enabled: Boolean, modifier: Modifier = Modifier, content: 
 /**
  * Says what is appearing or leaving around [content]: a screen's navigation transition (the app
  * provides it once for every screen) or a [SharedStage]. A shared thing travels when one copy is
- * leaving and the other arriving.
+ * leaving and the other arriving. Stages nest inside screens (a card's page inside a set's screen),
+ * so each keeps the ones around it: see [currentVisibility].
  */
 @Composable
 fun SharedVisibility(scope: AnimatedVisibilityScope, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalSharedVisibilityScope provides scope, content = content)
+    val outer = LocalSharedVisibilityScopes.current
+    val scopes = remember(outer, scope) { outer + scope }
+    CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
+}
+
+/**
+ * The change a shared thing here travels with: the innermost one that's running, else the innermost.
+ * A set's title is inside the set screen's stage, but it travels with the screen's change from home;
+ * a card's image travels with the stage's change into its page. Without this the stage, idle while
+ * the screen changes, hid the screen's change and the title didn't travel.
+ */
+@Composable
+private fun currentVisibility(): AnimatedVisibilityScope? {
+    val scopes = LocalSharedVisibilityScopes.current
+    return scopes.lastOrNull { it.transition.currentState != it.transition.targetState } ?: scopes.lastOrNull()
 }
 
 /**
@@ -56,9 +74,10 @@ fun SharedVisibility(scope: AnimatedVisibilityScope, content: @Composable () -> 
  */
 @Composable
 fun <S> SharedStage(targetState: S, modifier: Modifier = Modifier, content: @Composable (S) -> Unit) {
+    // Its own page colour: mid-fade neither stage is opaque, and what's behind may not be the page.
     AnimatedContent(
         targetState = targetState,
-        modifier = modifier,
+        modifier = modifier.background(PokeColors.Background),
         transitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
         label = "SharedStage",
     ) { state ->
@@ -93,7 +112,7 @@ internal enum class SharedRole {
 internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier {
     if (key == null) return this
     val transitions = LocalSharedTransitionScope.current ?: return this
-    val visibility = LocalSharedVisibilityScope.current ?: return this
+    val visibility = currentVisibility() ?: return this
     with(transitions) {
         val state = rememberSharedContentState(key)
         return when (role) {
@@ -126,7 +145,7 @@ internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier {
 @Composable
 internal fun Modifier.sharedBoxContent(key: SharedKey?): Modifier {
     if (key == null || LocalSharedTransitionScope.current == null) return this
-    val visibility = LocalSharedVisibilityScope.current ?: return this
+    val visibility = currentVisibility() ?: return this
     return with(visibility) { this@sharedBoxContent.animateEnterExit(EnterTransition.None, PokeMotion.BoxContentExit) }
 }
 

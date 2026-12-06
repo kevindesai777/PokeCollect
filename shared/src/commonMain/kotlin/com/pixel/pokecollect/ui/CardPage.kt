@@ -44,6 +44,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectTypeTag
 import com.pixel.pokecollect.designsystem.components.PokeCollectVersionSleeve
 import com.pixel.pokecollect.designsystem.components.SleeveSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
+import com.pixel.pokecollect.designsystem.motion.SharedStage
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.rememberRemoteImage
 
@@ -64,45 +65,49 @@ internal fun CardPage(
     var zoomed by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler { if (zoomed != null) zoomed = null else onClose() }
 
-    Column(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PokeCollectIconButton(Icons.Default.Close, "Close", onClose, size = IconButtonSize.Small)
-            Text(
-                "${pager.currentPage + 1} of ${cards.size}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = PokeColors.OnSurfaceVariant,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { cards[it].id }) { page ->
-            CardDetails(cards[page], onTick = onTick, onZoom = { zoomed = cards[page].id })
-        }
-    }
-
-    val zoomedCard = zoomed?.let { id -> cards.firstOrNull { it.id == id } }
-    if (zoomedCard != null) {
-        Box(
-            Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding().padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CardImage(zoomedCard, Modifier.fillMaxWidth(), onClick = { zoomed = null })
+    // The page and its card zoomed are two stages: the card's image travels between them.
+    SharedStage(zoomed?.takeIf { id -> cards.any { it.id == id } }, Modifier.fillMaxSize()) { stageZoom ->
+        val zoomedCard = stageZoom?.let { id -> cards.first { it.id == id } }
+        if (zoomedCard == null) {
+            Column(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PokeCollectIconButton(Icons.Default.Close, "Close", onClose, size = IconButtonSize.Small)
+                    Text(
+                        "${pager.currentPage + 1} of ${cards.size}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PokeColors.OnSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                HorizontalPager(pager, Modifier.fillMaxSize(), key = { cards[it].id }) { page ->
+                    // Only the page on screen has the shared image: its neighbours are composed too.
+                    CardDetails(cards[page], shared = page == pager.currentPage, onTick = onTick, onZoom = { zoomed = cards[page].id })
+                }
+            }
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding().padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CardImage(zoomedCard, Modifier.fillMaxWidth(), shared = true, onClick = { zoomed = null })
+            }
         }
     }
 }
 
 @Composable
-private fun CardDetails(card: SetCardUi, onTick: (CatalogueVersion, Boolean) -> Unit, onZoom: () -> Unit) {
+private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVersion, Boolean) -> Unit, onZoom: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 20.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // About 70% wide: with four versions (Prismatic) every tick row still fits on a Pixel 8.
-        CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp), onClick = onZoom)
+        CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp), shared = shared, onClick = onZoom)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(card.name, style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -134,9 +139,12 @@ private fun CardDetails(card: SetCardUi, onTick: (CatalogueVersion, Boolean) -> 
     }
 }
 
-/** The low-res image (cached from the list) at once, the high-res one when it arrives, else the placeholder. */
+/**
+ * The low-res image (cached from the list) at once, the high-res one when it arrives, else the
+ * placeholder. [shared]: the copy of the card's image that travels (see [CardArt]).
+ */
 @Composable
-private fun CardImage(card: SetCardUi, modifier: Modifier, onClick: () -> Unit) {
+private fun CardImage(card: SetCardUi, modifier: Modifier, shared: Boolean, onClick: () -> Unit) {
     val low = rememberRemoteImage(card.lowImage)
     val high = rememberRemoteImage(card.highImage)
     PokeCollectCardImage(
@@ -147,5 +155,6 @@ private fun CardImage(card: SetCardUi, modifier: Modifier, onClick: () -> Unit) 
         size = CardImageSize.Large,
         contentDescription = card.name,
         onClick = onClick,
+        sharedKey = if (shared) CardArt(card.id) else null,
     )
 }

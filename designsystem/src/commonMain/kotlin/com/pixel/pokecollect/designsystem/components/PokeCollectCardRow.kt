@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -155,8 +156,10 @@ fun PokeCollectCardRow(
     modifier: Modifier = Modifier,
     image: ImageBitmap? = null,
     motion: CardRowMotion? = null,
+    /** The thumbnail's shared key: it travels into the card's page. */
+    imageSharedKey: SharedKey? = null,
 ) {
-    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion) { textShadow ->
+    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion, imageSharedKey) { textShadow ->
         // The sleeves' labels get the same shadow as the row's text while an effect plays.
         CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
             FlowRow(
@@ -191,9 +194,11 @@ fun PokeCollectCardRow(
     modifier: Modifier = Modifier,
     image: ImageBitmap? = null,
     motion: CardRowMotion? = null,
+    /** The thumbnail's shared key: it travels into the card's page. */
+    imageSharedKey: SharedKey? = null,
 ) {
     SetCardRow(
-        name, number, rarity, type, caught, onClick, modifier, image, motion,
+        name, number, rarity, type, caught, onClick, modifier, image, motion, imageSharedKey,
         tickBox = { PokeCollectCheckbox(caught, onCaughtChange, Modifier.semantics { contentDescription = name }) },
     )
 }
@@ -210,6 +215,7 @@ private fun SetCardRow(
     modifier: Modifier,
     image: ImageBitmap?,
     motion: CardRowMotion?,
+    imageSharedKey: SharedKey?,
     tickBox: (@Composable () -> Unit)? = null,
     below: @Composable (textShadow: Shadow?) -> Unit = {},
 ) {
@@ -232,6 +238,7 @@ private fun SetCardRow(
             image = image,
             size = CardImageSize.Thumbnail,
             missing = !(motion?.circleFilled(caught) ?: caught),
+            sharedKey = imageSharedKey,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(name, style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow), color = PokeColors.OnSurface)
