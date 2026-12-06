@@ -48,10 +48,19 @@ object PokeMotion {
 
     internal val TextExit: ExitTransition = fadeOut(tween(durationMillis = 150, easing = LinearEasing))
 
-    /** A shared picture's two copies crossfade over most of the move, so a dim comes or goes gently. */
+    /**
+     * A shared picture arriving fades in over most of the move, on top of the leaving one, so a dim
+     * comes or goes gently.
+     */
     internal val ImageEnter: EnterTransition = fadeIn(tween(durationMillis = 250, easing = LinearEasing))
 
-    internal val ImageExit: ExitTransition = fadeOut(tween(durationMillis = 250, easing = LinearEasing))
+    /**
+     * The leaving picture stays solid underneath until the arriving one has faded in: its black frame
+     * and shadow keep the moving image's edge black. Fading both let the frame go grey mid-flight, as
+     * if the border came in late (Kevin on the iPhone, 2026-12-05). Then it goes, so its tighter
+     * corners and smaller shadow (a thumbnail's) don't show as a double edge until the very end.
+     */
+    internal val ImageExit: ExitTransition = fadeOut(tween(durationMillis = 100, delayMillis = 250, easing = LinearEasing))
 
     /** A screen arriving, forwards or back: what isn't shared fades through. */
     val ScreenEnter: EnterTransition = fadeIn(tween(durationMillis = 220, delayMillis = 80, easing = FastOutSlowInEasing))
