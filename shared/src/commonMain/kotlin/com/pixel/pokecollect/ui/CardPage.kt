@@ -45,6 +45,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectVersionSleeve
 import com.pixel.pokecollect.designsystem.components.SleeveSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.motion.SharedStage
+import com.pixel.pokecollect.designsystem.motion.sharedText
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.rememberRemoteImage
 
@@ -109,11 +110,17 @@ private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVers
         // About 70% wide: with four versions (Prismatic) every tick row still fits on a Pixel 8.
         CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp), shared = shared, onClick = onZoom)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(card.name, style = MaterialTheme.typography.headlineSmall)
+            // The row's name and number line grow into these (see CardPart).
+            Text(
+                card.name,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.sharedText(if (shared) CardPart(card.id, CardPart.Part.Name) else null),
+            )
             Text(
                 listOfNotNull(card.number, card.rarity).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = PokeColors.OnSurfaceVariant,
+                modifier = Modifier.sharedText(if (shared) CardPart(card.id, CardPart.Part.Number) else null),
             )
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (type in card.types) designType(type)?.let { PokeCollectTypeTag(it) }
@@ -141,7 +148,7 @@ private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVers
 
 /**
  * The low-res image (cached from the list) at once, the high-res one when it arrives, else the
- * placeholder. [shared]: the copy of the card's image that travels (see [CardArt]).
+ * placeholder. [shared]: the copy of the card's image that travels (see [CardPart]).
  */
 @Composable
 private fun CardImage(card: SetCardUi, modifier: Modifier, shared: Boolean, onClick: () -> Unit) {
@@ -155,6 +162,6 @@ private fun CardImage(card: SetCardUi, modifier: Modifier, shared: Boolean, onCl
         size = CardImageSize.Large,
         contentDescription = card.name,
         onClick = onClick,
-        sharedKey = if (shared) CardArt(card.id) else null,
+        sharedKey = if (shared) CardPart(card.id, CardPart.Part.Image) else null,
     )
 }

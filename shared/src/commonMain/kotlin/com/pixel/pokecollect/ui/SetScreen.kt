@@ -38,6 +38,7 @@ import com.pixel.pokecollect.data.SetOrder
 import com.pixel.pokecollect.data.SetShow
 import com.pixel.pokecollect.designsystem.catcheffects.rememberCatchEffectPlayer
 import com.pixel.pokecollect.designsystem.components.CardImageSize
+import com.pixel.pokecollect.designsystem.components.CardRowSharedKeys
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.ChoiceMark
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
@@ -288,7 +289,7 @@ private fun SetCardRow(
                 onCaughtChange = { onCardTick(card.id, it) },
                 onClick = onOpen,
                 image = image,
-                imageSharedKey = CardArt(card.id),
+                sharedKeys = card.rowSharedKeys(),
                 // Plays when the card is first had, not on each version the card page adds.
                 motion = rememberCatchEffectPlayer(card.id, if (have) 1 else 0, card.type, card.type2),
             )
@@ -301,12 +302,19 @@ private fun SetCardRow(
             versions = card.versions.map { v -> VersionTick(v.label, kindLabel(v.version.kind).foil, v.ticked) { onTick(v.version, it) } },
             onClick = onOpen,
             image = image,
-            imageSharedKey = CardArt(card.id),
+            sharedKeys = card.rowSharedKeys(),
             // Plays on every version ticked (the plan's recommendation); trainers and energy just fill.
             motion = rememberCatchEffectPlayer(card.id, card.tickedCount, card.type, card.type2),
         )
     }
 }
+
+/** What of a card's row travels into its page. */
+private fun SetCardUi.rowSharedKeys() = CardRowSharedKeys(
+    image = CardPart(id, CardPart.Part.Image),
+    name = CardPart(id, CardPart.Part.Name),
+    number = CardPart(id, CardPart.Part.Number),
+)
 
 /**
  * A binder pocket: the card, dimmed while nothing of it is ticked, and at Master a mark per version.
@@ -324,7 +332,7 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, onOpen: () -> Uni
             missing = card.tickedCount == 0,
             contentDescription = card.name,
             onClick = onOpen,
-            sharedKey = CardArt(card.id),
+            sharedKey = CardPart(card.id, CardPart.Part.Image),
         )
         if (level == ChallengeLevel.Master) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (v in card.versions) {

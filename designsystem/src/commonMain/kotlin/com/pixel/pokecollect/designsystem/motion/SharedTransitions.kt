@@ -100,6 +100,13 @@ internal enum class SharedRole {
     /** The same thing on both screens, a tag or a bar: only the arriving copy is drawn, moving and resizing. */
     Element,
 
+    /**
+     * The same picture, looking different on each side: a card's art dimmed in a list (not had yet),
+     * full on its page. Both copies are drawn, crossfading while they move, so the dim changes
+     * smoothly. As an [Element] the big image dimmed at once before shrinking (2026-12-05).
+     */
+    Image,
+
     /** Text that changes size: laid out at its own size and scaled, so it never rewraps; the two crossfade. */
     Text,
 }
@@ -125,6 +132,14 @@ internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier {
                 resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
             )
             SharedRole.Element -> this@shared.sharedElement(state, visibility, boundsTransform = PokeMotion.SharedBounds)
+            SharedRole.Image -> this@shared.sharedBounds(
+                state,
+                visibility,
+                enter = PokeMotion.ImageEnter,
+                exit = PokeMotion.ImageExit,
+                boundsTransform = PokeMotion.SharedBounds,
+                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            )
             SharedRole.Text -> this@shared.sharedBounds(
                 state,
                 visibility,
