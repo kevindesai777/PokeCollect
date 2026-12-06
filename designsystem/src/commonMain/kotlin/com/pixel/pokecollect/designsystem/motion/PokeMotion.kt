@@ -48,6 +48,11 @@ object PokeMotion {
 
     internal val TextExit: ExitTransition = fadeOut(tween(durationMillis = 150, easing = LinearEasing))
 
+    /** A shared picture's two copies crossfade over most of the move, so a dim comes or goes gently. */
+    internal val ImageEnter: EnterTransition = fadeIn(tween(durationMillis = 250, easing = LinearEasing))
+
+    internal val ImageExit: ExitTransition = fadeOut(tween(durationMillis = 250, easing = LinearEasing))
+
     /** A screen arriving, forwards or back: what isn't shared fades through. */
     val ScreenEnter: EnterTransition = fadeIn(tween(durationMillis = 220, delayMillis = 80, easing = FastOutSlowInEasing))
 

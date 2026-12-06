@@ -31,10 +31,21 @@ data class ChallengePart(val challenge: Route, val part: Part) : SharedKey {
 }
 
 /**
- * A card's image: a set's row thumbnail or binder tile, the card page's image, and the zoomed one.
- * Only one copy is on screen at a time: the card page gives it to its current page only.
+ * A set's card, whose parts travel from its row (or binder tile) into its page. Only one copy of
+ * each is on screen at a time: the card page gives them to its current page only.
  */
-data class CardArt(val cardId: String) : SharedKey
+data class CardPart(val cardId: String, val part: Part) : SharedKey {
+    enum class Part {
+        /** The thumbnail or tile, the page's image, and the zoomed one. */
+        Image,
+
+        /** The card's name. */
+        Name,
+
+        /** The "number · rarity" line. */
+        Number,
+    }
+}
 
 /**
  * What home's card shows of a challenge, handed to its screen as it opens. The screen draws its title

@@ -86,7 +86,7 @@ fun PokeCollectCardImage(
     // Under the art: the surface, which shows through dimmed art and transparent corners.
     val fill = if (image != null) PokeColors.Surface else placeholderFill(type, missing, PokeColors.Surface)
     val box = modifier
-        .shared(sharedKey, SharedRole.Element)
+        .shared(sharedKey, SharedRole.Image)
         .then(if (size == CardImageSize.Thumbnail) Modifier.size(spec.width, spec.width / CardAspect) else Modifier.fillMaxWidth().aspectRatio(CardAspect))
         .let {
             if (onClick != null) {
