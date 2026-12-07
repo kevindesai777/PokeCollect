@@ -1,6 +1,7 @@
 # PokeCollect
 
 [![Android Weekly #750](https://androidweekly.net/issues/issue-750/badge)](https://androidweekly.net/issues/issue-750)
+[![Android Weekly #756](https://androidweekly.net/issues/issue-756/badge)](https://androidweekly.net/issues/issue-756)
 
 <a href="https://play.google.com/store/apps/details?id=com.pixel.pokecollect"><img alt="Get it on Google Play" src="play/graphics/google-play-badge.png" height="40"></a>&nbsp;&nbsp;
 <a href="https://apps.apple.com/app/pokecollect/id6833115673"><img alt="Download on the App Store" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" height="40"></a>
