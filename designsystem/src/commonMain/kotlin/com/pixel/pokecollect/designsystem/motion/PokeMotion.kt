@@ -143,6 +143,18 @@ object PokeMotion {
     /** How long a change with something travelling runs: the flight, and room for stalls. */
     internal val FlightSpanMillis: Float = FlightMillis + StallAllowanceMillis
 
+    /**
+     * How much flight a whole back swipe is: the card follows the finger and is landing as the swipe
+     * would end (a swipe lets go well before that, and the rest flies by the clock).
+     */
+    internal val SwipeMillis: Float = LandAtMillis
+
+    /**
+     * How long the pages take to change during a back swipe, so they follow the finger too: on the
+     * screen change's 1.4 s, the usual 150–340 ms had them swapped by a sixth of the swipe.
+     */
+    private val SwipePageMillis: Int = (FlightSpanMillis * 0.45f).roundToInt()
+
     /** Progress along the path [millis] into the flight. */
     internal fun flyProgress(millis: Float): Float = Fly.at(millis - FlyDelayMillis)
 
@@ -200,6 +212,12 @@ object PokeMotion {
     private val FallAway: ExitTransition =
         fadeOut(tween(140, easing = LinearEasing)) + slideOutVertically(tween(220, easing = LinearOutSlowInEasing)) { (it * 0.022f).roundToInt() }
 
+    /** Back by a swipe: the page behind comes forward, and the one in front shrinks away, with the finger. */
+    private val SwipeComeForward: EnterTransition =
+        fadeIn(tween(SwipePageMillis, easing = LinearEasing)) + scaleIn(tween(SwipePageMillis, easing = LinearEasing), initialScale = 0.94f)
+    private val SwipeFallAway: ExitTransition =
+        fadeOut(tween(SwipePageMillis, easing = LinearEasing)) + scaleOut(tween(SwipePageMillis, easing = LinearEasing), targetScale = 0.94f)
+
     /** By when a page leaving by a Lift or a Fade has faded away (the longest of [DropBack] and [FallAway]). */
     internal const val LeaveMillis = 280
 
@@ -208,12 +226,17 @@ object PokeMotion {
     private val FadeOut: ExitTransition = fadeOut(tween(100, easing = LinearEasing))
 
     /**
-     * How the screens themselves move for [change], [forward] or back. A Lift's new page doesn't
-     * appear by itself: what travels lands on it and its pieces are dealt ([arrival]).
+     * How the screens themselves move for [change], [forward] or back, [swiping] when back is a
+     * swipe the screens follow. A Lift's new page doesn't appear by itself: what travels lands on it
+     * and its pieces are dealt ([arrival]).
      */
-    fun screenTransform(change: ScreenChange, forward: Boolean): ContentTransform = when (change) {
+    fun screenTransform(change: ScreenChange, forward: Boolean, swiping: Boolean = false): ContentTransform = when (change) {
         ScreenChange.Fade -> FadeIn togetherWith FadeOut
-        ScreenChange.Lift -> if (forward) EnterTransition.None togetherWith DropBack else ComeForward togetherWith FallAway
+        ScreenChange.Lift -> when {
+            forward -> EnterTransition.None togetherWith DropBack
+            swiping -> SwipeComeForward togetherWith SwipeFallAway
+            else -> ComeForward togetherWith FallAway
+        }
         ScreenChange.Slide -> if (forward) {
             slideInHorizontally(SlideSpring) { it } togetherWith slideOutHorizontally(SlideSpring) { -(it * UnderShift).roundToInt() }
         } else {

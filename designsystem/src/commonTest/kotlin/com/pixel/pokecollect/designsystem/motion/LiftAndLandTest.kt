@@ -25,7 +25,7 @@ class LiftAndLandTest {
     fun theFlightStartsAndEndsOnTheTwoCopies() {
         assertClose(from, arcRect(from, to, 0f, PokeMotion.ArcLean))
         assertClose(to, arcRect(from, to, 1f, PokeMotion.ArcLean))
-        val spec = FlightSpec.vectorize(Rect.VectorConverter)
+        val spec = FlightSpec { null }.vectorize(Rect.VectorConverter)
         val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
         val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
         val zero = AnimationVector4D(0f, 0f, 0f, 0f)
@@ -151,6 +151,39 @@ class LiftAndLandTest {
         assertEquals(5000f - PokeMotion.StallAllowanceMillis, time.of(5000f))
         // So the flight always finishes before the change ends.
         assertTrue(PokeMotion.FlightSpanMillis - PokeMotion.StallAllowanceMillis >= PokeMotion.FlightMillis)
+    }
+
+    @Test
+    fun theBoundsKeepTheArrivingCopysTime() {
+        // Whatever Compose's own play time, the bounds go where the pose and wipe are.
+        val spec = FlightSpec { { PokeMotion.LandAtMillis + 400f } }.vectorize(Rect.VectorConverter)
+        val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
+        val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
+        val zero = AnimationVector4D(0f, 0f, 0f, 0f)
+        val landed = spec.getValueFromNanos(0L, a, b, zero)
+        assertTrue(abs(landed.v2 - to.top) < 1f, "at $landed")
+    }
+
+    @Test
+    fun aBackSwipeFlightFollowsTheFinger() {
+        val time = FlightTimeline()
+        // The timeline is the swipe's progress: half a swipe, half the trip's time; back and forth.
+        assertEquals(0.5f * PokeMotion.SwipeMillis, time.millis(0.5f, swiping = true))
+        assertEquals(0.2f * PokeMotion.SwipeMillis, time.millis(0.2f, swiping = true))
+        assertEquals(0.3f * PokeMotion.SwipeMillis, time.millis(0.3f, swiping = true))
+        // Let go: no jump, then the clock again from there.
+        val letGo = time.millis(0.3f, swiping = false)
+        assertEquals(0.3f * PokeMotion.SwipeMillis, letGo)
+        val later = time.millis(0.3f + 100f / PokeMotion.FlightSpanMillis, swiping = false)
+        assertTrue(abs(later - (letGo + 100f)) < 0.5f, "100 ms on: $later")
+    }
+
+    @Test
+    fun withoutASwipeTheTimelineIsTheClock() {
+        val time = FlightTimeline()
+        assertEquals(0f, time.millis(0f, swiping = false))
+        val frame = PokeMotion.FrameMillis / PokeMotion.FlightSpanMillis
+        assertTrue(abs(time.millis(frame, swiping = false) - PokeMotion.FrameMillis) < 0.01f)
     }
 
     private fun assertClose(expected: Rect, actual: Rect) {
