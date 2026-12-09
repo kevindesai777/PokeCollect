@@ -374,16 +374,17 @@ private val NominalShadow = 4.dp
 
 /**
  * How far into this copy's flight [transition] is, in ms, from a timeline that runs as long as the
- * flight. Only the arriving copy's runs: a leaving copy flies by the arriving copy's time
- * ([Flight.arrivingMillis]). Its own would keep the leaving screen only as long as a flight from the
- * tap, and after a slow first frame the screen went before the card had landed, so the card snapped
- * to the end (2026-12-08). The leaving screen stays as long as its copy's bounds are moving instead.
+ * change ([PokeMotion.FlightSpanMillis]), stalls left out ([FlightTime]). Only the arriving copy's
+ * runs: a leaving copy flies by the arriving copy's time ([Flight.arrivingMillis]). Its own would keep
+ * the leaving screen only as long as a flight from the tap, and after a slow first frame the screen
+ * went before the card had landed, so the card snapped to the end (2026-12-08). The leaving screen
+ * stays as long as its copy's bounds are moving instead.
  */
 @Composable
 private fun flightClock(transition: Transition<EnterExitState>): FlightClock {
     val timeline = transition.animateFloat(
         transitionSpec = {
-            if (targetState == EnterExitState.PostExit) snap() else tween(PokeMotion.FlightMillis, easing = LinearEasing)
+            if (targetState == EnterExitState.PostExit) snap() else tween(PokeMotion.FlightSpanMillis.toInt(), easing = LinearEasing)
         },
         label = "flight",
     ) {
@@ -397,11 +398,16 @@ private fun flightClock(transition: Transition<EnterExitState>): FlightClock {
 }
 
 private class FlightClock(private val transition: Transition<EnterExitState>, private val timeline: State<Float>) {
-    /** Arriving runs 0 → 1, leaving 1 → 2: both are the time since the change started. */
-    fun millis(): Float {
-        val v = timeline.value
-        return (if (transition.targetState == EnterExitState.PostExit) v - 1f else v) * PokeMotion.FlightMillis
-    }
+    /** The timeline's own: an animation added to a running change starts its time when it's added. */
+    private val time = FlightTime()
+
+    /** Arriving, the flight's time; a leaving copy on its own has landed (it flies by the arriving copy's). */
+    fun millis(): Float =
+        if (transition.targetState == EnterExitState.PostExit) {
+            PokeMotion.FlightMillis.toFloat()
+        } else {
+            time.of(timeline.value * PokeMotion.FlightSpanMillis)
+        }
 }
 
 /** The tilt from sideways speed, in degrees: a card leans the way it's thrown. */
@@ -484,12 +490,16 @@ fun Modifier.arrival(order: Int): Modifier {
     if (!entry.dealt) return this
     val start = PokeMotion.dealStartMillis(order)
     val end = PokeMotion.dealEndMillis(order)
+    // Long enough to finish after stalled frames, which it leaves out (FlightTime) as what travels does.
+    val span = end + PokeMotion.StallAllowanceMillis
     val timeline = entry.scope.transition.animateFloat(
-        transitionSpec = { tween(end.toInt(), easing = LinearEasing) },
+        transitionSpec = { tween(span.toInt(), easing = LinearEasing) },
         label = "arrival",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
-    val millis = { timeline.value * end - start }
-    val settled = { timeline.value >= 1f }
+    // Its own: a piece that appears once the screen's data is in starts its time then, and is dealt from then.
+    val time = remember(timeline) { FlightTime() }
+    val millis = { time.of(timeline.value * span) - start }
+    val settled = { timeline.value >= 1f || millis() >= end - start }
     return this
         .graphicsLayer {
             if (settled()) return@graphicsLayer

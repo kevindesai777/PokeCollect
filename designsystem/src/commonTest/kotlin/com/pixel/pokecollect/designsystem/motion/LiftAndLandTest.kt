@@ -29,7 +29,10 @@ class LiftAndLandTest {
         val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
         val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
         val zero = AnimationVector4D(0f, 0f, 0f, 0f)
-        val end = spec.getValueFromNanos(spec.getDurationNanos(a, b, zero), a, b, zero)
+        // Frame by frame, as Compose plays it, to the end of the change.
+        val frame = (PokeMotion.FrameMillis * 1_000_000).toLong()
+        var end = spec.getValueFromNanos(0L, a, b, zero)
+        for (nanos in frame..spec.getDurationNanos(a, b, zero) step frame) end = spec.getValueFromNanos(nanos, a, b, zero)
         assertTrue(abs(end.v1 - to.left) < 0.5f && abs(end.v4 - to.bottom) < 0.5f, "ends at $end")
     }
 
@@ -101,6 +104,53 @@ class LiftAndLandTest {
                 "content at $t",
             )
         }
+    }
+
+    @Test
+    fun smoothFramesKeepTheClock() {
+        val time = FlightTime()
+        for (frame in 0..60) {
+            val play = frame * PokeMotion.FrameMillis
+            assertTrue(abs(time.of(play) - play) < 0.01f, "frame $frame")
+        }
+    }
+
+    @Test
+    fun aStalledFirstFrameDoesNotEatTheFlight() {
+        // The simulator, 2026-12-08: the set screen's first frame took 475 ms.
+        val time = FlightTime()
+        assertEquals(0f, time.of(0f))
+        val after = time.of(475f)
+        assertTrue(abs(after - PokeMotion.FrameMillis) < 0.01f, "one frame in, not $after")
+        // Asked again in the same frame (the bounds, then each copy's draw), the same answer.
+        assertEquals(after, time.of(475f))
+        // Then on, frame by frame.
+        assertTrue(abs(time.of(475f + PokeMotion.FrameMillis) - (after + PokeMotion.FrameMillis)) < 0.01f)
+    }
+
+    @Test
+    fun anAnimationsFirstFrameIsNeverAStall() {
+        // Bounds re-aimed mid-flight start a new animation 300 ms into the change: it goes on from there.
+        val time = FlightTime()
+        assertEquals(300f, time.of(300f))
+        assertEquals(300f + PokeMotion.FrameMillis, time.of(300f + PokeMotion.FrameMillis))
+    }
+
+    @Test
+    fun askingForVelocityIsNotAFrame() {
+        val time = FlightTime()
+        time.of(0f)
+        assertEquals(900f, time.peek(900f))
+        assertEquals(PokeMotion.FrameMillis, time.of(PokeMotion.FrameMillis))
+    }
+
+    @Test
+    fun stallsAreWaitedOutOnlyUpToTheAllowance() {
+        val time = FlightTime()
+        time.of(0f)
+        assertEquals(5000f - PokeMotion.StallAllowanceMillis, time.of(5000f))
+        // So the flight always finishes before the change ends.
+        assertTrue(PokeMotion.FlightSpanMillis - PokeMotion.StallAllowanceMillis >= PokeMotion.FlightMillis)
     }
 
     private fun assertClose(expected: Rect, actual: Rect) {
