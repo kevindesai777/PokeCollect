@@ -1,6 +1,5 @@
 package com.pixel.pokecollect.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +58,7 @@ fun HomeScreen(
     onAbout: () -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

@@ -1,0 +1,87 @@
+package com.pixel.pokecollect.designsystem.motion
+
+import androidx.compose.animation.core.AnimationVector4D
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.ui.geometry.Rect
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The numbers behind lift and land, checked against the mockup Kevin signed off (2026-12-08, "Softer"). */
+class LiftAndLandTest {
+    private val from = Rect(16f, 600f, 72f, 678f) // a row's thumbnail
+    private val to = Rect(80f, 120f, 310f, 441f) // the card page's image
+
+    @Test
+    fun springMatchesItsStartAndEnd() {
+        assertEquals(0f, PokeMotion.Fly.at(0f))
+        assertTrue(abs(1f - PokeMotion.Fly.at(2000f)) < 0.001f)
+        // The softer pop has no overshoot you can see (0.15%).
+        assertTrue((0..400 step 5).all { PokeMotion.Rise.at(it.toFloat()) <= 1.002f })
+    }
+
+    @Test
+    fun theFlightStartsAndEndsOnTheTwoCopies() {
+        assertClose(from, arcRect(from, to, 0f, PokeMotion.ArcLean))
+        assertClose(to, arcRect(from, to, 1f, PokeMotion.ArcLean))
+        val spec = FlightSpec.vectorize(Rect.VectorConverter)
+        val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
+        val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
+        val zero = AnimationVector4D(0f, 0f, 0f, 0f)
+        val end = spec.getValueFromNanos(spec.getDurationNanos(a, b, zero), a, b, zero)
+        assertTrue(abs(end.v1 - to.left) < 0.5f && abs(end.v4 - to.bottom) < 0.5f, "ends at $end")
+    }
+
+    @Test
+    fun theCurveLetsTheVerticalMoveLead() {
+        // Halfway along, the card has covered more of the way up than of the way across.
+        val mid = arcRect(from, to, 0.5f, PokeMotion.ArcLean).center
+        val across = (mid.x - from.center.x) / (to.center.x - from.center.x)
+        val up = (mid.y - from.center.y) / (to.center.y - from.center.y)
+        assertTrue(up > across, "up $up, across $across")
+    }
+
+    @Test
+    fun aThingLiftsThenLandsWithAHalfPressAndSettles() {
+        assertEquals(0f, PokeMotion.flightLift(0f))
+        val inTheAir = PokeMotion.flightLift(PokeMotion.LandAtMillis - 1f)
+        assertTrue(inTheAir > 0.95f, "in the air: $inTheAir")
+        val deepest = (0..400).minOf { PokeMotion.flightLift(PokeMotion.LandAtMillis + it) }
+        // Below rest, but only about half way into a 4 dp shadow (Kevin: less jump).
+        val sunk = PokeMotion.shadowExtraPx(deepest, basePx = 4f, liftByPx = 4f)
+        assertTrue(sunk in -2.5f..-1f, "sinks $sunk px of 4")
+        assertTrue(abs(PokeMotion.flightLift(PokeMotion.FlightMillis.toFloat())) < 0.01f)
+    }
+
+    @Test
+    fun aLiftNeverSinksPastTheShadow() {
+        assertEquals(-4f, PokeMotion.shadowExtraPx(-1f, basePx = 4f, liftByPx = 4f))
+        assertEquals(0f, abs(PokeMotion.shadowExtraPx(-0.5f, basePx = 0f, liftByPx = 4f)))
+        assertEquals(4f, PokeMotion.shadowExtraPx(1f, basePx = 0f, liftByPx = 4f))
+    }
+
+    @Test
+    fun theFlightCoversTheLandingAndTheShine() {
+        assertTrue(PokeMotion.FlightMillis >= PokeMotion.GlintAtMillis + PokeMotion.GlintMillis)
+        assertTrue(PokeMotion.LandAtMillis in 250f..450f, "lands at ${PokeMotion.LandAtMillis}")
+        // Long enough to land, short enough not to feel slow: under a second.
+        assertTrue(PokeMotion.FlightMillis in 700..1000, "flight ${PokeMotion.FlightMillis} ms")
+    }
+
+    @Test
+    fun piecesAreDealtTopToBottomAndTheLastOnesTogether() {
+        assertTrue(PokeMotion.dealStartMillis(1) > PokeMotion.dealStartMillis(0))
+        assertEquals(PokeMotion.dealStartMillis(PokeMotion.DealMax), PokeMotion.dealStartMillis(40))
+        // The first pieces land with what travels.
+        val firstLands = PokeMotion.dealStartMillis(0) + PokeMotion.DealHoldMillis
+        assertTrue(firstLands < PokeMotion.LandAtMillis)
+        assertEquals(1f, PokeMotion.dealLift(0f))
+    }
+
+    private fun assertClose(expected: Rect, actual: Rect) {
+        val close = abs(expected.left - actual.left) < 0.01f && abs(expected.top - actual.top) < 0.01f &&
+            abs(expected.right - actual.right) < 0.01f && abs(expected.bottom - actual.bottom) < 0.01f
+        assertTrue(close, "expected $expected, was $actual")
+    }
+}

@@ -2,20 +2,58 @@ package com.pixel.pokecollect.designsystem.motion
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.designsystem.theme.ShadowLift
+import com.pixel.pokecollect.designsystem.theme.shadowLift
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sign
+import androidx.compose.ui.unit.lerp as lerpDp
 
 /**
  * Names one thing that moves from one screen to another: the same key on both screens is what pairs
@@ -27,31 +65,42 @@ interface SharedKey
 /** The [SharedTransitions] in charge; null when there is none or it's off. */
 private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
+/** What the two copies of each shared thing know about its flight. */
+private val LocalSharedFlights = staticCompositionLocalOf<SharedFlights?> { null }
+
+/** One change around some content, and whether that content's pieces are dealt as it arrives. */
+private class VisibilityEntry(val scope: AnimatedVisibilityScope, val dealt: Boolean)
+
 /** What is appearing or leaving around this content: the screen's change, then any stages inside it. */
-private val LocalSharedVisibilityScopes = compositionLocalOf<List<AnimatedVisibilityScope>> { emptyList() }
+private val LocalSharedVisibilityScopes = compositionLocalOf<List<VisibilityEntry>> { emptyList() }
 
 /**
  * Where shared things can travel: once around the app's screens, or around a catalogue demo. With
- * [enabled] false (the phone asks for less motion) nothing travels: every shared key does nothing.
- * The layout stays either way, so turning it off doesn't rebuild what's inside.
+ * [enabled] false (the phone asks for less motion) nothing travels and nothing is dealt: every shared
+ * key and [arrival] does nothing. The layout stays either way, so turning it off doesn't rebuild what's inside.
  */
 @Composable
 fun SharedTransitions(enabled: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     SharedTransitionLayout(modifier) {
-        CompositionLocalProvider(LocalSharedTransitionScope provides if (enabled) this else null, content = content)
+        val flights = remember { SharedFlights() }
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides if (enabled) this else null,
+            LocalSharedFlights provides flights,
+            content = content,
+        )
     }
 }
 
 /**
- * Says what is appearing or leaving around [content]: a screen's navigation transition (the app
- * provides it once for every screen) or a [SharedStage]. A shared thing travels when one copy is
- * leaving and the other arriving. Stages nest inside screens (a card's page inside a set's screen),
- * so each keeps the ones around it: see [currentVisibility].
+ * Says what is appearing or leaving around [content]: a screen's change ([ScreenTransition]) or a
+ * [SharedStage]. A shared thing travels when one copy is leaving and the other arriving; with
+ * [dealt], [content]'s pieces are dealt as it arrives. Stages nest inside screens (a card's page
+ * inside a set's screen), so each keeps the ones around it: see [currentEntry].
  */
 @Composable
-fun SharedVisibility(scope: AnimatedVisibilityScope, content: @Composable () -> Unit) {
+fun SharedVisibility(scope: AnimatedVisibilityScope, dealt: Boolean = false, content: @Composable () -> Unit) {
     val outer = LocalSharedVisibilityScopes.current
-    val scopes = remember(outer, scope) { outer + scope }
+    val scopes = remember(outer, scope, dealt) { outer + VisibilityEntry(scope, dealt) }
     CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
 }
 
@@ -62,38 +111,93 @@ fun SharedVisibility(scope: AnimatedVisibilityScope, content: @Composable () -> 
  * the screen changes, hid the screen's change and the title didn't travel.
  */
 @Composable
-private fun currentVisibility(): AnimatedVisibilityScope? {
+private fun currentEntry(): VisibilityEntry? {
     val scopes = LocalSharedVisibilityScopes.current
-    return scopes.lastOrNull { it.transition.currentState != it.transition.targetState } ?: scopes.lastOrNull()
+    return scopes.lastOrNull { it.scope.transition.currentState != it.scope.transition.targetState } ?: scopes.lastOrNull()
+}
+
+/**
+ * One screen's part in a screen change, so no screen wires it itself (the app wraps every screen in
+ * it): what's shared travels in [scope]; a screen arriving [forward] by a [ScreenChange.Lift] has its
+ * pieces dealt ([arrival]); a page sliding over the other gets the page colour and its black edge; and
+ * while it leaves it takes no taps. Without that, a quick second tap landed on the screen going away:
+ * its back arrow emptied the back stack (a crash, 2026-12-05).
+ *
+ * Screens draw no page colour of their own: [SharedTransitions] has it behind them all, so a page
+ * dropping back can be seen through the one arriving.
+ */
+@Composable
+fun ScreenTransition(scope: AnimatedVisibilityScope, change: ScreenChange, forward: Boolean, content: @Composable () -> Unit) {
+    val transition = scope.transition
+    val arriving = transition.targetState == EnterExitState.Visible
+    val running = transition.currentState != transition.targetState
+    // The page on top of a slide: the one arriving, or going back, the one leaving.
+    val slidingOver = change == ScreenChange.Slide && running && arriving == forward
+    val page = PokeColors.Background
+    val edge = Modifier.drawBehind {
+        val width = PokeMotion.SlideEdge.toPx()
+        drawRect(PokeColors.Ink, Offset(-width, 0f), Size(width, size.height))
+    }
+    // Once a page that fades away has faded, it takes no taps at all, so the screen under it gets them:
+    // NavDisplay keeps the page leaving on top when going back, and a flight lasts most of a second
+    // (a tap on home did nothing until the card had landed, 2026-12-08).
+    val leaving = transition.animateFloat(
+        transitionSpec = { tween(PokeMotion.LeaveMillis, easing = LinearEasing) },
+        label = "leave",
+    ) { if (it == EnterExitState.PostExit) 1f else 0f }
+    val faded by remember(leaving) { derivedStateOf { leaving.value >= 1f } }
+    val gone = !arriving && change != ScreenChange.Slide && faded
+    Box(
+        when {
+            slidingOver -> edge.background(page)
+            // Clipped to nothing: out of hit testing. What it shares is drawn in the overlay, untouched.
+            gone -> Modifier.graphicsLayer { clip = true; shape = NothingShape }
+            else -> Modifier
+        },
+    ) {
+        SharedVisibility(scope, dealt = change == ScreenChange.Lift && forward && arriving, content = content)
+        if (!arriving && !gone) {
+            // On top of the leaving screen, so taps stop here.
+            Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+        }
+    }
 }
 
 /**
  * Swaps [content] for each [targetState] with shared things travelling between the old and the new,
- * like a screen change that isn't navigation: a card opening into its page. What isn't shared fades
- * through, as between screens.
+ * like a screen change that isn't navigation: a card opening into its page. It's a [ScreenChange.Lift]
+ * both ways: [forward] says which way is in (deeper) and which is back.
  */
 @Composable
-fun <S> SharedStage(targetState: S, modifier: Modifier = Modifier, content: @Composable (S) -> Unit) {
-    // Its own page colour: mid-fade neither stage is opaque, and what's behind may not be the page.
-    AnimatedContent(
-        targetState = targetState,
+fun <S> SharedStage(
+    targetState: S,
+    modifier: Modifier = Modifier,
+    forward: (from: S, to: S) -> Boolean = { _, _ -> true },
+    content: @Composable (S) -> Unit,
+) {
+    val change = if (LocalSharedTransitionScope.current == null) ScreenChange.Fade else ScreenChange.Lift
+    val transition = updateTransition(targetState, label = "SharedStage")
+    val goingIn = forward(transition.currentState, transition.targetState)
+    // Its own page colour behind: the page dropping back shrinks, and what's behind may not be the page.
+    transition.AnimatedContent(
         modifier = modifier.background(PokeColors.Background),
-        transitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
-        label = "SharedStage",
+        transitionSpec = { PokeMotion.screenTransform(change, forward(initialState, targetState)) },
     ) { state ->
-        SharedVisibility(this) { content(state) }
+        ScreenTransition(this, change, goingIn) { content(state) }
     }
 }
 
 /**
  * How a shared thing travels. Each design-system component has one, and puts it right after the
  * caller's modifier, so both copies of a pair are built the same way (a different modifier order on
- * the two screens makes the thing jump).
+ * the two screens makes the thing jump). All of them lift off, fly on the same curve and land
+ * together ([PokeMotion]).
  */
 internal enum class SharedRole {
     /**
-     * A box that becomes another box: a card that opens into a screen's card. The box moves and
-     * resizes, its border and shadow with it, while the old content fades out and the new fades in.
+     * A box that becomes another box: a card that opens into a screen's card. Both copies move and
+     * resize together; the old content fades while its box stays, and the new box wipes in over it
+     * from where the finger pressed, edge to edge, so nothing framed ever fades.
      */
     Box,
 
@@ -102,9 +206,10 @@ internal enum class SharedRole {
 
     /**
      * The same picture, looking different on each side: a card's art dimmed in a list (not had yet),
-     * full on its page. Both copies are drawn while they move: the leaving one solid underneath, the
-     * arriving one fading in on top, so the dim changes smoothly and the frame stays black. As an
-     * [Element] the big image dimmed at once before shrinking (2026-12-05).
+     * full on its page. Only the arriving copy is drawn: one frame flies, changing from the other
+     * copy's corners, border, shadow and dim into its own ([FrameLook]), so its black edge never
+     * fades. Crossfading two framed copies turned the edge grey mid-flight (Kevin, 2026-12-05). It
+     * tips toward you on the way, and shines when it lands on its page.
      */
     Image,
 
@@ -113,56 +218,248 @@ internal enum class SharedRole {
 }
 
 /**
- * Makes this the copy of [key] on this screen, travelling as [role]. Does nothing without a key, a
- * [SharedTransitions] that's on, or a [SharedVisibility]: catalogue pages, previews and tests.
+ * One copy of a shared thing, for its component: the [modifier] that makes it travel, and what the
+ * component draws differently while it does (an image's changing frame, its empty pocket, its shine).
+ */
+internal class SharedPart(
+    val modifier: Modifier,
+    private val self: Any?,
+    private val flight: Flight?,
+    private val active: () -> Boolean,
+    private val arriving: () -> Boolean,
+    private val millis: () -> Float,
+) {
+    /** True while this thing is travelling. Read while drawing. */
+    fun inFlight(): Boolean = flight != null && active()
+
+    /** The look to draw now: [own], or in flight, on its way from the other copy's look into [own]. */
+    fun look(own: FrameLook): FrameLook {
+        if (flight == null || self == null || !active() || !arriving()) return own
+        val other = flight.lookOtherThan(self) ?: return own
+        return lerp(other, own, PokeMotion.flyProgress(millis()).coerceIn(0f, 1f))
+    }
+
+    /** How far the shine has crossed a card landing on its page (0 to 1), or null when it isn't shining. */
+    fun glint(): Float? {
+        if (flight == null || !active() || !arriving() || flight.to.width <= flight.from.width) return null
+        return ((millis() - PokeMotion.GlintAtMillis) / PokeMotion.GlintMillis).takeIf { it in 0f..1f }
+    }
+
+    companion object {
+        val None = SharedPart(Modifier, null, null, { false }, { false }, { 0f })
+    }
+}
+
+/**
+ * Makes this the copy of [key] on this screen, travelling as [role]. [look] is an image's frame (for
+ * the other copy to fly from); [recordsTap] is a box you press to open it, so the arriving box wipes
+ * in from the finger. Does nothing without a key, a [SharedTransitions] that's on, or a
+ * [SharedVisibility]: catalogue pages, previews and tests.
  */
 @Composable
-internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier {
-    if (key == null) return this
-    val transitions = LocalSharedTransitionScope.current ?: return this
-    val visibility = currentVisibility() ?: return this
-    with(transitions) {
-        val state = rememberSharedContentState(key)
-        return when (role) {
-            SharedRole.Box -> this@shared.sharedBounds(
+internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = null, recordsTap: Boolean = false): SharedPart {
+    if (key == null) return SharedPart.None
+    val transitions = LocalSharedTransitionScope.current ?: return SharedPart.None
+    val flights = LocalSharedFlights.current ?: return SharedPart.None
+    val visibility = currentEntry()?.scope ?: return SharedPart.None
+    val flight = flights.of(key)
+    val self = remember { Any() }
+    if (look != null) {
+        SideEffect { flight.looks[self] = look }
+        DisposableEffect(flight) { onDispose { flight.looks.remove(self) } }
+    }
+    val transition = visibility.transition
+    val clock = flightClock(transition)
+    val state = with(transitions) { rememberSharedContentState(key) }
+    val active = { transitions.isTransitionActive && state.isMatchFound }
+    val arriving = { transition.targetState == EnterExitState.Visible }
+    // Both copies keep the arriving copy's time. It starts once the new screen has drawn, which on a
+    // slow first frame (500 ms in the simulator) is later than the leaving copy's: on their own, the
+    // two copies of a card were out of step for the whole flight.
+    val ownMillis = remember(clock) { { clock.millis() } }
+    SideEffect { if (transition.targetState == EnterExitState.Visible) flight.arrivingMillis = ownMillis }
+    DisposableEffect(flight, ownMillis) { onDispose { if (flight.arrivingMillis === ownMillis) flight.arrivingMillis = null } }
+    val millis = { (flight.arrivingMillis ?: ownMillis)() }
+    val bounds = remember(flight) {
+        BoundsTransform { from, to ->
+            flight.from = from
+            flight.to = to
+            FlightSpec
+        }
+    }
+
+    val travel = with(transitions) {
+        when (role) {
+            SharedRole.Box -> Modifier.sharedBounds(
                 state,
                 visibility,
-                enter = PokeMotion.BoxEnter,
-                exit = PokeMotion.BoxExit,
-                boundsTransform = PokeMotion.SharedBounds,
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
+                boundsTransform = bounds,
                 resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
             )
-            SharedRole.Element -> this@shared.sharedElement(state, visibility, boundsTransform = PokeMotion.SharedBounds)
-            SharedRole.Image -> this@shared.sharedBounds(
+            SharedRole.Element, SharedRole.Image -> Modifier.sharedElement(state, visibility, boundsTransform = bounds)
+            SharedRole.Text -> Modifier.sharedBounds(
                 state,
                 visibility,
-                enter = PokeMotion.ImageEnter,
-                exit = PokeMotion.ImageExit,
-                boundsTransform = PokeMotion.SharedBounds,
-                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
-            )
-            SharedRole.Text -> this@shared.sharedBounds(
-                state,
-                visibility,
-                enter = PokeMotion.TextEnter,
-                exit = PokeMotion.TextExit,
-                boundsTransform = PokeMotion.SharedBounds,
+                enter = fadeIn(tween(PokeMotion.TextFadeMillis, easing = LinearEasing)),
+                exit = fadeOut(tween(PokeMotion.TextFadeMillis, easing = LinearEasing)),
+                boundsTransform = bounds,
                 // By height: a title cut short with "…" on one screen is narrower than its text.
                 resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.CenterStart),
             )
         }
     }
+    val pose = Modifier.graphicsLayer {
+        if (!active()) return@graphicsLayer
+        val t = millis()
+        val lift = PokeMotion.flightLift(t)
+        // Up and left by as much as the shadow grows, so the shadow stays put on the page.
+        val shift = -PokeMotion.shadowExtraPx(lift, NominalShadow.toPx(), PokeMotion.LiftBy.toPx())
+        translationX = shift
+        translationY = shift
+        val scale = 1f + PokeMotion.LiftScale * max(lift, 0f)
+        val squash = if (t >= PokeMotion.LandAtMillis) PokeMotion.Squash * max(-lift, 0f) else 0f
+        scaleX = scale + squash
+        scaleY = scale - squash
+        rotationZ = tilt(flight, t, density) * if (role == SharedRole.Image) 0.4f else 1f
+        if (role == SharedRole.Image) {
+            val q = PokeMotion.flyProgress(t).coerceIn(0f, 1f)
+            val bump = 4f * q * (1f - q)
+            val growing = flight.to.width >= flight.from.width
+            val sideways = sign(flight.to.center.x - flight.from.center.x).takeIf { it != 0f } ?: 1f
+            rotationX = (if (growing) 1f else -1f) * PokeMotion.TipX * bump
+            rotationY = -sideways * PokeMotion.TipY * bump
+            cameraDistance = 12f * density
+        }
+    }
+    val lift = ShadowLift { base, density ->
+        if (!active()) 0f else PokeMotion.shadowExtraPx(PokeMotion.flightLift(millis()), base, PokeMotion.LiftBy.value * density)
+    }
+    val modifier = when (role) {
+        SharedRole.Box -> travel
+            .then(pose)
+            .shadowLift(lift)
+            .then(wipe(flight, recordsTap, active, arriving, millis))
+            .then(if (recordsTap) Modifier.pointerInput(flight) { recordTap(flight) } else Modifier)
+        SharedRole.Image -> travel.then(pose).shadowLift(lift)
+        SharedRole.Element, SharedRole.Text -> travel.then(pose)
+    }
+    return SharedPart(modifier, self, flight, active, arriving, millis)
 }
+
+/** An outline with nothing in it: a layer clipped to it draws nothing and takes no touches. */
+private val NothingShape = GenericShape { _, _ -> }
+
+/** The shadow the shift is measured against: a Lifted box's, the usual size of what flies. */
+private val NominalShadow = 4.dp
+
+/**
+ * How far into this copy's flight [transition] is, in ms, from a timeline that runs as long as the
+ * flight. Only the arriving copy's runs: a leaving copy flies by the arriving copy's time
+ * ([Flight.arrivingMillis]). Its own would keep the leaving screen only as long as a flight from the
+ * tap, and after a slow first frame the screen went before the card had landed, so the card snapped
+ * to the end (2026-12-08). The leaving screen stays as long as its copy's bounds are moving instead.
+ */
+@Composable
+private fun flightClock(transition: Transition<EnterExitState>): FlightClock {
+    val timeline = transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.PostExit) snap() else tween(PokeMotion.FlightMillis, easing = LinearEasing)
+        },
+        label = "flight",
+    ) {
+        when (it) {
+            EnterExitState.PreEnter -> 0f
+            EnterExitState.Visible -> 1f
+            EnterExitState.PostExit -> 2f
+        }
+    }
+    return remember(transition, timeline) { FlightClock(transition, timeline) }
+}
+
+private class FlightClock(private val transition: Transition<EnterExitState>, private val timeline: State<Float>) {
+    /** Arriving runs 0 → 1, leaving 1 → 2: both are the time since the change started. */
+    fun millis(): Float {
+        val v = timeline.value
+        return (if (transition.targetState == EnterExitState.PostExit) v - 1f else v) * PokeMotion.FlightMillis
+    }
+}
+
+/** The tilt from sideways speed, in degrees: a card leans the way it's thrown. */
+private fun tilt(flight: Flight, millis: Float, density: Float): Float {
+    val before = arcRect(flight.from, flight.to, PokeMotion.flyProgress(millis - 16f), PokeMotion.ArcLean).center.x
+    val now = arcRect(flight.from, flight.to, PokeMotion.flyProgress(millis), PokeMotion.ArcLean).center.x
+    val speed = (now - before) / 16f / density
+    return (speed * PokeMotion.TiltPerSpeed).coerceIn(-PokeMotion.TiltMax, PokeMotion.TiltMax)
+}
+
+private val WipeEasing = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
+
+/**
+ * The arriving box, drawn only inside a circle that grows from where the box was pressed (its
+ * centre when going back): its fill, border, shadow and content wipe in over the leaving box with a
+ * hard edge.
+ */
+private fun wipe(flight: Flight, recordsTap: Boolean, active: () -> Boolean, arriving: () -> Boolean, millis: () -> Float) =
+    Modifier.drawWithContent {
+        if (!active() || !arriving()) {
+            drawContent()
+            return@drawWithContent
+        }
+        val w = WipeEasing.transform(((millis() - PokeMotion.WipeDelayMillis) / PokeMotion.WipeMillis).coerceIn(0f, 1f))
+        if (w >= 1f) {
+            drawContent()
+            return@drawWithContent
+        }
+        // The press was on the other copy: this one, the box you pressed, comes back from its centre.
+        val origin = (if (recordsTap) null else flight.tap) ?: Offset(0.5f, 0.5f)
+        val o = Offset(origin.x * size.width, origin.y * size.height)
+        // Far enough to cover the furthest corner and the lifted shadow beyond it.
+        val margin = 12.dp.toPx()
+        val reach = hypot(max(o.x, size.width - o.x) + margin, max(o.y, size.height - o.y) + margin)
+        val radius = w * reach
+        if (radius <= 0f) return@drawWithContent
+        clipPath(Path().apply { addOval(Rect(o, radius)) }) { this@drawWithContent.drawContent() }
+    }
+
+/** Remembers where this box was last pressed, as a fraction of its size, without taking the touch. */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.recordTap(flight: Flight) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (size.width > 0 && size.height > 0) {
+            flight.tap = Offset(down.position.x / size.width, down.position.y / size.height)
+        }
+    }
+}
+
+private fun lerp(a: FrameLook, b: FrameLook, t: Float) = FrameLook(
+    corner = lerpDp(a.corner, b.corner, t),
+    border = lerpDp(a.border, b.border, t),
+    shadow = lerpDp(a.shadow, b.shadow, t),
+    fill = lerp(a.fill, b.fill, t),
+    artAlpha = lerp(a.artAlpha, b.artAlpha, t),
+    ink = lerp(a.ink, b.ink, t),
+)
+
+/** Makes this the copy of [key] on this screen, travelling as [role] (a component with nothing to draw differently). */
+@Composable
+internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier = this.then(sharedPart(key, role).modifier)
 
 /**
  * The content of a [SharedRole.Box]'s copy of [key]: when its screen leaves, it fades out quickly
- * while the box stays, under the arriving box fading in. Put it on what's inside the box, not the box.
+ * while the box stays, under the arriving box wiping in. Put it on what's inside the box, not the box.
  */
 @Composable
 internal fun Modifier.sharedBoxContent(key: SharedKey?): Modifier {
     if (key == null || LocalSharedTransitionScope.current == null) return this
-    val visibility = currentVisibility() ?: return this
-    return with(visibility) { this@sharedBoxContent.animateEnterExit(EnterTransition.None, PokeMotion.BoxContentExit) }
+    val visibility = currentEntry()?.scope ?: return this
+    return with(visibility) {
+        this@sharedBoxContent.animateEnterExit(
+            EnterTransition.None,
+            fadeOut(tween(PokeMotion.BoxContentFadeMillis, easing = LinearEasing)),
+        )
+    }
 }
 
 /**
@@ -172,3 +469,49 @@ internal fun Modifier.sharedBoxContent(key: SharedKey?): Modifier {
  */
 @Composable
 fun Modifier.sharedText(key: SharedKey?): Modifier = shared(key, SharedRole.Text)
+
+/**
+ * Makes this one of the pieces dealt onto a screen arriving by a [ScreenChange.Lift], number [order]
+ * from the top (0 first): it drops in lifted a beat after the one before, then lands with a half
+ * press, timed so the first ones land with what travels. Nothing on other changes, on the screen
+ * leaving, or once it has settled. Put it on each block of a screen (its title bar, search field,
+ * each row), not on what's inside them. A shared thing can have one too: it's dealt when it has
+ * nothing to travel from (a card's name, opened from the binder).
+ */
+@Composable
+fun Modifier.arrival(order: Int): Modifier {
+    if (LocalSharedTransitionScope.current == null) return this
+    val entry = currentEntry() ?: return this
+    if (!entry.dealt) return this
+    val start = PokeMotion.dealStartMillis(order)
+    val end = PokeMotion.dealEndMillis(order)
+    val timeline = entry.scope.transition.animateFloat(
+        transitionSpec = { tween(end.toInt(), easing = LinearEasing) },
+        label = "arrival",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    val millis = { timeline.value * end - start }
+    val settled = { timeline.value >= 1f }
+    return this
+        .graphicsLayer {
+            if (settled()) return@graphicsLayer
+            val t = millis()
+            if (t < 0f) {
+                alpha = 0f
+                return@graphicsLayer
+            }
+            alpha = (t / PokeMotion.DealFadeMillis).coerceIn(0f, 1f)
+            val lift = PokeMotion.dealLift(t)
+            val shift = -PokeMotion.shadowExtraPx(lift, NominalShadow.toPx(), PokeMotion.DealLift.toPx())
+            translationX = shift
+            translationY = shift
+            val scale = 1f + PokeMotion.DealScale * max(lift, 0f)
+            val squash = if (t >= PokeMotion.DealHoldMillis) PokeMotion.Squash * 0.8f * max(-lift, 0f) else 0f
+            scaleX = scale + squash
+            scaleY = scale - squash
+        }
+        .shadowLift { base, density ->
+            val t = millis()
+            // A box with no shadow of its own (Flat: a thumbnail, a tick box) stays flat.
+            if (settled() || t < 0f || base <= 0f) 0f else PokeMotion.shadowExtraPx(PokeMotion.dealLift(t), base, PokeMotion.DealLift.value * density)
+        }
+}

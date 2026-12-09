@@ -58,10 +58,11 @@ private data class DemoPart(val challenge: Int, val part: Part) : SharedKey {
 internal fun SharedTransitionsPage() {
     PageIntro(
         "Shared transitions",
-        "What two screens both show travels from one to the other. A screen gives each thing a key, the " +
-            "same on both screens; the component decides how it travels. A card opens into another card " +
-            "(Box: it moves and resizes while one content fades into the other), a tag or a bar moves and " +
-            "resizes (Element), and a title grows without rewrapping (Text). Off while the phone asks for less motion.",
+        "What two screens both show travels from one to the other: it lifts off (its shadow grows), flies on a " +
+            "curve and lands with a half press. A screen gives each thing a key, the same on both screens; the " +
+            "component decides how it travels. A card opens into another card (Box: the new card wipes in from the " +
+            "finger), a tag or a bar moves and resizes (Element), a card's picture keeps one frame as it changes " +
+            "(Image), and a title grows without rewrapping (Text). Off while the phone asks for less motion.",
     )
     Section(
         "Card into screen",
@@ -70,7 +71,7 @@ internal fun SharedTransitionsPage() {
     ) {
         var open by remember { mutableStateOf<DemoChallenge?>(null) }
         SharedTransitions(enabled = true, Modifier.widthIn(max = 420.dp)) {
-            SharedStage(open) { shown ->
+            SharedStage(open, forward = { _, to -> to != null }) { shown ->
                 if (shown == null) DemoHome(onOpen = { open = it }) else DemoScreen(shown, onBack = { open = null })
             }
         }
@@ -100,7 +101,7 @@ private data class DemoArt(val number: String) : SharedKey
 private fun CardIntoPage() {
     var open by remember { mutableStateOf<DemoCard?>(null) }
     SharedTransitions(enabled = true, Modifier.widthIn(max = 420.dp)) {
-        SharedStage(open) { shown ->
+        SharedStage(open, forward = { _, to -> to != null }) { shown ->
             if (shown == null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (card in DemoCards) {

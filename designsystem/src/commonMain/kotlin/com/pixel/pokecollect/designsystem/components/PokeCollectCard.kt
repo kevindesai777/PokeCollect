@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.designsystem.motion.SharedKey
 import com.pixel.pokecollect.designsystem.motion.SharedRole
-import com.pixel.pokecollect.designsystem.motion.shared
+import com.pixel.pokecollect.designsystem.motion.sharedPart
 import com.pixel.pokecollect.designsystem.motion.sharedBoxContent
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -64,8 +64,8 @@ enum class CardSize {
  * its shadow like a button.
  *
  * With [sharedKey], the card is one end of a box that opens into another screen's card with the same
- * key (a challenge's card on home into its screen's progress card): the box moves and resizes while
- * one content fades into the other.
+ * key (a challenge's card on home into its screen's progress card): the box lifts off, flies and
+ * lands, its old content fading while the new card wipes in from the finger.
  */
 @Composable
 fun PokeCollectCard(
@@ -81,7 +81,8 @@ fun PokeCollectCard(
     val shape = if (small) PokeShapes.Medium else PokeShapes.Large
     val elevation = if (small) PokeElevation.Raised else style.elevation
     val padding = if (small) PaddingValues(horizontal = 16.dp, vertical = 12.dp) else style.padding
-    val box = modifier.shared(sharedKey, SharedRole.Box).fillMaxWidth().let {
+    // A card you tap to open remembers where it was pressed: the arriving card wipes in from there.
+    val box = modifier.then(sharedPart(sharedKey, SharedRole.Box, recordsTap = onClick != null).modifier).fillMaxWidth().let {
         if (onClick != null) {
             it.pressableBox(fill, shape, elevation, enabled = true, onClick)
         } else {

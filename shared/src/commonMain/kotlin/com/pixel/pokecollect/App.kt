@@ -1,7 +1,5 @@
 package com.pixel.pokecollect
 
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -32,7 +29,8 @@ import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.motion.PokeMotion
 import com.pixel.pokecollect.designsystem.motion.SharedTransitions
-import com.pixel.pokecollect.designsystem.motion.SharedVisibility
+import com.pixel.pokecollect.designsystem.motion.ScreenChange
+import com.pixel.pokecollect.designsystem.motion.ScreenTransition
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.CardImages
@@ -102,7 +100,7 @@ fun App() {
                 // not while the phone asks for less motion. The page colour behind the screens: mid-fade
                 // neither is opaque, and iOS's window showed through black in dark mode (2026-12-05).
                 SharedTransitions(enabled = !reducedMotion, Modifier.fillMaxSize().background(PokeColors.Background)) {
-                    Navigation(routes, starter)
+                    Navigation(routes, starter, reducedMotion)
                 }
             }
         }
@@ -112,10 +110,11 @@ fun App() {
 /**
  * The back stack (Navigation 3): home → picker → era → level → set, with the Dex Challenge, Ask and
  * About as before. Each entry gets its own ViewModel store, so a set's ViewModel goes when it's left.
- * Every screen comes and goes the same way ([PokeMotion]); what it shares with the next travels.
+ * A screen whose card opens the next lifts it off and lands it there ([ScreenChange.Lift]); every other
+ * screen slides over ([ScreenChange.Slide]); back goes the way it came ([PokeMotion]).
  */
 @Composable
-private fun Navigation(start: List<Route>, starter: StartViewModel) {
+private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotion: Boolean) {
     val backStack = rememberNavBackStack(RouteSaving, *start.toTypedArray())
     val challenges by starter.challenges.collectAsStateWithLifecycle()
     val dexTracked = challenges.any { it.kind == ChallengeKind.Dex }
@@ -126,17 +125,35 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
     // What home's card showed of the challenge it opened, for that screen's first frame (ChallengePreview).
     val previews = remember { mutableMapOf<Route, ChallengePreview>() }
 
+    // How each screen came in (back leaves the same way), and how the change on screen now moves.
+    val entrances = remember { mutableMapOf<Route, ScreenChange>() }
+    var move by remember { mutableStateOf(Move(ScreenChange.Slide, forward = true)) }
+    fun moving(change: ScreenChange) = if (reducedMotion) ScreenChange.Fade else change
+
     val nav = object {
-        fun open(route: Route) = backStack.add(route)
+        /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
+        fun open(route: Route, change: ScreenChange = ScreenChange.Slide) {
+            entrances[route] = change
+            move = Move(moving(change), forward = true)
+            backStack.add(route)
+        }
+
         /** Never the last screen: NavDisplay can't show an empty back stack. */
         fun back() {
-            if (backStack.size > 1) backStack.removeLastOrNull()
+            if (backStack.size > 1) {
+                val leaving = backStack.last() as? Route
+                move = Move(moving(leaving?.let { entrances.remove(it) } ?: ScreenChange.Slide), forward = false)
+                backStack.removeLastOrNull()
+            }
         }
         fun isRoot(route: Route) = backStack.firstOrNull() == route
         fun track() = open(if (dexTracked) PickSet else Track)
 
         /** A challenge just started: back goes to home from now on. */
-        fun started(route: Route) = backStack.replaceWith(Home, route)
+        fun started(route: Route) {
+            move = Move(moving(ScreenChange.Slide), forward = true)
+            backStack.replaceWith(Home, route)
+        }
         fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
     }
 
@@ -146,10 +163,15 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
-            rememberScreenTransitionDecorator(),
+            rememberScreenTransitionDecorator { move },
         ),
-        transitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
-        popTransitionSpec = { PokeMotion.ScreenEnter togetherWith PokeMotion.ScreenExit },
+        transitionSpec = { PokeMotion.screenTransform(move.change, forward = true) },
+        popTransitionSpec = { PokeMotion.screenTransform(move.change, forward = false) },
+        // A back gesture starts before back() runs: the screen leaves the way it came in.
+        predictivePopTransitionSpec = { _ ->
+            val leaving = backStack.lastOrNull() as? Route
+            PokeMotion.screenTransform(moving(leaving?.let { entrances[it] } ?: ScreenChange.Slide), forward = false)
+        },
         entryProvider = entryProvider {
             entry<Home> {
                 val viewModel = koinViewModel<HomeViewModel>()
@@ -158,7 +180,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
                     state = state,
                     onOpen = { challenge ->
                         previews[challenge.route] = challenge.preview()
-                        nav.open(challenge.route)
+                        nav.open(challenge.route, ScreenChange.Lift)
                     },
                     onTrack = nav::track,
                     onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
@@ -284,23 +306,20 @@ private fun Navigation(start: List<Route>, starter: StartViewModel) {
     )
 }
 
+/** The screen change on screen now: how it moves, and whether it goes deeper or back. */
+private data class Move(val change: ScreenChange, val forward: Boolean)
+
 /**
- * Every screen's part in a screen change, so no screen wires it itself: its navigation transition is
- * the [SharedVisibility] its shared things travel in, and while it leaves it takes no taps. Without
- * that, a quick second tap landed on the screen going away: its back arrow emptied the back stack
- * (a crash, 2026-12-05) and a home card could open its screen twice.
+ * Every screen's part in a screen change, so no screen wires it itself ([ScreenTransition]): its
+ * navigation transition is what its shared things travel in, a screen arriving by a Lift has its
+ * pieces dealt, and while it leaves it takes no taps (a quick second tap on a leaving back arrow
+ * once emptied the back stack, 2026-12-05).
  */
 @Composable
-private fun rememberScreenTransitionDecorator(): NavEntryDecorator<NavKey> = remember {
+private fun rememberScreenTransitionDecorator(move: () -> Move): NavEntryDecorator<NavKey> = remember {
     NavEntryDecorator { entry ->
-        val transition = LocalNavAnimatedContentScope.current
-        Box {
-            SharedVisibility(transition) { entry.Content() }
-            if (transition.transition.targetState == EnterExitState.PostExit) {
-                // On top of the leaving screen, so taps stop here.
-                Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
-            }
-        }
+        val now = move()
+        ScreenTransition(LocalNavAnimatedContentScope.current, now.change, now.forward) { entry.Content() }
     }
 }
 

@@ -1,6 +1,5 @@
 package com.pixel.pokecollect.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +14,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Tune
@@ -57,6 +56,7 @@ import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.components.VersionTick
 import com.pixel.pokecollect.designsystem.motion.SharedStage
+import com.pixel.pokecollect.designsystem.motion.arrival
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.rememberRemoteImage
@@ -94,7 +94,7 @@ fun SetScreen(
         openCard = id
     }
 
-    Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val ready = state as? SetUiState.Ready
         val challenge = SetChallenge(challengeId)
         // The set's own name and numbers, or until they load, what home's card showed: the parts that
@@ -119,16 +119,27 @@ fun SetScreen(
             title()
             return@Box
         }
+        // Each block has its place in the deal when the screen opens from home (arrival): top to bottom.
         val top: LazyGridScope.() -> Unit = {
-            full { title() }
-            full { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+            full(0) { title() }
+            full(1) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
             if (ready?.searching != true) {
-                full { ProgressCard(header, challenge) }
-                if (ready != null) full { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
+                full(2) { ProgressCard(header, challenge) }
+                if (ready != null) full(3) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
-            if (ready != null && ready.sections.all { it.cards.isEmpty() }) full { NothingHere(ready, query) }
+            if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4) { NothingHere(ready, query) }
         }
         val sections = ready?.sections.orEmpty()
+        /** The sections after [top], each card dealt in its place (a binder page's left to right). */
+        val cardsIn: LazyGridScope.(@Composable (SetCardUi) -> Unit) -> Unit = { cardContent ->
+            var order = 4
+            for (section in sections) {
+                if (section.title != null) full(order++) { SectionLabel("${section.title} · ${section.cards.size}") }
+                val first = order
+                itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card -> Box(Modifier.arrival(first + i)) { cardContent(card) } }
+                order += section.cards.size
+            }
+        }
         val level = ready?.level ?: ChallengeLevel.Set
         val padding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp)
         val cards = ready?.cards.orEmpty()
@@ -137,7 +148,7 @@ fun SetScreen(
         val listState = rememberLazyGridState()
         val binderState = rememberLazyGridState()
         // The cards and a card's page are two stages of this screen: the card's image travels between them.
-        SharedStage(shownCard, Modifier.fillMaxSize()) { stageCard ->
+        SharedStage(shownCard, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageCard ->
             if (stageCard != null) {
                 CardPage(cards = cards, startId = stageCard, onTick = onTick, onClose = { openCard = null })
             } else if (binder) {
@@ -150,10 +161,7 @@ fun SetScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     top()
-                    for (section in sections) {
-                        if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
-                        items(section.cards, key = { it.id }) { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
-                    }
+                    cardsIn { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
                 }
             } else {
                 // The list is a one-column grid, so the header code is shared with the binder page.
@@ -165,20 +173,16 @@ fun SetScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     top()
-                    for (section in sections) {
-                        if (section.title != null) full { SectionLabel("${section.title} · ${section.cards.size}") }
-                        items(section.cards, key = { it.id }) { card ->
-                            SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
-                        }
-                    }
+                    cardsIn { card -> SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) }) }
                 }
             }
         }
     }
 }
 
-private fun LazyGridScope.full(content: @Composable () -> Unit) {
-    item(span = { GridItemSpan(maxLineSpan) }) { content() }
+/** A full-width block, dealt as number [order] when the screen opens from home. */
+private fun LazyGridScope.full(order: Int, content: @Composable () -> Unit) {
+    item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.arrival(order)) { content() } }
 }
 
 /** The set's progress: where its card on home opens into. From [state] even while the set loads (see [ChallengePreview]). */
