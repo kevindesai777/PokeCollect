@@ -7,15 +7,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -35,6 +39,7 @@ import com.pixel.pokecollect.designsystem.motion.PokeMotion
 import com.pixel.pokecollect.designsystem.motion.SharedTransitions
 import com.pixel.pokecollect.designsystem.motion.ScreenChange
 import com.pixel.pokecollect.designsystem.motion.ScreenTransition
+import com.pixel.pokecollect.designsystem.motion.isChanging
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.CardImages
@@ -134,9 +139,15 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     var move by remember { mutableStateOf(Move(ScreenChange.Slide, forward = true)) }
     fun moving(change: ScreenChange) = if (reducedMotion) ScreenChange.Fade else change
 
+    // The screens whose change is still running (a back swipe's aside). Until it has settled nothing
+    // navigates: a back during an opening ran the opening backwards, so home came back a second late
+    // with its card already there (Kevin, 2026-12-09), and a second tap could open a screen twice.
+    val changing = remember { mutableStateMapOf<Any, Unit>() }
+
     val nav = object {
         /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
         fun open(route: Route, change: ScreenChange = ScreenChange.Slide) {
+            if (changing.isNotEmpty()) return
             entrances[route] = change
             move = Move(moving(change), forward = true)
             backStack.add(route)
@@ -144,6 +155,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
 
         /** Never the last screen: NavDisplay can't show an empty back stack. */
         fun back() {
+            if (changing.isNotEmpty()) return
             if (backStack.size > 1) {
                 val leaving = backStack.last() as? Route
                 move = Move(moving(leaving?.let { entrances.remove(it) } ?: ScreenChange.Slide), forward = false)
@@ -300,7 +312,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
-            rememberScreenTransitionDecorator(backStack) { entry, arriving ->
+            rememberScreenTransitionDecorator(backStack, changing) { entry, arriving ->
                 // A back swipe shows the screen below before back() runs, while move is still the
                 // last push's: the screen arriving isn't the top yet, and the one leaving still is.
                 val top = backStack.lastOrNull()
@@ -338,17 +350,27 @@ private data class Move(val change: ScreenChange, val forward: Boolean, val swip
 @Composable
 private fun rememberScreenTransitionDecorator(
     backStack: NavBackStack<NavKey>,
+    changing: MutableMap<Any, Unit>,
     move: (entry: NavEntry<NavKey>, arriving: Boolean) -> Move,
 ): NavEntryDecorator<NavKey> {
     // The latest move: it reads the reduced-motion setting, which can change while the app runs.
     val latest = rememberUpdatedState(move)
-    return remember(backStack) { screenTransitionDecorator(latest) }
+    return remember(backStack, changing) { screenTransitionDecorator(latest, changing) }
 }
 
-private fun screenTransitionDecorator(move: State<(NavEntry<NavKey>, Boolean) -> Move>) =
+@OptIn(ExperimentalComposeUiApi::class) // BackHandler
+private fun screenTransitionDecorator(move: State<(NavEntry<NavKey>, Boolean) -> Move>, changing: MutableMap<Any, Unit>) =
     NavEntryDecorator<NavKey> { entry ->
         val scope = LocalNavAnimatedContentScope.current
-        val now = move.value(entry, scope.transition.targetState == EnterExitState.Visible)
+        val transition = scope.transition
+        val now = move.value(entry, transition.targetState == EnterExitState.Visible)
+        // Still changing, and not by a back swipe: that one is the finger's to finish or let go.
+        val settling = isChanging(transition) && !now.swiping
+        val key = entry.contentKey
+        SideEffect { if (settling) changing[key] = Unit else changing.remove(key) }
+        DisposableEffect(key) { onDispose { changing.remove(key) } }
+        // Back, by the button or a swipe, waits too: it would run the change backwards.
+        BackHandler(enabled = settling) {}
         ScreenTransition(scope, now.change, now.forward, now.swiping) { entry.Content() }
     }
 

@@ -149,8 +149,6 @@ class LiftAndLandTest {
         val time = FlightTime()
         time.of(0f)
         assertEquals(5000f - PokeMotion.StallAllowanceMillis, time.of(5000f))
-        // So the flight always finishes before the change ends.
-        assertTrue(PokeMotion.FlightSpanMillis - PokeMotion.StallAllowanceMillis >= PokeMotion.FlightMillis)
     }
 
     @Test
@@ -174,7 +172,7 @@ class LiftAndLandTest {
         // Let go: no jump, then the clock again from there.
         val letGo = time.millis(0.3f, swiping = false)
         assertEquals(0.3f * PokeMotion.SwipeMillis, letGo)
-        val later = time.millis(0.3f + 100f / PokeMotion.FlightSpanMillis, swiping = false)
+        val later = time.millis(0.3f + 100f / PokeMotion.FlightMillis, swiping = false)
         assertTrue(abs(later - (letGo + 100f)) < 0.5f, "100 ms on: $later")
     }
 
@@ -182,7 +180,7 @@ class LiftAndLandTest {
     fun withoutASwipeTheTimelineIsTheClock() {
         val time = FlightTimeline()
         assertEquals(0f, time.millis(0f, swiping = false))
-        val frame = PokeMotion.FrameMillis / PokeMotion.FlightSpanMillis
+        val frame = PokeMotion.FrameMillis / PokeMotion.FlightMillis
         assertTrue(abs(time.millis(frame, swiping = false) - PokeMotion.FrameMillis) < 0.01f)
     }
 

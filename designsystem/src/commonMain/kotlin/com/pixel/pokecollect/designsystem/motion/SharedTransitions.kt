@@ -24,12 +24,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import com.pixel.pokecollect.designsystem.theme.shadowLift
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sign
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.lerp as lerpDp
 
 /**
@@ -132,16 +136,45 @@ fun SharedVisibility(
 @Composable
 private fun currentEntry(): VisibilityEntry? {
     val scopes = LocalSharedVisibilityScopes.current
-    return scopes.lastOrNull { it.scope.transition.currentState != it.scope.transition.targetState } ?: scopes.lastOrNull()
+    return scopes.lastOrNull { it.scope.transition.apart } ?: scopes.lastOrNull()
+}
+
+/**
+ * Whether a screen's change is under way: its states apart. Except PostExit heading Visible: a back
+ * swipe let go of leaves the screen it returns to like that for good, with nothing to drive it (its
+ * parent change is over), and taken as a change it blocked every tap and back (Pixel 8, 2026-12-09).
+ * Nothing else heads back from PostExit: no screen changes while one is changing.
+ */
+private val Transition<EnterExitState>.apart: Boolean
+    get() = currentState != targetState &&
+        !(currentState == EnterExitState.PostExit && targetState == EnterExitState.Visible)
+
+/**
+ * Whether the screen in [transition] is still changing ([apart]), for as long as a change can take
+ * and no longer: if Compose leaves a screen's states apart some other way, waiting for it must not
+ * lock the app.
+ */
+@Composable
+fun isChanging(transition: Transition<EnterExitState>): Boolean {
+    val apart = transition.apart
+    var overdue by remember { mutableStateOf(false) }
+    LaunchedEffect(apart) {
+        overdue = false
+        if (apart) {
+            delay(PokeMotion.LongestChangeMillis)
+            overdue = true
+        }
+    }
+    return apart && !overdue
 }
 
 /**
  * One screen's part in a screen change, so no screen wires it itself (the app wraps every screen in
  * it): what's shared travels in [scope]; a screen arriving [forward] by a [ScreenChange.Lift] has its
  * pieces dealt ([arrival]); a page sliding over the other gets the page colour and its black edge; and
- * while it leaves it takes no taps. Without that, a quick second tap landed on the screen going away:
- * its back arrow emptied the back stack (a crash, 2026-12-05). [swiping] while a back swipe drives
- * the change (its [forward] is then false): what travels follows the finger.
+ * until it has settled (or while it leaves) it takes no taps. Without that, a quick second tap landed
+ * on the screen going away: its back arrow emptied the back stack (a crash, 2026-12-05). [swiping]
+ * while a back swipe drives the change (its [forward] is then false): what travels follows the finger.
  *
  * Screens draw no page colour of their own: [SharedTransitions] has it behind them all, so a page
  * dropping back can be seen through the one arriving.
@@ -156,7 +189,7 @@ fun ScreenTransition(
 ) {
     val transition = scope.transition
     val arriving = transition.targetState == EnterExitState.Visible
-    val running = transition.currentState != transition.targetState
+    val running = isChanging(transition)
     // The page on top of a slide: the one arriving, or going back, the one leaving.
     val slidingOver = change == ScreenChange.Slide && running && arriving == forward
     val page = PokeColors.Background
@@ -185,8 +218,11 @@ fun ScreenTransition(
         // let go of (cancelled) dealt the set screen anew from nothing: a blank page (Pixel 8, 2026-12-09).
         val dealt = remember { change == ScreenChange.Lift && forward && arriving }
         SharedVisibility(scope, dealt = dealt, swiping = swiping, travels = change == ScreenChange.Lift, content = content)
-        if (!arriving && !gone) {
-            // On top of the leaving screen, so taps stop here.
+        // On top of the screen, so taps stop here: the one leaving until it has faded, and the one
+        // arriving until it has settled. A quick second tap on a card opened the menu that was being
+        // dealt where the card had been (Pixel 8, 2026-12-09).
+        val takesNoTaps = if (arriving) running && !swiping else !gone
+        if (takesNoTaps) {
             Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         }
     }
@@ -405,7 +441,7 @@ private val NominalShadow = 4.dp
 
 /**
  * How far into this copy's flight [transition] is, in ms, from a timeline that runs as long as the
- * change ([PokeMotion.FlightSpanMillis]), stalls left out ([FlightTime]). Only the arriving copy's
+ * flight ([PokeMotion.FlightMillis]), stalls left out ([FlightTime]). Only the arriving copy's
  * runs: a leaving copy flies by the arriving copy's time ([Flight.arrivingMillis]). Its own would keep
  * the leaving screen only as long as a flight from the tap, and after a slow first frame the screen
  * went before the card had landed, so the card snapped to the end (2026-12-08). The leaving screen
@@ -420,7 +456,7 @@ private fun flightClock(transition: Transition<EnterExitState>, swiping: () -> B
             if (targetState == EnterExitState.PostExit || !travels()) {
                 snap()
             } else {
-                tween(PokeMotion.FlightSpanMillis.toInt(), easing = LinearEasing)
+                tween(PokeMotion.FlightMillis, easing = LinearEasing)
             }
         },
         label = "flight",
@@ -531,17 +567,18 @@ fun Modifier.arrival(order: Int): Modifier {
     if (!entry.dealt) return this
     val start = PokeMotion.dealStartMillis(order)
     val end = PokeMotion.dealEndMillis(order)
-    // Long enough to finish after stalled frames, which it leaves out (FlightTime) as what travels does.
-    val span = end + PokeMotion.StallAllowanceMillis
+    // Dealt in every state but before it first shows: a screen leaving keeps its pieces, and one
+    // whose timelines are made again after a back swipe let go of (at PostExit) doesn't hide them all.
     val timeline = entry.scope.transition.animateFloat(
-        transitionSpec = { tween(span.toInt(), easing = LinearEasing) },
+        transitionSpec = { tween(end.toInt(), easing = LinearEasing) },
         label = "arrival",
-    ) { if (it == EnterExitState.Visible) 1f else 0f }
-    // Its own: a piece that appears once the screen's data is in starts its time then, and is dealt from then.
+    ) { if (it == EnterExitState.PreEnter) 0f else 1f }
+    // Its own, stalls left out as for what travels: a piece that appears once the screen's data is in
+    // starts its time then, and is dealt from then.
     val time = remember(timeline) { FlightTime() }
-    val millis = { time.of(timeline.value * span) - start }
-    // A piece that has landed stays put; so does one on a screen leaving (a back swipe from it).
-    val settled = { timeline.value >= 1f || millis() >= end - start || entry.scope.transition.targetState == EnterExitState.PostExit }
+    val millis = { time.of(timeline.value * end) - start }
+    // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it).
+    val settled = { timeline.value >= 1f || millis() >= end - start || entry.scope.transition.targetState != EnterExitState.Visible }
     return this
         .graphicsLayer {
             if (settled()) return@graphicsLayer
