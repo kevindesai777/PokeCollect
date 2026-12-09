@@ -9,11 +9,12 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -46,6 +48,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +62,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sign
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.lerp as lerpDp
 
 /**
@@ -232,6 +238,11 @@ fun ScreenTransition(
  * Swaps [content] for each [targetState] with shared things travelling between the old and the new,
  * like a screen change that isn't navigation: a card opening into its page. It's a [ScreenChange.Lift]
  * both ways: [forward] says which way is in (deeper) and which is back.
+ *
+ * Scrolling anything inside (a list, a binder page, the card pager) ends a change still under way:
+ * the person has moved on. A shared thing whose place scrolled mid-flight was re-aimed by Compose's
+ * own spring, not its flight, and drawn in the wrong place: a card closing back into a list that was
+ * being scrolled flashed over the top bar, its pocket empty for a second (iPhone, 2026-12-09).
  */
 @Composable
 fun <S> SharedStage(
@@ -241,11 +252,22 @@ fun <S> SharedStage(
     content: @Composable (S) -> Unit,
 ) {
     val change = if (LocalSharedTransitionScope.current == null) ScreenChange.Fade else ScreenChange.Lift
-    val transition = updateTransition(targetState, label = "SharedStage")
+    val stage = remember { SeekableTransitionState(targetState) }
+    LaunchedEffect(targetState) { stage.animateTo(targetState) }
+    val scope = rememberCoroutineScope()
+    val settleOnScroll = remember(stage) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (stage.currentState != stage.targetState) scope.launch { stage.snapTo(stage.targetState) }
+                return Offset.Zero
+            }
+        }
+    }
+    val transition = rememberTransition(stage, label = "SharedStage")
     val goingIn = forward(transition.currentState, transition.targetState)
     // Its own page colour behind: the page dropping back shrinks, and what's behind may not be the page.
     transition.AnimatedContent(
-        modifier = modifier.background(PokeColors.Background),
+        modifier = modifier.background(PokeColors.Background).nestedScroll(settleOnScroll),
         transitionSpec = { PokeMotion.screenTransform(change, forward(initialState, targetState)) },
     ) { state ->
         ScreenTransition(this, change, goingIn) { content(state) }
