@@ -67,24 +67,65 @@ internal fun arcRect(from: Rect, to: Rect, p: Float, lean: Float): Rect {
 internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /**
+ * An animation's time with every frame that stalls counted as one frame. Compose runs animations by
+ * the clock, so a slow first frame (a new screen composing, the GPU compiling what it draws first)
+ * used to eat the flight: after a 475 ms frame the card was already landing when it first appeared,
+ * while its title, whose animation started after the stall, flew in late (2026-12-08). Now each
+ * waits, up to [PokeMotion.StallAllowanceMillis] in all; the change runs that much longer to let it.
+ *
+ * Fed one animation's play time, in ms: each animation keeps its own. Their times don't share a start:
+ * Compose gives each shared thing's bounds a transition of its own, and an animation added to a
+ * running change (a row that appears once the set has loaded) starts its time when it's added. One
+ * time fed by several of them took the late ones for time going backwards: the title stood still,
+ * and the rows were dealt half a second late. An animation's first frame is never a stall: a card's
+ * bounds re-aimed mid-flight (the list scrolled) start a new animation part way through the change.
+ */
+internal class FlightTime {
+    private var last = Float.NaN
+    private var lag = 0f
+
+    /** The time at [playMillis], which counts any stall since the last call. */
+    fun of(playMillis: Float): Float {
+        if (last.isNaN()) {
+            last = playMillis
+        } else if (playMillis > last) {
+            val gap = playMillis - last
+            if (gap > PokeMotion.StallMillis) {
+                lag = (lag + gap - PokeMotion.FrameMillis).coerceAtMost(PokeMotion.StallAllowanceMillis)
+            }
+            last = playMillis
+        }
+        return peek(playMillis)
+    }
+
+    /** The time at [playMillis] as things stand, without counting a stall. */
+    fun peek(playMillis: Float): Float = (playMillis - lag).coerceAtLeast(0f)
+}
+
+/**
  * How a shared thing's bounds travel: along [arcRect] on [PokeMotion.Fly], after a short pause for
- * the lift. It lasts the whole flight, landing and shine included ([PokeMotion.FlightMillis]), so the
- * screen change stays running (and the copies stay in the overlay) until the thing has settled.
+ * the lift, by stall-free time ([FlightTime]). It lasts the whole flight, landing and shine included,
+ * and room for stalls ([PokeMotion.FlightSpanMillis]), so the screen change stays running (and the
+ * copies stay in the overlay) until the thing has settled.
  */
 internal object FlightSpec : FiniteAnimationSpec<Rect> {
     override fun <V : AnimationVector> vectorize(converter: TwoWayConverter<Rect, V>): VectorizedFiniteAnimationSpec<V> =
         VectorizedFlight()
 }
 
+/** One bounds animation: Compose makes one each time it starts or changes target, so each keeps its own time. */
 private class VectorizedFlight<V : AnimationVector> : VectorizedFiniteAnimationSpec<V> {
+    private val time = FlightTime()
+
     override fun getDurationNanos(initialValue: V, targetValue: V, initialVelocity: V): Long =
-        PokeMotion.FlightMillis.toLong() * 1_000_000L
+        PokeMotion.FlightSpanMillis.toLong() * 1_000_000L
 
     override fun getValueFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V =
-        rectAt(playTimeNanos / 1_000_000f, initialValue, targetValue)
+        rectAt(time.of(playTimeNanos / 1_000_000f), initialValue, targetValue)
 
     override fun getVelocityFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V {
-        val millis = playTimeNanos / 1_000_000f
+        // Not a frame (Compose also asks for the end velocity): don't count it as time passing.
+        val millis = time.peek(playTimeNanos / 1_000_000f)
         val a = rectAt(millis - 1f, initialValue, targetValue) as AnimationVector4D
         val b = rectAt(millis, initialValue, targetValue) as AnimationVector4D
         // Per second, as Compose expects.

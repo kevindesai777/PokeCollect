@@ -129,6 +129,20 @@ object PokeMotion {
         GlintAtMillis + GlintMillis,
     ).roundToInt()
 
+    /** A frame longer than this stalled: the flight counts it as one frame ([FlightTime]). */
+    internal const val StallMillis = 50f
+    internal const val FrameMillis = 1000f / 60f
+
+    /**
+     * The most a flight waits out stalled frames, in all: what a slow first frame takes in the
+     * simulator (186 to 600 ms, 2026-12-08). A change with something travelling runs this much past
+     * the flight, so the flight can still finish after a stall.
+     */
+    internal const val StallAllowanceMillis = 600f
+
+    /** How long a change with something travelling runs: the flight, and room for stalls. */
+    internal val FlightSpanMillis: Float = FlightMillis + StallAllowanceMillis
+
     /** Progress along the path [millis] into the flight. */
     internal fun flyProgress(millis: Float): Float = Fly.at(millis - FlyDelayMillis)
 
