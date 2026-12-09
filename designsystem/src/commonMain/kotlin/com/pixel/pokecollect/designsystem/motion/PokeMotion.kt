@@ -1,70 +1,195 @@
 package com.pixel.pokecollect.designsystem.motion
 
-import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/** How one screen replaces another. */
+enum class ScreenChange {
+    /**
+     * Something travels (a card into its screen or its page): it lifts off, flies on a curve and lands
+     * with a press; the old page drops back, and the new page's pieces are dealt around it.
+     */
+    Lift,
+
+    /** Nothing travels: the new page slides over the old one with a black edge, and back slides it off. */
+    Slide,
+
+    /** The phone asks for less motion: a quick fade, and nothing travels. */
+    Fade,
+}
 
 /**
- * The app's motion between screens, in one place to tune: how shared things travel and how the rest
- * of a screen comes and goes. Plain and snappy (the plan's default, 2026-12-05): a firm spring with
- * almost no overshoot, and a quick fade-through around it.
+ * The app's motion between screens, in one place to tune: "lift and land" (Kevin, 2026-12-08, from the
+ * mockup in docs/research/shared-transitions/, with its "Softer" jump). A shared thing pops off the
+ * page (its hard shadow grows), flies on a curve, then lands and sinks about half way into its shadow
+ * like a press before it settles. The new page's pieces are dealt around it; a page with nothing
+ * shared slides over. Times are ms.
  */
 object PokeMotion {
+    // The flight.
+
+    /** The pause before a thing leaves, while it lifts. */
+    internal const val FlyDelayMillis = 50f
+
+    /** The travel, as progress along the curve. Settles in about 300 ms with a 2% overshoot. */
+    internal val Fly = SpringCurve(damping = 0.78f, stiffness = 260f)
+
+    /** The pop off the page: quick, no overshoot ("a little bit less jump", Kevin). */
+    internal val Rise = SpringCurve(damping = 0.9f, stiffness = 1400f)
+
+    /** The landing: through its rest into the shadow (about 10%, so a half press) and back. */
+    internal val Land = SpringCurve(damping = 0.6f, stiffness = 900f)
+
+    /** How much further the shadow falls in the air. The first mockup's 7 dp jumped too much. */
+    internal val LiftBy = 4.dp
+
+    /** How much bigger a thing is in the air. */
+    internal const val LiftScale = 0.02f
+
+    /** How far a landing sinks: below rest, the shadow shrinks this many times faster. */
+    internal const val Sink = 4.3f
+
+    /** How much a landing squashes it, at the bottom of the sink. */
+    internal const val Squash = 0.025f
+
+    /** Tilt in degrees per dp/ms of sideways speed, and the most it tilts. */
+    internal const val TiltPerSpeed = 5f
+    internal const val TiltMax = 4f
+
+    /** A card image tips toward you in flight, most at mid-way: degrees about x and y. */
+    internal const val TipX = 6f
+    internal const val TipY = 9f
+
+    /** How curved the path is: 0 is straight. */
+    internal const val ArcLean = 0.4f
+
+    /** Shared text crossfades this quickly: its copies may be cut short with "…" at different places. */
+    internal const val TextFadeMillis = 110
+
+    /** The arriving box's fill wipes in from the finger: after this, over [WipeMillis]. */
+    internal const val WipeDelayMillis = 40f
+    internal const val WipeMillis = 300f
+
+    /** The shine across a card landing on its page. */
+    internal const val GlintMillis = 520f
+
+    /** A box's old content fades while its box stays (BoxContentExit). */
+    internal const val BoxContentFadeMillis = 140
+
+    /** When the landing starts: 97% of the way there. */
+    internal val LandAtMillis: Float = FlyDelayMillis + Fly.settleMillis(0.03f)
+
+    /** When the glint starts: just before the landing. */
+    internal val GlintAtMillis: Float = LandAtMillis - 40f
+
+    /** The whole flight, the landing's settle and the shine included. */
+    internal val FlightMillis: Int = maxOf(
+        FlyDelayMillis + Fly.settleMillis(0.002f),
+        LandAtMillis + Land.settleMillis(0.004f),
+        GlintAtMillis + GlintMillis,
+    ).roundToInt()
+
+    /** Progress along the path [millis] into the flight. */
+    internal fun flyProgress(millis: Float): Float = Fly.at(millis - FlyDelayMillis)
+
+    private val LiftAtLanding: Float = Rise.at(LandAtMillis)
+
+    /** How lifted a flying thing is: 0 at rest, 1 in the air, below 0 while it sinks on landing. */
+    internal fun flightLift(millis: Float): Float =
+        if (millis < LandAtMillis) Rise.at(millis) else LiftAtLanding * (1f - Land.at(millis - LandAtMillis))
+
+    // Dealing the new page's pieces.
+
+    /** The first piece starts here; each next one [DealGapMillis] later, up to [DealMax]. */
+    internal const val DealStartMillis = 110f
+    internal const val DealGapMillis = 32f
+    internal const val DealMax = 9
+
+    /** The order of a piece dealt after everything else (a screen's floating button). */
+    const val LastDealt = DealMax
+
+    /** A dealt piece hangs in the air this long, then lands. */
+    internal const val DealHoldMillis = 40f
+    internal val DealLift = 4.dp
+    internal const val DealScale = 0.025f
+    internal const val DealFadeMillis = 60f
+
+    /** When the piece dealt as number [order] starts, and when it has settled. */
+    internal fun dealStartMillis(order: Int): Float = DealStartMillis + order.coerceIn(0, DealMax) * DealGapMillis
+    internal fun dealEndMillis(order: Int): Float = dealStartMillis(order) + DealHoldMillis + Land.settleMillis(0.004f)
+
+    /** How lifted a dealt piece is [millis] after its start (as [flightLift]). */
+    internal fun dealLift(millis: Float): Float = if (millis < DealHoldMillis) 1f else 1f - Land.at(millis - DealHoldMillis)
+
     /**
-     * How a shared thing's box moves and resizes. Settles in about 450 ms. Stiffness 700 (the first
-     * try) covered 85% of the way in 100 ms, too quick to see on a phone.
+     * How much further a lifted box's shadow falls, for a box whose shadow is [basePx] and a lift of
+     * [lift] ([liftByPx] in the air; sunk into it below 0, never past it).
      */
-    internal val SharedBounds = BoundsTransform { _, _ ->
-        spring(dampingRatio = 0.85f, stiffness = 380f, visibilityThreshold = Rect.VisibilityThreshold)
+    internal fun shadowExtraPx(lift: Float, basePx: Float, liftByPx: Float): Float =
+        if (lift >= 0f) lift * liftByPx else (basePx * lift * Sink).coerceAtLeast(-basePx)
+
+    // Screens.
+
+    private val SlideSpring = spring(dampingRatio = 0.88f, stiffness = 330f, visibilityThreshold = IntOffset.VisibilityThreshold)
+
+    /** How far the page underneath moves while another slides over it. */
+    private const val UnderShift = 0.28f
+
+    /** The old page dropping back when something lifts off it. */
+    private val DropBack: ExitTransition =
+        fadeOut(tween(150, easing = LinearOutSlowInEasing)) + scaleOut(tween(280, easing = LinearOutSlowInEasing), targetScale = 0.94f)
+
+    /** Back: the page behind coming forward again, and the one in front falling away. */
+    private val ComeForward: EnterTransition =
+        fadeIn(tween(200, delayMillis = 60, easing = LinearOutSlowInEasing)) +
+            scaleIn(tween(340, delayMillis = 30, easing = LinearOutSlowInEasing), initialScale = 0.94f)
+    private val FallAway: ExitTransition =
+        fadeOut(tween(140, easing = LinearEasing)) + slideOutVertically(tween(220, easing = LinearOutSlowInEasing)) { (it * 0.022f).roundToInt() }
+
+    /** By when a page leaving by a Lift or a Fade has faded away (the longest of [DropBack] and [FallAway]). */
+    internal const val LeaveMillis = 280
+
+    /** Less motion: what isn't shared fades through. */
+    private val FadeIn: EnterTransition = fadeIn(tween(220, delayMillis = 80, easing = FastOutSlowInEasing))
+    private val FadeOut: ExitTransition = fadeOut(tween(100, easing = LinearEasing))
+
+    /**
+     * How the screens themselves move for [change], [forward] or back. A Lift's new page doesn't
+     * appear by itself: what travels lands on it and its pieces are dealt ([arrival]).
+     */
+    fun screenTransform(change: ScreenChange, forward: Boolean): ContentTransform = when (change) {
+        ScreenChange.Fade -> FadeIn togetherWith FadeOut
+        ScreenChange.Lift -> if (forward) EnterTransition.None togetherWith DropBack else ComeForward togetherWith FallAway
+        ScreenChange.Slide -> if (forward) {
+            slideInHorizontally(SlideSpring) { it } togetherWith slideOutHorizontally(SlideSpring) { -(it * UnderShift).roundToInt() }
+        } else {
+            // The page leaving stays on top as it slides off.
+            ContentTransform(
+                slideInHorizontally(SlideSpring) { -(it * UnderShift).roundToInt() },
+                slideOutHorizontally(SlideSpring) { it },
+                targetContentZIndex = -1f,
+            )
+        }
     }
 
-    /**
-     * A shared box arriving fades in on top of the leaving one, which stays solid underneath
-     * ([BoxExit]) while its own content fades out ([BoxContentExit]). Fading both boxes at once let
-     * the screen show through mid-flight; keeping the leaving content showed it through the arriving
-     * box (both tried 2026-12-05 on the emulator).
-     */
-    internal val BoxEnter: EnterTransition = fadeIn(tween(durationMillis = 200, easing = LinearEasing))
-
-    /** The leaving box doesn't fade: the arriving one, drawn above it, covers it. */
-    internal val BoxExit: ExitTransition = ExitTransition.None
-
-    /** What's inside the leaving box goes first, so the two contents never show at once. */
-    internal val BoxContentExit: ExitTransition = fadeOut(tween(durationMillis = 90, easing = LinearEasing))
-
-    /**
-     * Shared text crossfades: the two copies may be cut short with "…" at different places, so the
-     * leaving one can't stay under the arriving one.
-     */
-    internal val TextEnter: EnterTransition = fadeIn(tween(durationMillis = 150, easing = LinearEasing))
-
-    internal val TextExit: ExitTransition = fadeOut(tween(durationMillis = 150, easing = LinearEasing))
-
-    /**
-     * A shared picture arriving fades in over most of the move, on top of the leaving one, so a dim
-     * comes or goes gently.
-     */
-    internal val ImageEnter: EnterTransition = fadeIn(tween(durationMillis = 250, easing = LinearEasing))
-
-    /**
-     * The leaving picture stays solid underneath until the arriving one has faded in: its black frame
-     * and shadow keep the moving image's edge black. Fading both let the frame go grey mid-flight, as
-     * if the border came in late (Kevin on the iPhone, 2026-12-05). Then it goes, so its tighter
-     * corners and smaller shadow (a thumbnail's) don't show as a double edge until the very end.
-     */
-    internal val ImageExit: ExitTransition = fadeOut(tween(durationMillis = 100, delayMillis = 250, easing = LinearEasing))
-
-    /** A screen arriving, forwards or back: what isn't shared fades through. */
-    val ScreenEnter: EnterTransition = fadeIn(tween(durationMillis = 220, delayMillis = 80, easing = FastOutSlowInEasing))
-
-    /** A screen leaving. Shorter than [ScreenEnter], so the two barely overlap. */
-    val ScreenExit: ExitTransition = fadeOut(tween(durationMillis = 100, easing = LinearEasing))
+    /** The black edge down a page sliding over another. */
+    internal val SlideEdge = 3.dp
 }

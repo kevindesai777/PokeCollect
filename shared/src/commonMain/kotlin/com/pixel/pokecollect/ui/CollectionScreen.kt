@@ -3,7 +3,6 @@ package com.pixel.pokecollect.ui
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -45,6 +44,8 @@ import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
 import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
+import com.pixel.pokecollect.designsystem.motion.PokeMotion
+import com.pixel.pokecollect.designsystem.motion.arrival
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectFab
@@ -85,7 +86,7 @@ fun CollectionScreen(
     // View-only state. Anything that shapes the data lives in CollectionViewModel.
     var browsing by rememberSaveable { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val title: @Composable () -> Unit = {
             // Opened from home, the title is where the card's name grows into; as the first screen it's the app's name.
             val fromHome = onBack != null
@@ -111,35 +112,38 @@ fun CollectionScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { title() }
-            if (!empty) item { SearchBar(query, onQueryChange, onAsk = { onAsk(query) }) }
+            // Each block has its place in the deal when the screen opens from home (arrival): top to bottom.
+            item { Box(Modifier.arrival(0)) { title() } }
+            if (!empty) item { Box(Modifier.arrival(1)) { SearchBar(query, onQueryChange, onAsk = { onAsk(query) }) } }
             // While searching, the matches get the room (the keyboard is up).
-            if (ready?.searching != true) item { ProgressCard(caught = caught, total = total) }
+            if (ready?.searching != true) item { Box(Modifier.arrival(2)) { ProgressCard(caught = caught, total = total) } }
             if (ready == null) return@LazyColumn
             val state = ready
 
             if (empty) {
-                item { EmptyState(onVoice = onVoice, onBrowse = { browsing = true }) }
+                item { Box(Modifier.arrival(3)) { EmptyState(onVoice = onVoice, onBrowse = { browsing = true }) } }
             } else {
                 if (state.searching) {
                     if (state.visible.isEmpty()) item { NoMatch(query, onAsk = { onAsk(query) }) }
                 } else {
                     item {
-                        ViewChips(
-                            view = state.view,
-                            generations = state.generations,
-                            caught = state.caught,
-                            total = state.total,
-                            inView = state.inView,
-                            onSelectGeneration = onSelectGeneration,
-                            onShow = onShow,
-                            onOrderChange = onOrderChange,
-                        )
+                        Box(Modifier.arrival(3)) {
+                            ViewChips(
+                                view = state.view,
+                                generations = state.generations,
+                                caught = state.caught,
+                                total = state.total,
+                                inView = state.inView,
+                                onSelectGeneration = onSelectGeneration,
+                                onShow = onShow,
+                                onOrderChange = onOrderChange,
+                            )
+                        }
                     }
                     if (state.visible.isEmpty()) item { NothingInView(state.view, onShowAll = { onShow(CaughtFilter.All) }) }
                 }
-                items(state.visible, key = { it.pokemon.id }) { entry ->
-                    PokemonRow(entry, onCaughtChange = { onCaughtChange(entry.pokemon.id, it) })
+                itemsIndexed(state.visible, key = { _, entry -> entry.pokemon.id }) { i, entry ->
+                    Box(Modifier.arrival(4 + i)) { PokemonRow(entry, onCaughtChange = { onCaughtChange(entry.pokemon.id, it) }) }
                 }
             }
         }
@@ -149,7 +153,8 @@ fun CollectionScreen(
                 Icons.Default.Mic,
                 "Say your cards",
                 onVoice,
-                Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp),
+                // Dealt last when the screen opens from home.
+                Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp).arrival(PokeMotion.LastDealt),
             )
         }
     }

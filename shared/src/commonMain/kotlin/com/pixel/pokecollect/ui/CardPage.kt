@@ -1,6 +1,5 @@
 package com.pixel.pokecollect.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +44,7 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectVersionSleeve
 import com.pixel.pokecollect.designsystem.components.SleeveSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.motion.SharedStage
+import com.pixel.pokecollect.designsystem.motion.arrival
 import com.pixel.pokecollect.designsystem.motion.sharedText
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.rememberRemoteImage
@@ -67,12 +67,12 @@ internal fun CardPage(
     BackHandler { if (zoomed != null) zoomed = null else onClose() }
 
     // The page and its card zoomed are two stages: the card's image travels between them.
-    SharedStage(zoomed?.takeIf { id -> cards.any { it.id == id } }, Modifier.fillMaxSize()) { stageZoom ->
+    SharedStage(zoomed?.takeIf { id -> cards.any { it.id == id } }, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageZoom ->
         val zoomedCard = stageZoom?.let { id -> cards.first { it.id == id } }
         if (zoomedCard == null) {
-            Column(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 12.dp).arrival(0),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PokeCollectIconButton(Icons.Default.Close, "Close", onClose, size = IconButtonSize.Small)
@@ -91,7 +91,7 @@ internal fun CardPage(
             }
         } else {
             Box(
-                Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding().padding(16.dp),
+                Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CardImage(zoomedCard, Modifier.fillMaxWidth(), shared = true, onClick = { zoomed = null })
@@ -108,30 +108,31 @@ private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVers
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // About 70% wide: with four versions (Prismatic) every tick row still fits on a Pixel 8.
-        CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp), shared = shared, onClick = onZoom)
+        // What isn't travelling is dealt around the image as the page opens (and the name too, from the binder).
+        CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp).arrival(1), shared = shared, onClick = onZoom)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // The row's name and number line grow into these (see CardPart).
             Text(
                 card.name,
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.sharedText(if (shared) CardPart(card.id, CardPart.Part.Name) else null),
+                modifier = Modifier.arrival(2).sharedText(if (shared) CardPart(card.id, CardPart.Part.Name) else null),
             )
             Text(
                 listOfNotNull(card.number, card.rarity).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = PokeColors.OnSurfaceVariant,
-                modifier = Modifier.sharedText(if (shared) CardPart(card.id, CardPart.Part.Number) else null),
+                modifier = Modifier.arrival(3).sharedText(if (shared) CardPart(card.id, CardPart.Part.Number) else null),
             )
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 4.dp).arrival(4), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (type in card.types) designType(type)?.let { PokeCollectTypeTag(it) }
                 card.subtype?.let { PokeCollectTag(it, style = TagStyle.Info) }
             }
             card.illustrator?.let {
-                Text("Illustrated by $it", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant)
+                Text("Illustrated by $it", style = MaterialTheme.typography.bodySmall, color = PokeColors.OnSurfaceVariant, modifier = Modifier.arrival(5))
             }
         }
-        for (version in card.versions) {
-            PokeCollectCard(size = CardSize.Small) {
+        for ((i, version) in card.versions.withIndex()) {
+            PokeCollectCard(Modifier.arrival(6 + i), size = CardSize.Small) {
                 Row(
                     modifier = Modifier.fillMaxWidth().toggleable(version.ticked, role = Role.Checkbox) { onTick(version.version, it) },
                     verticalAlignment = Alignment.CenterVertically,

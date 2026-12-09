@@ -25,7 +25,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -244,7 +243,7 @@ private class InsideShape(private val outer: RoundedCornerShape, private val bor
 /**
  * Neubrutalist box: solid offset shadow (no blur), fill, ink border. Pass offset = 0.dp for "pressed".
  *
- * The shadow is Compose's own drop shadow with no blur. (This used to come from the
+ * The shadow is [hardShadow], the outline drawn offset. (This used to come from the
  * neubrutalism-compose-multiplatform library, which publishes no wasm build.)
  */
 fun Modifier.brutal(
@@ -255,11 +254,7 @@ fun Modifier.brutal(
 ): Modifier = this
     .then(
         if (offset > 0.dp) {
-            Modifier.dropShadow(shape) {
-                radius = 0f
-                this.offset = Offset(offset.toPx(), offset.toPx())
-                color = PokeColors.Ink
-            }
+            Modifier.hardShadow(shape) { Offset(offset.toPx(), offset.toPx()) }
         } else {
             Modifier
         }
