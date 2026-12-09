@@ -7,15 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -141,13 +143,21 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
 
     // The screens whose change is still running (a back swipe's aside). Until it has settled nothing
     // navigates: a back during an opening ran the opening backwards, so home came back a second late
-    // with its card already there (Kevin, 2026-12-09), and a second tap could open a screen twice.
+    // with its card already there (Kevin, 2026-12-09). An open or back that comes meanwhile waits for
+    // it rather than being lost: much of a change is settling too little to see, and on the iPhone
+    // every first tap went missing (Kevin, 2026-12-09). Only the latest one waits.
     val changing = remember { mutableStateMapOf<Any, Unit>() }
+    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val nav = object {
         /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
         fun open(route: Route, change: ScreenChange = ScreenChange.Slide) {
-            if (changing.isNotEmpty()) return
+            if (changing.isNotEmpty()) {
+                waiting = { open(route, change) }
+                return
+            }
+            // Already there: a double tap, or an open that waited.
+            if (backStack.lastOrNull() == route) return
             entrances[route] = change
             move = Move(moving(change), forward = true)
             backStack.add(route)
@@ -155,7 +165,10 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
 
         /** Never the last screen: NavDisplay can't show an empty back stack. */
         fun back() {
-            if (changing.isNotEmpty()) return
+            if (changing.isNotEmpty()) {
+                waiting = { back() }
+                return
+            }
             if (backStack.size > 1) {
                 val leaving = backStack.last() as? Route
                 move = Move(moving(leaving?.let { entrances.remove(it) } ?: ScreenChange.Slide), forward = false)
@@ -171,6 +184,17 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             backStack.replaceWith(Home, route)
         }
         fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
+    }
+
+    // What waited for a change to settle, done as soon as it has.
+    LaunchedEffect(Unit) {
+        snapshotFlow { changing.isEmpty() && waiting != null }.collect { settled ->
+            if (settled) {
+                val next = waiting
+                waiting = null
+                next?.invoke()
+            }
+        }
     }
 
     // Named, so the screen transitions can ask which entry the back stack's top is (see below).
@@ -312,7 +336,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
-            rememberScreenTransitionDecorator(backStack, changing) { entry, arriving ->
+            rememberScreenTransitionDecorator(backStack, changing, onBack = { nav.back() }) { entry, arriving ->
                 // A back swipe shows the screen below before back() runs, while move is still the
                 // last push's: the screen arriving isn't the top yet, and the one leaving still is.
                 val top = backStack.lastOrNull()
@@ -351,15 +375,21 @@ private data class Move(val change: ScreenChange, val forward: Boolean, val swip
 private fun rememberScreenTransitionDecorator(
     backStack: NavBackStack<NavKey>,
     changing: MutableMap<Any, Unit>,
+    onBack: () -> Unit,
     move: (entry: NavEntry<NavKey>, arriving: Boolean) -> Move,
 ): NavEntryDecorator<NavKey> {
-    // The latest move: it reads the reduced-motion setting, which can change while the app runs.
-    val latest = rememberUpdatedState(move)
-    return remember(backStack, changing) { screenTransitionDecorator(latest, changing) }
+    // The latest of each: move reads the reduced-motion setting, which can change while the app runs.
+    val latestMove = rememberUpdatedState(move)
+    val latestBack = rememberUpdatedState(onBack)
+    return remember(backStack, changing) { screenTransitionDecorator(latestMove, latestBack, changing) }
 }
 
 @OptIn(ExperimentalComposeUiApi::class) // BackHandler
-private fun screenTransitionDecorator(move: State<(NavEntry<NavKey>, Boolean) -> Move>, changing: MutableMap<Any, Unit>) =
+private fun screenTransitionDecorator(
+    move: State<(NavEntry<NavKey>, Boolean) -> Move>,
+    back: State<() -> Unit>,
+    changing: MutableMap<Any, Unit>,
+) =
     NavEntryDecorator<NavKey> { entry ->
         val scope = LocalNavAnimatedContentScope.current
         val transition = scope.transition
@@ -369,8 +399,8 @@ private fun screenTransitionDecorator(move: State<(NavEntry<NavKey>, Boolean) ->
         val key = entry.contentKey
         SideEffect { if (settling) changing[key] = Unit else changing.remove(key) }
         DisposableEffect(key) { onDispose { changing.remove(key) } }
-        // Back, by the button or a swipe, waits too: it would run the change backwards.
-        BackHandler(enabled = settling) {}
+        // Back, by the button or a swipe, waits too (it would run the change backwards), then goes.
+        BackHandler(enabled = settling) { back.value() }
         ScreenTransition(scope, now.change, now.forward, now.swiping) { entry.Content() }
     }
 
