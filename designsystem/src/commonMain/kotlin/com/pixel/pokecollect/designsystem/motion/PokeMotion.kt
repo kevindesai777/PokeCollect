@@ -3,6 +3,7 @@ package com.pixel.pokecollect.designsystem.motion
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -84,15 +85,36 @@ object PokeMotion {
     /** Shared text crossfades this quickly: its copies may be cut short with "…" at different places. */
     internal const val TextFadeMillis = 110
 
-    /** The arriving box's fill wipes in from the finger: after this, over [WipeMillis]. */
+    /** The opened box wipes in from the finger: after this, over [WipeMillis]. */
     internal const val WipeDelayMillis = 40f
     internal const val WipeMillis = 300f
+    private val WipeEasing = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
 
     /** The shine across a card landing on its page. */
     internal const val GlintMillis = 520f
 
-    /** A box's old content fades while its box stays (BoxContentExit). */
+    /** The pressed box's content fades this quickly while its box stays. */
     internal const val BoxContentFadeMillis = 140
+
+    /** The wipe's start plus its end: going back plays it backwards, mirrored about its middle. */
+    private const val WipeMirrorMillis = 2 * WipeDelayMillis + WipeMillis
+
+    /**
+     * How much of the opened box shows [millis] into the flight, 0 to 1 (of the circle that covers
+     * it): it grows from the finger as the box opens, and going back it shrinks into the same spot,
+     * the opening played backwards. Going back, the pressed box under it never wiped: Kevin, 2026-12-08,
+     * "animates like we clicked on it".
+     */
+    internal fun wipe(millis: Float, opening: Boolean): Float {
+        val t = if (opening) millis else WipeMirrorMillis - millis
+        return WipeEasing.transform(((t - WipeDelayMillis) / WipeMillis).coerceIn(0f, 1f))
+    }
+
+    /** The pressed box's own content: it fades as the box opens, and comes back as it closes again. */
+    internal fun pressedContentAlpha(millis: Float, opening: Boolean): Float {
+        val t = if (opening) millis else WipeMirrorMillis - millis
+        return (1f - t / BoxContentFadeMillis).coerceIn(0f, 1f)
+    }
 
     /** When the landing starts: 97% of the way there. */
     internal val LandAtMillis: Float = FlyDelayMillis + Fly.settleMillis(0.03f)

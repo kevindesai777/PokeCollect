@@ -79,6 +79,30 @@ class LiftAndLandTest {
         assertEquals(1f, PokeMotion.dealLift(0f))
     }
 
+    @Test
+    fun goingBackPlaysTheOpeningBackwards() {
+        // Opening, the opened box wipes in over the pressed one, whose content fades.
+        assertTrue(PokeMotion.wipe(0f, opening = true) < 0.001f)
+        assertTrue(PokeMotion.wipe(400f, opening = true) > 0.999f)
+        assertEquals(1f, PokeMotion.pressedContentAlpha(0f, opening = true))
+        assertEquals(0f, PokeMotion.pressedContentAlpha(PokeMotion.BoxContentFadeMillis.toFloat(), opening = true))
+        // Back, it starts whole and shrinks away, and the pressed box's content comes back by the end.
+        assertTrue(PokeMotion.wipe(0f, opening = false) > 0.999f)
+        assertTrue(PokeMotion.wipe(400f, opening = false) < 0.001f)
+        assertEquals(0f, PokeMotion.pressedContentAlpha(0f, opening = false))
+        assertEquals(1f, PokeMotion.pressedContentAlpha(PokeMotion.FlightMillis.toFloat(), opening = false))
+        // The same frames in the other order.
+        val span = 2 * PokeMotion.WipeDelayMillis + PokeMotion.WipeMillis
+        for (ms in 0..span.toInt() step 10) {
+            val t = ms.toFloat()
+            assertTrue(abs(PokeMotion.wipe(t, opening = false) - PokeMotion.wipe(span - t, opening = true)) < 0.001f, "wipe at $t")
+            assertTrue(
+                abs(PokeMotion.pressedContentAlpha(t, opening = false) - PokeMotion.pressedContentAlpha(span - t, opening = true)) < 0.001f,
+                "content at $t",
+            )
+        }
+    }
+
     private fun assertClose(expected: Rect, actual: Rect) {
         val close = abs(expected.left - actual.left) < 0.01f && abs(expected.top - actual.top) < 0.01f &&
             abs(expected.right - actual.right) < 0.01f && abs(expected.bottom - actual.bottom) < 0.01f

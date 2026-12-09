@@ -8,7 +8,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
@@ -195,9 +194,11 @@ fun <S> SharedStage(
  */
 internal enum class SharedRole {
     /**
-     * A box that becomes another box: a card that opens into a screen's card. Both copies move and
-     * resize together; the old content fades while its box stays, and the new box wipes in over it
-     * from where the finger pressed, edge to edge, so nothing framed ever fades.
+     * A box you press that opens into another box: a challenge's card into its screen's card. Both
+     * copies move and resize together; the pressed box's content fades while its box stays, and the
+     * opened box wipes in over it from where the finger pressed, edge to edge, so nothing framed ever
+     * fades. Going back plays it backwards: the opened box shrinks into that spot over the pressed
+     * box, whose content comes back.
      */
     Box,
 
@@ -220,9 +221,12 @@ internal enum class SharedRole {
 /**
  * One copy of a shared thing, for its component: the [modifier] that makes it travel, and what the
  * component draws differently while it does (an image's changing frame, its empty pocket, its shine).
+ * A [SharedRole.Box] puts [content] on what's inside it, not on the box: the pressed box's content
+ * fades while its box stays.
  */
 internal class SharedPart(
     val modifier: Modifier,
+    val content: Modifier,
     private val self: Any?,
     private val flight: Flight?,
     private val active: () -> Boolean,
@@ -246,15 +250,15 @@ internal class SharedPart(
     }
 
     companion object {
-        val None = SharedPart(Modifier, null, null, { false }, { false }, { 0f })
+        val None = SharedPart(Modifier, Modifier, null, null, { false }, { false }, { 0f })
     }
 }
 
 /**
  * Makes this the copy of [key] on this screen, travelling as [role]. [look] is an image's frame (for
- * the other copy to fly from); [recordsTap] is a box you press to open it, so the arriving box wipes
- * in from the finger. Does nothing without a key, a [SharedTransitions] that's on, or a
- * [SharedVisibility]: catalogue pages, previews and tests.
+ * the other copy to fly from); [recordsTap] is the box you press, so the box it opens into wipes in
+ * from the finger (and back out into it). Does nothing without a key, a [SharedTransitions] that's
+ * on, or a [SharedVisibility]: catalogue pages, previews and tests.
  */
 @Composable
 internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = null, recordsTap: Boolean = false): SharedPart {
@@ -297,6 +301,9 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
                 exit = ExitTransition.None,
                 boundsTransform = bounds,
                 resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                // The pressed box under the box it opens into, both ways. By default the copy arriving
+                // is on top, so going back the pressed box wiped in again as if pressed (2026-12-08).
+                zIndexInOverlay = if (recordsTap) PressedBoxZ else 0f,
             )
             SharedRole.Element, SharedRole.Image -> Modifier.sharedElement(state, visibility, boundsTransform = bounds)
             SharedRole.Text -> Modifier.sharedBounds(
@@ -340,16 +347,27 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
         SharedRole.Box -> travel
             .then(pose)
             .shadowLift(lift)
-            .then(wipe(flight, recordsTap, active, arriving, millis))
-            .then(if (recordsTap) Modifier.pointerInput(flight) { recordTap(flight) } else Modifier)
+            .then(if (recordsTap) Modifier.pointerInput(flight) { recordTap(flight) } else wipe(flight, active, arriving, millis))
         SharedRole.Image -> travel.then(pose).shadowLift(lift)
         SharedRole.Element, SharedRole.Text -> travel.then(pose)
     }
-    return SharedPart(modifier, self, flight, active, arriving, millis)
+    // The pressed box is the one leaving when it opens: it opens with the other copy arriving.
+    val content = if (role == SharedRole.Box && recordsTap) {
+        Modifier.graphicsLayer { if (active()) alpha = PokeMotion.pressedContentAlpha(millis(), opening = !arriving()) }
+    } else {
+        Modifier
+    }
+    return SharedPart(modifier, content, self, flight, active, arriving, millis)
 }
 
 /** An outline with nothing in it: a layer clipped to it draws nothing and takes no touches. */
 private val NothingShape = GenericShape { _, _ -> }
+
+/**
+ * The pressed box's place in the overlay: under everything. Compose draws a shared thing at 0 that
+ * isn't inside another as −1, and ones inside another (a card's title) at their own 0, after it.
+ */
+private const val PressedBoxZ = -2f
 
 /** The shadow the shift is measured against: a Lifted box's, the usual size of what flies. */
 private val NominalShadow = 4.dp
@@ -394,26 +412,23 @@ private fun tilt(flight: Flight, millis: Float, density: Float): Float {
     return (speed * PokeMotion.TiltPerSpeed).coerceIn(-PokeMotion.TiltMax, PokeMotion.TiltMax)
 }
 
-private val WipeEasing = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
-
 /**
- * The arriving box, drawn only inside a circle that grows from where the box was pressed (its
- * centre when going back): its fill, border, shadow and content wipe in over the leaving box with a
- * hard edge.
+ * The opened box, drawn only inside a circle around where the other box was pressed (its centre if
+ * that's not known): opening, its fill, border, shadow and content wipe in over the pressed box with a
+ * hard edge; going back, they shrink away into the same spot ([PokeMotion.wipe]).
  */
-private fun wipe(flight: Flight, recordsTap: Boolean, active: () -> Boolean, arriving: () -> Boolean, millis: () -> Float) =
+private fun wipe(flight: Flight, active: () -> Boolean, arriving: () -> Boolean, millis: () -> Float) =
     Modifier.drawWithContent {
-        if (!active() || !arriving()) {
+        if (!active()) {
             drawContent()
             return@drawWithContent
         }
-        val w = WipeEasing.transform(((millis() - PokeMotion.WipeDelayMillis) / PokeMotion.WipeMillis).coerceIn(0f, 1f))
+        val w = PokeMotion.wipe(millis(), opening = arriving())
         if (w >= 1f) {
             drawContent()
             return@drawWithContent
         }
-        // The press was on the other copy: this one, the box you pressed, comes back from its centre.
-        val origin = (if (recordsTap) null else flight.tap) ?: Offset(0.5f, 0.5f)
+        val origin = flight.tap ?: Offset(0.5f, 0.5f)
         val o = Offset(origin.x * size.width, origin.y * size.height)
         // Far enough to cover the furthest corner and the lifted shadow beyond it.
         val margin = 12.dp.toPx()
@@ -445,22 +460,6 @@ private fun lerp(a: FrameLook, b: FrameLook, t: Float) = FrameLook(
 /** Makes this the copy of [key] on this screen, travelling as [role] (a component with nothing to draw differently). */
 @Composable
 internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier = this.then(sharedPart(key, role).modifier)
-
-/**
- * The content of a [SharedRole.Box]'s copy of [key]: when its screen leaves, it fades out quickly
- * while the box stays, under the arriving box wiping in. Put it on what's inside the box, not the box.
- */
-@Composable
-internal fun Modifier.sharedBoxContent(key: SharedKey?): Modifier {
-    if (key == null || LocalSharedTransitionScope.current == null) return this
-    val visibility = currentEntry()?.scope ?: return this
-    return with(visibility) {
-        this@sharedBoxContent.animateEnterExit(
-            EnterTransition.None,
-            fadeOut(tween(PokeMotion.BoxContentFadeMillis, easing = LinearEasing)),
-        )
-    }
-}
 
 /**
  * A screen's own text (a title) as the copy of [key]: it grows or shrinks into the other copy
