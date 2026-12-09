@@ -218,11 +218,11 @@ fun ScreenTransition(
         // let go of (cancelled) dealt the set screen anew from nothing: a blank page (Pixel 8, 2026-12-09).
         val dealt = remember { change == ScreenChange.Lift && forward && arriving }
         SharedVisibility(scope, dealt = dealt, swiping = swiping, travels = change == ScreenChange.Lift, content = content)
-        // On top of the screen, so taps stop here: the one leaving until it has faded, and the one
-        // arriving until it has settled. A quick second tap on a card opened the menu that was being
-        // dealt where the card had been (Pixel 8, 2026-12-09).
-        val takesNoTaps = if (arriving) running && !swiping else !gone
-        if (takesNoTaps) {
+        // On top of the screen leaving, so taps stop here until it has faded. The screen arriving takes
+        // them: its pieces that aren't dealt in yet don't ([arrival]). Blocking all of it for all of its
+        // change (about a second, much of it settling too little to see) lost every first tap, and a
+        // fixed first moment still lost quick ones (iPhone, 2026-12-09).
+        if (!arriving && !gone) {
             Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         }
     }
@@ -579,7 +579,18 @@ fun Modifier.arrival(order: Int): Modifier {
     val millis = { time.of(timeline.value * end) - start }
     // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it).
     val settled = { timeline.value >= 1f || millis() >= end - start || entry.scope.transition.targetState != EnterExitState.Visible }
+    // Not there yet, so not to be tapped: a quick second tap on a card opened the menu being dealt
+    // where the card had been (Pixel 8, 2026-12-09). Taken before what's inside sees it.
+    val shown = { settled() || millis() >= PokeMotion.DealFadeMillis }
     return this
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (!shown()) event.changes.forEach { it.consume() }
+                }
+            }
+        }
         .graphicsLayer {
             if (settled()) return@graphicsLayer
             val t = millis()
