@@ -135,13 +135,12 @@ object PokeMotion {
 
     /**
      * The most a flight waits out stalled frames, in all: what a slow first frame takes in the
-     * simulator (186 to 600 ms, 2026-12-08). A change with something travelling runs this much past
-     * the flight, so the flight can still finish after a stall.
+     * simulator (186 to 600 ms, 2026-12-08). The change doesn't run any longer for it: a flight that
+     * waited lands as the change ends, its landing cut short if the wait was long. Running 600 ms past
+     * the flight to finish it looked done long before it was, and a back in that time ran the opening
+     * backwards: home came back a second late (Kevin, 2026-12-09).
      */
     internal const val StallAllowanceMillis = 600f
-
-    /** How long a change with something travelling runs: the flight, and room for stalls. */
-    internal val FlightSpanMillis: Float = FlightMillis + StallAllowanceMillis
 
     /**
      * How much flight a whole back swipe is: the card follows the finger and is landing as the swipe
@@ -150,10 +149,10 @@ object PokeMotion {
     internal val SwipeMillis: Float = LandAtMillis
 
     /**
-     * How long the pages take to change during a back swipe, so they follow the finger too: on the
-     * screen change's 1.4 s, the usual 150–340 ms had them swapped by a sixth of the swipe.
+     * How long the pages take to change during a back swipe, so they follow the finger too: the
+     * first half of the swipe. With the usual 150–340 ms they had swapped by a sixth of it.
      */
-    private val SwipePageMillis: Int = (FlightSpanMillis * 0.45f).roundToInt()
+    private val SwipePageMillis: Int = (FlightMillis * 0.45f).roundToInt()
 
     /** Progress along the path [millis] into the flight. */
     internal fun flyProgress(millis: Float): Float = Fly.at(millis - FlyDelayMillis)
@@ -217,6 +216,12 @@ object PokeMotion {
         fadeIn(tween(SwipePageMillis, easing = LinearEasing)) + scaleIn(tween(SwipePageMillis, easing = LinearEasing), initialScale = 0.94f)
     private val SwipeFallAway: ExitTransition =
         fadeOut(tween(SwipePageMillis, easing = LinearEasing)) + scaleOut(tween(SwipePageMillis, easing = LinearEasing), targetScale = 0.94f)
+
+    /**
+     * The longest a screen change takes, with room to spare (a Lift is [FlightMillis], plus a slow first
+     * frame): past this, a screen counts as settled whatever its transition says ([isChanging]).
+     */
+    internal const val LongestChangeMillis = 2000L
 
     /** By when a page leaving by a Lift or a Fade has faded away (the longest of [DropBack] and [FallAway]). */
     internal const val LeaveMillis = 280

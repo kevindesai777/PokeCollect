@@ -71,7 +71,8 @@ internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
  * the clock, so a slow first frame (a new screen composing, the GPU compiling what it draws first)
  * used to eat the flight: after a 475 ms frame the card was already landing when it first appeared,
  * while its title, whose animation started after the stall, flew in late (2026-12-08). Now each
- * waits, up to [PokeMotion.StallAllowanceMillis] in all; the change runs that much longer to let it.
+ * waits, up to [PokeMotion.StallAllowanceMillis] in all, so the trip always plays; the change doesn't
+ * run longer, so a long wait cuts the landing short.
  *
  * Fed one animation's play time, in ms: each animation keeps its own. Their times don't share a start:
  * Compose gives each shared thing's bounds a transition of its own, and an animation added to a
@@ -103,7 +104,7 @@ internal class FlightTime {
 }
 
 /**
- * A copy's timeline (0 to 1 over [PokeMotion.FlightSpanMillis]) as flight time, in ms: by the clock
+ * A copy's timeline (0 to 1 over [PokeMotion.FlightMillis]) as flight time, in ms: by the clock
  * with stalls left out ([FlightTime]); during a back swipe, by the finger (the timeline is then the
  * swipe's progress, and a whole swipe is [PokeMotion.SwipeMillis] of flight); and once the finger
  * lets go, by the clock again from where it was. Before, a swipe ran the flight by the timeline's
@@ -126,8 +127,8 @@ internal class FlightTimeline {
             letGoMillis = swipedTo * PokeMotion.SwipeMillis
             swipedTo = Float.NaN
         }
-        if (!letGoAt.isNaN()) return letGoMillis + (timeline - letGoAt) * PokeMotion.FlightSpanMillis
-        return time.of(timeline * PokeMotion.FlightSpanMillis)
+        if (!letGoAt.isNaN()) return letGoMillis + (timeline - letGoAt) * PokeMotion.FlightMillis
+        return time.of(timeline * PokeMotion.FlightMillis)
     }
 }
 
@@ -135,9 +136,8 @@ internal class FlightTimeline {
  * How a shared thing's bounds travel: along [arcRect] on [PokeMotion.Fly], after a short pause for
  * the lift, by the arriving copy's flight time ([arriving]: [Flight.arrivingMillis]), the clock its
  * pose, wipe and shine keep too, swipes included. Until that copy is there, by its own stall-free
- * time. It lasts the whole flight, landing and shine included, and room for stalls
- * ([PokeMotion.FlightSpanMillis]), so the screen change stays running (and the copies stay in the
- * overlay) until the thing has settled.
+ * time. It lasts the whole flight, landing and shine included ([PokeMotion.FlightMillis]), so the
+ * screen change stays running (and the copies stay in the overlay) until the thing has settled.
  *
  * Compose updates a transition's own animations before its child transitions', and each copy's
  * bounds run on a child of its screen's transition, so the arriving copy's timeline is this frame's.
@@ -152,7 +152,7 @@ private class VectorizedFlight<V : AnimationVector>(private val arriving: () -> 
     private val time = FlightTime()
 
     override fun getDurationNanos(initialValue: V, targetValue: V, initialVelocity: V): Long =
-        PokeMotion.FlightSpanMillis.toLong() * 1_000_000L
+        PokeMotion.FlightMillis.toLong() * 1_000_000L
 
     override fun getValueFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V =
         rectAt(arriving()?.invoke() ?: time.of(playTimeNanos / 1_000_000f), initialValue, targetValue)
