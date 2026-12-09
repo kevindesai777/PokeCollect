@@ -29,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +68,16 @@ private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransiti
 /** What the two copies of each shared thing know about its flight. */
 private val LocalSharedFlights = staticCompositionLocalOf<SharedFlights?> { null }
 
-/** One change around some content, and whether that content's pieces are dealt as it arrives. */
-private class VisibilityEntry(val scope: AnimatedVisibilityScope, val dealt: Boolean)
+/**
+ * One change around some content, whether that content's pieces are dealt as it arrives, whether the
+ * change follows a back swipe's finger now, and whether things travel in it (both read when used).
+ */
+private class VisibilityEntry(
+    val scope: AnimatedVisibilityScope,
+    val dealt: Boolean,
+    val swiping: () -> Boolean,
+    val travels: () -> Boolean,
+)
 
 /** What is appearing or leaving around this content: the screen's change, then any stages inside it. */
 private val LocalSharedVisibilityScopes = compositionLocalOf<List<VisibilityEntry>> { emptyList() }
@@ -93,13 +102,24 @@ fun SharedTransitions(enabled: Boolean, modifier: Modifier = Modifier, content: 
 /**
  * Says what is appearing or leaving around [content]: a screen's change ([ScreenTransition]) or a
  * [SharedStage]. A shared thing travels when one copy is leaving and the other arriving; with
- * [dealt], [content]'s pieces are dealt as it arrives. Stages nest inside screens (a card's page
- * inside a set's screen), so each keeps the ones around it: see [currentEntry].
+ * [dealt], [content]'s pieces are dealt as it arrives; [swiping] while a back swipe drives the
+ * change, so what travels follows the finger. [travels] false for a change where nothing does (a
+ * slide): the shared things then add nothing to its length. Stages nest inside screens (a card's
+ * page inside a set's screen), so each keeps the ones around it: see [currentEntry].
  */
 @Composable
-fun SharedVisibility(scope: AnimatedVisibilityScope, dealt: Boolean = false, content: @Composable () -> Unit) {
+fun SharedVisibility(
+    scope: AnimatedVisibilityScope,
+    dealt: Boolean = false,
+    swiping: Boolean = false,
+    travels: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val outer = LocalSharedVisibilityScopes.current
-    val scopes = remember(outer, scope, dealt) { outer + VisibilityEntry(scope, dealt) }
+    // Read when used, so the entry stays the same when the finger lets go mid-change.
+    val swipe = rememberUpdatedState(swiping)
+    val travel = rememberUpdatedState(travels)
+    val scopes = remember(outer, scope, dealt) { outer + VisibilityEntry(scope, dealt, { swipe.value }, { travel.value }) }
     CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
 }
 
@@ -120,13 +140,20 @@ private fun currentEntry(): VisibilityEntry? {
  * it): what's shared travels in [scope]; a screen arriving [forward] by a [ScreenChange.Lift] has its
  * pieces dealt ([arrival]); a page sliding over the other gets the page colour and its black edge; and
  * while it leaves it takes no taps. Without that, a quick second tap landed on the screen going away:
- * its back arrow emptied the back stack (a crash, 2026-12-05).
+ * its back arrow emptied the back stack (a crash, 2026-12-05). [swiping] while a back swipe drives
+ * the change (its [forward] is then false): what travels follows the finger.
  *
  * Screens draw no page colour of their own: [SharedTransitions] has it behind them all, so a page
  * dropping back can be seen through the one arriving.
  */
 @Composable
-fun ScreenTransition(scope: AnimatedVisibilityScope, change: ScreenChange, forward: Boolean, content: @Composable () -> Unit) {
+fun ScreenTransition(
+    scope: AnimatedVisibilityScope,
+    change: ScreenChange,
+    forward: Boolean,
+    swiping: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val transition = scope.transition
     val arriving = transition.targetState == EnterExitState.Visible
     val running = transition.currentState != transition.targetState
@@ -154,7 +181,10 @@ fun ScreenTransition(scope: AnimatedVisibilityScope, change: ScreenChange, forwa
             else -> Modifier
         },
     ) {
-        SharedVisibility(scope, dealt = change == ScreenChange.Lift && forward && arriving, content = content)
+        // Decided once, as the screen first appears. Worked out again on every change, a back swipe
+        // let go of (cancelled) dealt the set screen anew from nothing: a blank page (Pixel 8, 2026-12-09).
+        val dealt = remember { change == ScreenChange.Lift && forward && arriving }
+        SharedVisibility(scope, dealt = dealt, swiping = swiping, travels = change == ScreenChange.Lift, content = content)
         if (!arriving && !gone) {
             // On top of the leaving screen, so taps stop here.
             Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
@@ -265,7 +295,8 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
     if (key == null) return SharedPart.None
     val transitions = LocalSharedTransitionScope.current ?: return SharedPart.None
     val flights = LocalSharedFlights.current ?: return SharedPart.None
-    val visibility = currentEntry()?.scope ?: return SharedPart.None
+    val entry = currentEntry() ?: return SharedPart.None
+    val visibility = entry.scope
     val flight = flights.of(key)
     val self = remember { Any() }
     if (look != null) {
@@ -273,7 +304,7 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
         DisposableEffect(flight) { onDispose { flight.looks.remove(self) } }
     }
     val transition = visibility.transition
-    val clock = flightClock(transition)
+    val clock = flightClock(transition, entry.swiping, entry.travels)
     val state = with(transitions) { rememberSharedContentState(key) }
     val active = { transitions.isTransitionActive && state.isMatchFound }
     val arriving = { transition.targetState == EnterExitState.Visible }
@@ -288,7 +319,7 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
         BoundsTransform { from, to ->
             flight.from = from
             flight.to = to
-            FlightSpec
+            flight.spec
         }
     }
 
@@ -381,10 +412,16 @@ private val NominalShadow = 4.dp
  * stays as long as its copy's bounds are moving instead.
  */
 @Composable
-private fun flightClock(transition: Transition<EnterExitState>): FlightClock {
+private fun flightClock(transition: Transition<EnterExitState>, swiping: () -> Boolean, travels: () -> Boolean): FlightClock {
     val timeline = transition.animateFloat(
         transitionSpec = {
-            if (targetState == EnterExitState.PostExit) snap() else tween(PokeMotion.FlightSpanMillis.toInt(), easing = LinearEasing)
+            // Only a change where something travels runs this long. On a slide it made the change
+            // 1.4 s, and a back swipe had the page slid off by a third of the way (Pixel 8, 2026-12-09).
+            if (targetState == EnterExitState.PostExit || !travels()) {
+                snap()
+            } else {
+                tween(PokeMotion.FlightSpanMillis.toInt(), easing = LinearEasing)
+            }
         },
         label = "flight",
     ) {
@@ -394,19 +431,23 @@ private fun flightClock(transition: Transition<EnterExitState>): FlightClock {
             EnterExitState.PostExit -> 2f
         }
     }
-    return remember(transition, timeline) { FlightClock(transition, timeline) }
+    return remember(transition, timeline) { FlightClock(transition, timeline, swiping) }
 }
 
-private class FlightClock(private val transition: Transition<EnterExitState>, private val timeline: State<Float>) {
+private class FlightClock(
+    private val transition: Transition<EnterExitState>,
+    private val timeline: State<Float>,
+    private val swiping: () -> Boolean,
+) {
     /** The timeline's own: an animation added to a running change starts its time when it's added. */
-    private val time = FlightTime()
+    private val time = FlightTimeline()
 
     /** Arriving, the flight's time; a leaving copy on its own has landed (it flies by the arriving copy's). */
     fun millis(): Float =
         if (transition.targetState == EnterExitState.PostExit) {
             PokeMotion.FlightMillis.toFloat()
         } else {
-            time.of(timeline.value * PokeMotion.FlightSpanMillis)
+            time.millis(timeline.value, swiping())
         }
 }
 
@@ -499,7 +540,8 @@ fun Modifier.arrival(order: Int): Modifier {
     // Its own: a piece that appears once the screen's data is in starts its time then, and is dealt from then.
     val time = remember(timeline) { FlightTime() }
     val millis = { time.of(timeline.value * span) - start }
-    val settled = { timeline.value >= 1f || millis() >= end - start }
+    // A piece that has landed stays put; so does one on a screen leaving (a back swipe from it).
+    val settled = { timeline.value >= 1f || millis() >= end - start || entry.scope.transition.targetState == EnterExitState.PostExit }
     return this
         .graphicsLayer {
             if (settled()) return@graphicsLayer

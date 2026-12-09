@@ -1,14 +1,17 @@
 package com.pixel.pokecollect
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -17,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -157,157 +161,173 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
     }
 
+    // Named, so the screen transitions can ask which entry the back stack's top is (see below).
+    val entries = entryProvider<NavKey> {
+        entry<Home> {
+            val viewModel = koinViewModel<HomeViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            HomeScreen(
+                state = state,
+                onOpen = { challenge ->
+                    previews[challenge.route] = challenge.preview()
+                    nav.open(challenge.route, ScreenChange.Lift)
+                },
+                onTrack = nav::track,
+                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onPickSet = { nav.open(PickSet) },
+                onAbout = { nav.open(About) },
+            )
+        }
+        entry<DexChallenge> { key ->
+            val viewModel = koinViewModel<CollectionViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            CollectionScreen(
+                state = state,
+                preview = previews[key],
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onSelectGeneration = viewModel::selectGeneration,
+                onShow = viewModel::show,
+                onOrderChange = viewModel::setOrder,
+                onCaughtChange = viewModel::setCaught,
+                onAsk = { text ->
+                    viewModel.search("") // the text moves to the Ask screen
+                    nav.open(Ask(draft = text.trim()))
+                },
+                onVoice = { nav.open(Ask(listen = true)) },
+                onBack = if (nav.isRoot(key)) null else nav::back,
+                rootActions = nav.rootActions(key),
+            )
+        }
+        entry<Ask> { key ->
+            val viewModel = koinViewModel<AskViewModel>(viewModelStoreOwner = appViewModels)
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            // The mic opens Ask listening once, not again after a rotation.
+            var listenOnOpen by rememberSaveable { mutableStateOf(key.listen) }
+            DisposableEffect(Unit) { onDispose { viewModel.leave() } }
+            AskScreen(
+                state = state,
+                initialQuestion = key.draft,
+                listenOnOpen = listenOnOpen,
+                onListenOnOpenHandled = { listenOnOpen = false },
+                onAsk = viewModel::ask,
+                onStartListening = viewModel::startListening,
+                onStopListening = viewModel::stopListening,
+                onMicrophoneDenied = viewModel::microphoneDenied,
+                onToggleCard = viewModel::toggleCard,
+                onChooseCard = viewModel::chooseCard,
+                onMarkCaught = viewModel::markCaught,
+                onCaughtChange = viewModel::setCaught,
+                onRetryDownload = viewModel::retryDownload,
+                onBack = nav::back,
+            )
+        }
+        entry<About> {
+            val appearance by settings.appearance.collectAsStateWithLifecycle()
+            val catchEffects by settings.catchEffects.collectAsStateWithLifecycle()
+            AboutScreen(
+                appearance = appearance,
+                onAppearanceChange = settings::setAppearance,
+                catchEffects = catchEffects,
+                onCatchEffectsChange = settings::setCatchEffects,
+                onBack = nav::back,
+            )
+        }
+        entry<Track> {
+            val viewModel = koinViewModel<TrackViewModel>()
+            TrackScreen(
+                onBack = nav::back,
+                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onPickSet = { nav.open(PickSet) },
+            )
+        }
+        entry<PickSet> {
+            val viewModel = koinViewModel<TrackViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            PickSetScreen(
+                state = state,
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onOpenEra = { nav.open(EraSets(it)) },
+                onPickSet = { nav.open(it.destination()) },
+                onBack = nav::back,
+            )
+        }
+        entry<EraSets> { key ->
+            val viewModel = koinViewModel<TrackViewModel>()
+            val state: TrackUiState by viewModel.uiState.collectAsStateWithLifecycle()
+            EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination()) }, onBack = nav::back)
+        }
+        entry<ChooseLevel> { key ->
+            val viewModel = koinViewModel<LevelViewModel> { parametersOf(key.setId) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LevelScreen(
+                state = state,
+                onLevelChange = viewModel::setLevel,
+                onSwitchChange = viewModel::setSwitch,
+                onConfirm = {
+                    viewModel.confirm { challengeId, started ->
+                        if (started) nav.started(SetChallenge(challengeId)) else nav.back()
+                    }
+                },
+                onBack = nav::back,
+            )
+        }
+        entry<SetChallenge> { key ->
+            val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            SetScreen(
+                challengeId = key.challengeId,
+                state = state,
+                preview = previews[key],
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onShow = viewModel::show,
+                onShowKind = viewModel::showKind,
+                onOrderChange = viewModel::setOrder,
+                onTick = viewModel::setTicked,
+                onCardTick = viewModel::setCardTicked,
+                onLevel = { (state as? com.pixel.pokecollect.ui.SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onBack = if (nav.isRoot(key)) null else nav::back,
+                rootActions = nav.rootActions(key),
+            )
+        }
+    }
+
     NavDisplay(
         backStack = backStack,
         onBack = { nav.back() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
-            rememberScreenTransitionDecorator { move },
+            rememberScreenTransitionDecorator(backStack) { entry, arriving ->
+                // A back swipe shows the screen below before back() runs, while move is still the
+                // last push's: the screen arriving isn't the top yet, and the one leaving still is.
+                val top = backStack.lastOrNull()
+                val isTop = top != null && entry.contentKey == entries(top).contentKey
+                if (arriving != isTop) {
+                    Move(moving(entrances[top] ?: ScreenChange.Slide), forward = false, swiping = true)
+                } else {
+                    move
+                }
+            },
         ),
         transitionSpec = { PokeMotion.screenTransform(move.change, forward = true) },
         popTransitionSpec = { PokeMotion.screenTransform(move.change, forward = false) },
-        // A back gesture starts before back() runs: the screen leaves the way it came in.
+        // A back gesture starts before back() runs: the screen leaves the way it came in, with the finger.
         predictivePopTransitionSpec = { _ ->
             val leaving = backStack.lastOrNull() as? Route
-            PokeMotion.screenTransform(moving(leaving?.let { entrances[it] } ?: ScreenChange.Slide), forward = false)
+            PokeMotion.screenTransform(moving(leaving?.let { entrances[it] } ?: ScreenChange.Slide), forward = false, swiping = true)
         },
-        entryProvider = entryProvider {
-            entry<Home> {
-                val viewModel = koinViewModel<HomeViewModel>()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                HomeScreen(
-                    state = state,
-                    onOpen = { challenge ->
-                        previews[challenge.route] = challenge.preview()
-                        nav.open(challenge.route, ScreenChange.Lift)
-                    },
-                    onTrack = nav::track,
-                    onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
-                    onPickSet = { nav.open(PickSet) },
-                    onAbout = { nav.open(About) },
-                )
-            }
-            entry<DexChallenge> { key ->
-                val viewModel = koinViewModel<CollectionViewModel>()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                CollectionScreen(
-                    state = state,
-                    preview = previews[key],
-                    query = viewModel.query,
-                    onQueryChange = viewModel::search,
-                    onSelectGeneration = viewModel::selectGeneration,
-                    onShow = viewModel::show,
-                    onOrderChange = viewModel::setOrder,
-                    onCaughtChange = viewModel::setCaught,
-                    onAsk = { text ->
-                        viewModel.search("") // the text moves to the Ask screen
-                        nav.open(Ask(draft = text.trim()))
-                    },
-                    onVoice = { nav.open(Ask(listen = true)) },
-                    onBack = if (nav.isRoot(key)) null else nav::back,
-                    rootActions = nav.rootActions(key),
-                )
-            }
-            entry<Ask> { key ->
-                val viewModel = koinViewModel<AskViewModel>(viewModelStoreOwner = appViewModels)
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                // The mic opens Ask listening once, not again after a rotation.
-                var listenOnOpen by rememberSaveable { mutableStateOf(key.listen) }
-                DisposableEffect(Unit) { onDispose { viewModel.leave() } }
-                AskScreen(
-                    state = state,
-                    initialQuestion = key.draft,
-                    listenOnOpen = listenOnOpen,
-                    onListenOnOpenHandled = { listenOnOpen = false },
-                    onAsk = viewModel::ask,
-                    onStartListening = viewModel::startListening,
-                    onStopListening = viewModel::stopListening,
-                    onMicrophoneDenied = viewModel::microphoneDenied,
-                    onToggleCard = viewModel::toggleCard,
-                    onChooseCard = viewModel::chooseCard,
-                    onMarkCaught = viewModel::markCaught,
-                    onCaughtChange = viewModel::setCaught,
-                    onRetryDownload = viewModel::retryDownload,
-                    onBack = nav::back,
-                )
-            }
-            entry<About> {
-                val appearance by settings.appearance.collectAsStateWithLifecycle()
-                val catchEffects by settings.catchEffects.collectAsStateWithLifecycle()
-                AboutScreen(
-                    appearance = appearance,
-                    onAppearanceChange = settings::setAppearance,
-                    catchEffects = catchEffects,
-                    onCatchEffectsChange = settings::setCatchEffects,
-                    onBack = nav::back,
-                )
-            }
-            entry<Track> {
-                val viewModel = koinViewModel<TrackViewModel>()
-                TrackScreen(
-                    onBack = nav::back,
-                    onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
-                    onPickSet = { nav.open(PickSet) },
-                )
-            }
-            entry<PickSet> {
-                val viewModel = koinViewModel<TrackViewModel>()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                PickSetScreen(
-                    state = state,
-                    query = viewModel.query,
-                    onQueryChange = viewModel::search,
-                    onOpenEra = { nav.open(EraSets(it)) },
-                    onPickSet = { nav.open(it.destination()) },
-                    onBack = nav::back,
-                )
-            }
-            entry<EraSets> { key ->
-                val viewModel = koinViewModel<TrackViewModel>()
-                val state: TrackUiState by viewModel.uiState.collectAsStateWithLifecycle()
-                EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination()) }, onBack = nav::back)
-            }
-            entry<ChooseLevel> { key ->
-                val viewModel = koinViewModel<LevelViewModel> { parametersOf(key.setId) }
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                LevelScreen(
-                    state = state,
-                    onLevelChange = viewModel::setLevel,
-                    onSwitchChange = viewModel::setSwitch,
-                    onConfirm = {
-                        viewModel.confirm { challengeId, started ->
-                            if (started) nav.started(SetChallenge(challengeId)) else nav.back()
-                        }
-                    },
-                    onBack = nav::back,
-                )
-            }
-            entry<SetChallenge> { key ->
-                val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-                SetScreen(
-                    challengeId = key.challengeId,
-                    state = state,
-                    preview = previews[key],
-                    query = viewModel.query,
-                    onQueryChange = viewModel::search,
-                    onShow = viewModel::show,
-                    onShowKind = viewModel::showKind,
-                    onOrderChange = viewModel::setOrder,
-                    onTick = viewModel::setTicked,
-                    onCardTick = viewModel::setCardTicked,
-                    onLevel = { (state as? com.pixel.pokecollect.ui.SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
-                    onBack = if (nav.isRoot(key)) null else nav::back,
-                    rootActions = nav.rootActions(key),
-                )
-            }
-        },
+        entryProvider = entries,
     )
 }
 
-/** The screen change on screen now: how it moves, and whether it goes deeper or back. */
-private data class Move(val change: ScreenChange, val forward: Boolean)
+/**
+ * The screen change on screen now: how it moves, whether it goes deeper or back, and whether a back
+ * swipe drives it (the screens follow the finger until it lets go).
+ */
+private data class Move(val change: ScreenChange, val forward: Boolean, val swiping: Boolean = false)
 
 /**
  * Every screen's part in a screen change, so no screen wires it itself ([ScreenTransition]): its
@@ -316,12 +336,21 @@ private data class Move(val change: ScreenChange, val forward: Boolean)
  * once emptied the back stack, 2026-12-05).
  */
 @Composable
-private fun rememberScreenTransitionDecorator(move: () -> Move): NavEntryDecorator<NavKey> = remember {
-    NavEntryDecorator { entry ->
-        val now = move()
-        ScreenTransition(LocalNavAnimatedContentScope.current, now.change, now.forward) { entry.Content() }
-    }
+private fun rememberScreenTransitionDecorator(
+    backStack: NavBackStack<NavKey>,
+    move: (entry: NavEntry<NavKey>, arriving: Boolean) -> Move,
+): NavEntryDecorator<NavKey> {
+    // The latest move: it reads the reduced-motion setting, which can change while the app runs.
+    val latest = rememberUpdatedState(move)
+    return remember(backStack) { screenTransitionDecorator(latest) }
 }
+
+private fun screenTransitionDecorator(move: State<(NavEntry<NavKey>, Boolean) -> Move>) =
+    NavEntryDecorator<NavKey> { entry ->
+        val scope = LocalNavAnimatedContentScope.current
+        val now = move.value(entry, scope.transition.targetState == EnterExitState.Visible)
+        ScreenTransition(scope, now.change, now.forward, now.swiping) { entry.Content() }
+    }
 
 /** A tracked set opens; any other goes to the level step first. */
 private fun SetRow.destination(): Route = challengeId?.let { SetChallenge(it) } ?: ChooseLevel(set.id)
