@@ -37,7 +37,7 @@ from pathlib import Path
 TCGDEX_REPO = "https://github.com/tcgdex/cards-database.git"
 TCGDEX_SHA = "f4c5c759a18d154fba6de71d96c49a56eac73602"  # 2026-11-24
 # Our own build number: bump when the rules below change the output for the same TCGdex commit.
-BUILD = 6
+BUILD = 7
 TSX = "tsx@4.23.15"
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,6 +79,13 @@ SUBSET_PARENTS = {
 PACK_SET = {
     # 30th Celebration's energies, one per pack, printed with the 30th anniversary stamp.
     **{f"mee-{n:03d}": "30th" for n in range(9, 17)},
+}
+# Subsets TCGdex doesn't have: cards of a set that collectors chase apart from it, so a person can
+# switch them off like a Trainer Gallery (Kevin, 2026-12-10). The cards keep their TCGdex ID (the
+# set they're filed from), so version IDs and image URLs don't change. Listed in the order shown.
+OWN_SUBSETS = {
+    # 30th Celebration's R, G and B Mews, the set's hardest pulls.
+    "30th-rgb": {"parent": "30th", "name": "30th Celebration RGB Mews", "cards": ["30th-R", "30th-G", "30th-B"]},
 }
 # Where TCGdex's variants are wrong, each checked against a source: card ID -> (TCGdex's version
 # keys today, the variants to use). The build fails when TCGdex's entry changes, so a fix made
@@ -453,6 +460,16 @@ def build(raw):
     for child, parent in SUBSET_PARENTS.items():
         if child not in sets or parent not in sets:
             problems.add("subset or parent missing", f"{child} -> {parent}")
+    for sid, own in OWN_SUBSETS.items():
+        parent = sets.get(own["parent"])
+        if sid in sets or parent is None:
+            problems.add("own subset already in TCGdex, or its parent missing", f"{sid} -> {own['parent']}")
+            continue
+        # No printed total: its cards keep their parent's numbers.
+        sets[sid] = {**parent, "id": sid, "name": own["name"], "kind": "subset", "parent": own["parent"],
+                     "printedTotal": 0, "aliases": None}
+    own_subset_of = {card_id: sid for sid, own in OWN_SUBSETS.items() for card_id in own["cards"]}
+    own_order = {card_id: n for own in OWN_SUBSETS.values() for n, card_id in enumerate(own["cards"])}
     if set(MCDONALDS_DIGITS) != set(MCDONALDS):
         problems.add("MCDONALDS_DIGITS doesn't cover exactly the McDonald's sets", sorted(set(MCDONALDS) ^ set(MCDONALDS_DIGITS)))
     for sid in set(MCDONALDS) | set(ALIASES):
@@ -509,19 +526,22 @@ def build(raw):
         if len(bases) > 1 and info["kind"] not in ("promo", "mcdonalds"):
             problems.add("more than one non-reverse print from packs", f"{ref} {sorted(bases)}")
         card_id = f"{info['id']}-{card['localId']}"
-        target = PACK_SET.get(card_id, info["id"])
+        target = PACK_SET.get(card_id) or own_subset_of.get(card_id) or info["id"]
         if target != info["id"]:
             # The image URL takes the serie from the set the card counts in.
             if target not in sets or sets[target]["serie"] != info["serie"]:
-                problems.add("PACK_SET's set is missing or in another serie", f"{ref} -> {target}")
+                problems.add("PACK_SET's or OWN_SUBSETS' set is missing or in another serie", f"{ref} -> {target}")
                 continue
-            notes["counted in the set whose packs it's in"].append(f"{ref} -> {target}")
+            if card_id in own_subset_of:
+                notes["in a subset of our own"].append(f"{ref} -> {target}")
+            else:
+                notes["counted in the set whose packs it's in"].append(f"{ref} -> {target}")
         found_pack_set.add(card_id)
         cards_by_set[target].append((card, versions, info["id"]))
     for card_id in set(VARIANT_FIXES) - found_fixes:
         problems.add("card in VARIANT_FIXES not found", card_id)
-    for card_id in set(PACK_SET) - found_pack_set:
-        problems.add("card in PACK_SET not found", card_id)
+    for card_id in (set(PACK_SET) | set(own_subset_of)) - found_pack_set:
+        problems.add("card in PACK_SET or OWN_SUBSETS not found", card_id)
     problems.exit_if_any("cards")
 
     set_files = {}
@@ -530,8 +550,10 @@ def build(raw):
         entries = cards_by_set[sid]
         own = sort_keys(sid, [c["localId"] for c, _, src in entries if src == sid], problems)
         sort = {(sid, local_id): key for local_id, key in own.items()}
-        # Cards filed under another set (PACK_SET) go after the set's own, lettered ones included.
-        moved = sorted((src, c["localId"]) for c, _, src in entries if src != sid)
+        # Cards filed under another set (PACK_SET) go after the set's own, lettered ones included. An
+        # own subset's are all filed elsewhere and keep the order OWN_SUBSETS lists.
+        moved = sorted(((src, c["localId"]) for c, _, src in entries if src != sid),
+                       key=lambda m: (own_order.get(f"{m[0]}-{m[1]}", 0), m))
         sort.update({m: 20000 + n for n, m in enumerate(moved)})
         out_cards = []
         totals = collections.Counter()

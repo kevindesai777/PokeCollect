@@ -1,0 +1,8 @@
+{
+ "set":"30th-rgb",
+ "cards":[
+  {"number":"R","from":"30th","sort":20000,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"G","from":"30th","sort":20001,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}},
+  {"number":"B","from":"30th","sort":20002,"name":"Mew","rarity":"RGB Rare","category":"pokemon","types":["psychic"],"dex":[151],"illustrator":"YOSHIROTTEN","versions":{"holo":"holo"}}
+ ]
+}

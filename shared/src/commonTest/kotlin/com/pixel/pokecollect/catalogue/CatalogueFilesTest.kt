@@ -35,7 +35,7 @@ class CatalogueFilesTest {
         assertEquals("009", energy.number)
         assertEquals(listOf(CatalogueVersion("mee-009:holo", "mee-009", "30th", "holo")), energy.versions)
         assertEquals(8, celebration.count { it.fromSetId != null })
-        assertEquals(161, celebration.count { it.fromSetId == null })
+        assertEquals(158, celebration.count { it.fromSetId == null }, "the RGB Mews are a subset of their own")
     }
 
     @Test

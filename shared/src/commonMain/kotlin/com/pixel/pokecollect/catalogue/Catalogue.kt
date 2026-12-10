@@ -69,7 +69,7 @@ data class CatalogueCard(
     val fromSetId: String?,
     /** TCGdex's number ("120", "TG05"): part of the ID and the image URL. */
     val number: String,
-    /** Order in the set: the number, then lettered cards (30th Celebration's R, G, B Mews), then [fromSetId]'s. */
+    /** Order in the set: the number, then lettered ones, then [fromSetId]'s. */
     val sortKey: Int,
     /** As printed ("120/088"), where the catalogue knows it. */
     val printedNumber: String?,

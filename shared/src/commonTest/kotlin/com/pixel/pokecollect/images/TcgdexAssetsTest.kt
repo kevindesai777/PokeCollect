@@ -64,10 +64,11 @@ class TcgdexAssetsTest {
             subset.id to cards.getValue(subset.id).count { folder(it)?.id == subset.parentSetId }
         }
         // 312 cards with art (TG, GG, SV); the Celebrations Classic Collection's CC numbers find nothing there either way.
+        // The RGB Mews are a subset of our own, filed under 30th Celebration (me/30th/R).
         assertEquals(
             mapOf(
                 "swsh4.5sv" to 122, "cel25cc" to 25, "swsh9tg" to 30, "swsh10tg" to 30, "swsh11tg" to 30,
-                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0,
+                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3,
             ),
             borrowing,
         )
