@@ -9,6 +9,7 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.data.SetProgress
+import com.pixel.pokecollect.data.countedOff
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.images.TcgdexAssets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -115,7 +116,7 @@ class HomeViewModel(
             emitAll(
                 challenges.observeTicks(challenge.id).map { ticks ->
                     val level = challenge.level ?: ChallengeLevel.Set
-                    val progress = setProgress(versions, ticks, level, challenge.switchedOff)
+                    val progress = setProgress(versions, ticks, level, challenge.countedOff)
                     ChallengeSummary(
                         challengeId = challenge.id, route = SetChallenge(challenge.id), title = set?.name ?: setId,
                         subtitle = listOfNotNull(level.label, set?.code).joinToString(" · "),
