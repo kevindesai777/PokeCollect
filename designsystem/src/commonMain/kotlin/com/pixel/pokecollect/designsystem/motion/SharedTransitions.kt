@@ -149,7 +149,9 @@ private fun currentEntry(): VisibilityEntry? {
  * Whether a screen's change is under way: its states apart. Except PostExit heading Visible: a back
  * swipe let go of leaves the screen it returns to like that for good, with nothing to drive it (its
  * parent change is over), and taken as a change it blocked every tap and back (Pixel 8, 2026-12-09).
- * Nothing else heads back from PostExit: no screen changes while one is changing.
+ * Navigation never heads back from PostExit otherwise (no screen changes while one is changing); a
+ * [SharedStage] does, when a card is closed before it has landed, and the list coming back counts as
+ * settled too: its pieces are where they were, and only what travels moves.
  */
 private val Transition<EnterExitState>.apart: Boolean
     get() = currentState != targetState &&
@@ -178,9 +180,10 @@ fun isChanging(transition: Transition<EnterExitState>): Boolean {
  * One screen's part in a screen change, so no screen wires it itself (the app wraps every screen in
  * it): what's shared travels in [scope]; a screen arriving [forward] by a [ScreenChange.Lift] has its
  * pieces dealt ([arrival]); a page sliding over the other gets the page colour and its black edge; and
- * until it has settled (or while it leaves) it takes no taps. Without that, a quick second tap landed
- * on the screen going away: its back arrow emptied the back stack (a crash, 2026-12-05). [swiping]
- * while a back swipe drives the change (its [forward] is then false): what travels follows the finger.
+ * while it leaves it takes no taps. Without that, a quick second tap landed on the screen going away:
+ * its back arrow emptied the back stack (a crash, 2026-12-05). The screen arriving takes taps at once,
+ * except on its pieces not dealt in yet. [swiping] while a back swipe drives the change (its [forward]
+ * is then false): what travels follows the finger.
  *
  * Screens draw no page colour of their own: [SharedTransitions] has it behind them all, so a page
  * dropping back can be seen through the one arriving.
@@ -468,6 +471,11 @@ private val NominalShadow = 4.dp
  * the leaving screen only as long as a flight from the tap, and after a slow first frame the screen
  * went before the card had landed, so the card snapped to the end (2026-12-08). The leaving screen
  * stays as long as its copy's bounds are moving instead.
+ *
+ * Every arrival is a whole flight, from 0: a screen that has left is back at the start of its
+ * timeline. A card closed before it had landed (in a [SharedStage]) brought its list back from
+ * PostExit, and with the timeline past its end there the card had already landed: it snapped into
+ * its row (2026-12-09).
  */
 @Composable
 private fun flightClock(transition: Transition<EnterExitState>, swiping: () -> Boolean, travels: () -> Boolean): FlightClock {
@@ -483,13 +491,12 @@ private fun flightClock(transition: Transition<EnterExitState>, swiping: () -> B
         },
         label = "flight",
     ) {
-        when (it) {
-            EnterExitState.PreEnter -> 0f
-            EnterExitState.Visible -> 1f
-            EnterExitState.PostExit -> 2f
-        }
+        if (it == EnterExitState.Visible) 1f else 0f
     }
-    return remember(transition, timeline) { FlightClock(transition, timeline, swiping) }
+    val clock = remember(transition, timeline) { FlightClock(transition, timeline, swiping) }
+    // A fresh time for each arrival: the one before may have stalled, or been a swipe.
+    remember(transition.targetState) { if (transition.targetState == EnterExitState.Visible) clock.restart() }
+    return clock
 }
 
 private class FlightClock(
@@ -498,7 +505,11 @@ private class FlightClock(
     private val swiping: () -> Boolean,
 ) {
     /** The timeline's own: an animation added to a running change starts its time when it's added. */
-    private val time = FlightTimeline()
+    private var time = FlightTimeline()
+
+    fun restart() {
+        time = FlightTimeline()
+    }
 
     /** Arriving, the flight's time; a leaving copy on its own has landed (it flies by the arriving copy's). */
     fun millis(): Float =
