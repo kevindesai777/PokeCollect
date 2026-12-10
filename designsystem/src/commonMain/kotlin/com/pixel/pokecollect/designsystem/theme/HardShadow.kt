@@ -91,7 +91,8 @@ private class HardShadowElement(val shape: Shape, val offset: DrawScope.() -> Of
         node.invalidateDraw()
     }
 
-    // The offset is a fresh lambda each time; only the shape decides whether this is the same shadow.
+    // The offset is usually a fresh lambda on each composition, so it's compared by identity: a new
+    // one only swaps the lambda in the node and redraws (update), it doesn't make a new node.
     override fun equals(other: Any?) = other is HardShadowElement && other.shape == shape && other.offset === offset
     override fun hashCode() = shape.hashCode()
 }

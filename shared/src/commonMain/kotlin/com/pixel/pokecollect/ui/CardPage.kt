@@ -68,7 +68,8 @@ internal fun CardPage(
 
     // The page and its card zoomed are two stages: the card's image travels between them.
     SharedStage(zoomed?.takeIf { id -> cards.any { it.id == id } }, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageZoom ->
-        val zoomedCard = stageZoom?.let { id -> cards.first { it.id == id } }
+        // The stage still draws a state that's leaving, after the cards may have changed: no match is the page.
+        val zoomedCard = stageZoom?.let { id -> cards.firstOrNull { it.id == id } }
         if (zoomedCard == null) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(

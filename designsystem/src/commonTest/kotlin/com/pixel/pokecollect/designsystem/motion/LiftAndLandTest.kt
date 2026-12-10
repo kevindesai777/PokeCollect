@@ -25,7 +25,7 @@ class LiftAndLandTest {
     fun theFlightStartsAndEndsOnTheTwoCopies() {
         assertClose(from, arcRect(from, to, 0f, PokeMotion.ArcLean))
         assertClose(to, arcRect(from, to, 1f, PokeMotion.ArcLean))
-        val spec = FlightSpec { null }.vectorize(Rect.VectorConverter)
+        val spec = Flight().spec.vectorize(Rect.VectorConverter)
         val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
         val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
         val zero = AnimationVector4D(0f, 0f, 0f, 0f)
@@ -154,12 +154,36 @@ class LiftAndLandTest {
     @Test
     fun theBoundsKeepTheArrivingCopysTime() {
         // Whatever Compose's own play time, the bounds go where the pose and wipe are.
-        val spec = FlightSpec { { PokeMotion.LandAtMillis + 400f } }.vectorize(Rect.VectorConverter)
+        val flight = Flight().apply { arrivingMillis = { PokeMotion.LandAtMillis + 400f } }
+        val spec = flight.spec.vectorize(Rect.VectorConverter)
         val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
         val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
         val zero = AnimationVector4D(0f, 0f, 0f, 0f)
         val landed = spec.getValueFromNanos(0L, a, b, zero)
         assertTrue(abs(landed.v2 - to.top) < 1f, "at $landed")
+    }
+
+    @Test
+    fun aCardTurnedBackKeepsGoingFromWhereItWas() {
+        // Opening: the bounds keep the page copy's clock, 120 ms in.
+        var opening = 120f
+        val flight = Flight()
+        val pageClock = { opening }
+        flight.arrivingMillis = pageClock
+        val spec = flight.spec.vectorize(Rect.VectorConverter)
+        val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
+        val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
+        val zero = AnimationVector4D(0f, 0f, 0f, 0f)
+        val frame = (PokeMotion.FrameMillis * 1_000_000).toLong()
+        val before = spec.getValueFromNanos(7 * frame, a, b, zero)
+        assertEquals(to, flight.to)
+        // Closed: the list copy's flight starts from 0. This one goes on by its own time from 120 ms,
+        // one frame on, not back to its start.
+        flight.arrivingMillis = { 0f }
+        opening = PokeMotion.FlightMillis.toFloat()
+        val after = spec.getValueFromNanos(8 * frame, a, b, zero)
+        val expected = arcRect(from, to, PokeMotion.flyProgress(120f + PokeMotion.FrameMillis), PokeMotion.ArcLean)
+        assertTrue(abs(after.v2 - expected.top) < 0.5f && after.v2 < before.v2, "before $before, after $after, expected $expected")
     }
 
     @Test

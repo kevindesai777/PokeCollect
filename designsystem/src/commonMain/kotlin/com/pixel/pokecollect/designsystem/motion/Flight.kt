@@ -74,11 +74,10 @@ internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
  * waits, up to [PokeMotion.StallAllowanceMillis] in all, so the trip always plays; the change doesn't
  * run longer, so a long wait cuts the landing short.
  *
- * Fed one animation's play time, in ms: each animation keeps its own. Their times don't share a start:
- * Compose gives each shared thing's bounds a transition of its own, and an animation added to a
- * running change (a row that appears once the set has loaded) starts its time when it's added. One
- * time fed by several of them took the late ones for time going backwards: the title stood still,
- * and the rows were dealt half a second late. An animation's first frame is never a stall: a card's
+ * Fed one animation's play time, in ms: each animation keeps its own. Their times don't share a start: an
+ * animation added to a running change (a row that appears once the set has loaded) starts its time
+ * when it's added. One time fed by several of them took the late ones for time going backwards: the
+ * title stood still, and the rows were dealt half a second late. An animation's first frame is never a stall: a card's
  * bounds re-aimed mid-flight (the list scrolled) start a new animation part way through the change.
  */
 internal class FlightTime {
@@ -134,32 +133,66 @@ internal class FlightTimeline {
 
 /**
  * How a shared thing's bounds travel: along [arcRect] on [PokeMotion.Fly], after a short pause for
- * the lift, by the arriving copy's flight time ([arriving]: [Flight.arrivingMillis]), the clock its
- * pose, wipe and shine keep too, swipes included. Until that copy is there, by its own stall-free
- * time. It lasts the whole flight, landing and shine included ([PokeMotion.FlightMillis]), so the
- * screen change stays running (and the copies stay in the overlay) until the thing has settled.
+ * the lift, by the arriving copy's flight time ([Flight.arrivingMillis]), the clock its pose, wipe and
+ * shine keep too, swipes included. It lasts the whole flight, landing and shine included
+ * ([PokeMotion.FlightMillis]), so the screen change stays running (and the copies stay in the
+ * overlay) until the thing has settled.
  *
  * Compose updates a transition's own animations before its child transitions', and each copy's
  * bounds run on a child of its screen's transition, so the arriving copy's timeline is this frame's.
  */
-internal class FlightSpec(private val arriving: () -> (() -> Float)?) : FiniteAnimationSpec<Rect> {
+internal class FlightSpec(private val flight: Flight) : FiniteAnimationSpec<Rect> {
     override fun <V : AnimationVector> vectorize(converter: TwoWayConverter<Rect, V>): VectorizedFiniteAnimationSpec<V> =
-        VectorizedFlight(arriving)
+        VectorizedFlight(flight)
 }
 
-/** One bounds animation: Compose makes one each time it starts or changes target. */
-private class VectorizedFlight<V : AnimationVector>(private val arriving: () -> (() -> Float)?) : VectorizedFiniteAnimationSpec<V> {
+/**
+ * One bounds animation: Compose makes one each time it starts or changes target. It keeps the clock
+ * of the copy arriving when it started. A card turned back mid-flight (closed again in a
+ * [SharedStage]) starts a new animation, from wherever this one is, toward its old place; Compose
+ * keeps this one going as that one's start. On the new flight's clock this one jumped back to its own
+ * start, and the card with it (2026-12-09), so once another copy's clock takes over, this one goes on
+ * by its own time from where it was.
+ */
+private class VectorizedFlight<V : AnimationVector>(private val flight: Flight) : VectorizedFiniteAnimationSpec<V> {
+    private val clock = flight.arrivingMillis
     private val time = FlightTime()
+    private var lastMillis = Float.NaN
+    private var lastPlay = 0f
+
+    private val live: Boolean get() = clock != null && flight.arrivingMillis === clock
+
+    /** Flight time at [playMillis]; [frame] false for a question that isn't a frame (a velocity). */
+    private fun millis(playMillis: Float, frame: Boolean): Float {
+        val clock = clock
+        if (clock != null && live) {
+            val millis = clock()
+            if (frame) {
+                lastMillis = millis
+                lastPlay = playMillis
+            }
+            return millis
+        }
+        if (lastMillis.isNaN()) return if (frame) time.of(playMillis) else time.peek(playMillis)
+        return lastMillis + (playMillis - lastPlay)
+    }
 
     override fun getDurationNanos(initialValue: V, targetValue: V, initialVelocity: V): Long =
         PokeMotion.FlightMillis.toLong() * 1_000_000L
 
-    override fun getValueFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V =
-        rectAt(arriving()?.invoke() ?: time.of(playTimeNanos / 1_000_000f), initialValue, targetValue)
+    override fun getValueFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V {
+        if (live) {
+            // Where it really flies from and to, for its tilt, tip and shine: a card turned back flies
+            // from where it was, not from its other copy's place.
+            flight.from = rect(initialValue)
+            flight.to = rect(targetValue)
+        }
+        return rectAt(millis(playTimeNanos / 1_000_000f, frame = true), initialValue, targetValue)
+    }
 
     override fun getVelocityFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V {
         // Not a frame (Compose also asks for the end velocity): don't count it as time passing.
-        val millis = arriving()?.invoke() ?: time.peek(playTimeNanos / 1_000_000f)
+        val millis = millis(playTimeNanos / 1_000_000f, frame = false)
         val a = rectAt(millis - 1f, initialValue, targetValue) as AnimationVector4D
         val b = rectAt(millis, initialValue, targetValue) as AnimationVector4D
         // Per second, as Compose expects.
@@ -167,10 +200,13 @@ private class VectorizedFlight<V : AnimationVector>(private val arriving: () -> 
         return AnimationVector4D((b.v1 - a.v1) * 1000f, (b.v2 - a.v2) * 1000f, (b.v3 - a.v3) * 1000f, (b.v4 - a.v4) * 1000f) as V
     }
 
+    private fun rect(v: V): Rect {
+        val r = v as AnimationVector4D
+        return Rect(r.v1, r.v2, r.v3, r.v4)
+    }
+
     private fun rectAt(millis: Float, initialValue: V, targetValue: V): V {
-        val a = initialValue as AnimationVector4D
-        val b = targetValue as AnimationVector4D
-        val r = arcRect(Rect(a.v1, a.v2, a.v3, a.v4), Rect(b.v1, b.v2, b.v3, b.v4), PokeMotion.flyProgress(millis), PokeMotion.ArcLean)
+        val r = arcRect(rect(initialValue), rect(targetValue), PokeMotion.flyProgress(millis), PokeMotion.ArcLean)
         @Suppress("UNCHECKED_CAST")
         return AnimationVector4D(r.left, r.top, r.right, r.bottom) as V
     }
@@ -204,7 +240,7 @@ internal class Flight {
     var arrivingMillis: (() -> Float)? = null
 
     /** How this thing's bounds travel, by [arrivingMillis]. */
-    val spec = FlightSpec { arrivingMillis }
+    val spec = FlightSpec(this)
 
     /** Where the source box was pressed, as a fraction of its size: the arriving fill wipes in from there. */
     var tap: Offset? = null
