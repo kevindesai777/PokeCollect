@@ -134,9 +134,9 @@ internal class FlightTimeline(private val length: Float = PokeMotion.FlightMilli
 /**
  * How a shared thing's bounds travel: along [arcRect] on [PokeMotion.Fly], after a short pause for
  * the lift, by the arriving copy's flight time ([Flight.arrivingMillis]), the clock its pose, wipe and
- * shine keep too, swipes included. It lasts the whole flight, landing and shine included
- * ([PokeMotion.FlightMillis]), so the screen change stays running (and the copies stay in the
- * overlay) until the thing has settled.
+ * shine keep too, swipes included. It lasts as long as the arriving copy's change
+ * ([Flight.lengthMillis]: the whole flight, landing and shine included), so the change stays running
+ * (and the copies stay in the overlay) until the thing has settled.
  *
  * Compose updates a transition's own animations before its child transitions', and each copy's
  * bounds run on a child of its screen's transition, so the arriving copy's timeline is this frame's.
@@ -178,7 +178,7 @@ private class VectorizedFlight<V : AnimationVector>(private val flight: Flight) 
     }
 
     override fun getDurationNanos(initialValue: V, targetValue: V, initialVelocity: V): Long =
-        PokeMotion.FlightMillis.toLong() * 1_000_000L
+        flight.lengthMillis.toLong() * 1_000_000L
 
     override fun getValueFromNanos(playTimeNanos: Long, initialValue: V, targetValue: V, initialVelocity: V): V {
         if (live) {
@@ -239,6 +239,12 @@ internal class Flight {
     /** The arriving copy's time into the flight, in ms: the clock both copies and the bounds move by. */
     var arrivingMillis: (() -> Float)? = null
 
+    /**
+     * How long the arriving copy's change runs, in ms: the bounds keep moving that long. Longer in a
+     * switch ([PokeMotion.SwitchMillis]), where the last thing takes off a moment after the first.
+     */
+    var lengthMillis: Int = PokeMotion.FlightMillis
+
     /** How this thing's bounds travel, by [arrivingMillis]. */
     val spec = FlightSpec(this)
 
@@ -250,6 +256,19 @@ internal class Flight {
     /** The other copy's look, seen from the copy [self]. */
     fun lookOtherThan(self: Any): FrameLook? = looks.entries.firstOrNull { it.key !== self }?.value
 }
+
+/**
+ * Which of [flights] (those of one switch) [flight] is from the top: rows top to bottom, a line's
+ * things left to right, by where each flies from. Read while drawing, once the flights have started
+ * (before that every thing is still on the page, so its place in the queue doesn't show).
+ */
+internal fun takeOffRank(flight: Flight, flights: Collection<Flight>): Int = flights.count { other ->
+    val dy = other.from.top - flight.from.top
+    other !== flight && (dy < -LineSlop || (abs(dy) <= LineSlop && other.from.left < flight.from.left))
+}
+
+/** How far apart two tops can be, in px, and still be one line of a grid. */
+private const val LineSlop = 1f
 
 /**
  * Each shared thing's [Flight], kept while a copy of it is composed ([hold]). Kept for good, every card

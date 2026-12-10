@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -23,8 +24,11 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,7 +59,10 @@ import com.pixel.pokecollect.designsystem.components.SleeveSize
 import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
 import com.pixel.pokecollect.designsystem.components.VersionTick
+import com.pixel.pokecollect.designsystem.motion.OnSwitch
+import com.pixel.pokecollect.designsystem.motion.SharedKey
 import com.pixel.pokecollect.designsystem.motion.SharedStage
+import com.pixel.pokecollect.designsystem.motion.SharedSwitch
 import com.pixel.pokecollect.designsystem.motion.arrival
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -86,16 +93,36 @@ fun SetScreen(
 ) {
     // View-only state: the layout and the open card. What shapes the data lives in SetViewModel.
     var binder by rememberSaveable { mutableStateOf(false) }
+    // As a switch between the list and the binder begins: the layout it leaves, and that layout's cards
+    // on screen, whose pictures fly into the other one (SharedSwitch's beforeSwitch).
+    var switchFrom by remember { mutableStateOf(binder) }
+    var travellers by remember { mutableStateOf(emptySet<String>()) }
     var openCard by rememberSaveable { mutableStateOf<String?>(null) }
     // The one card whose row travels into its page and back: the one opened, then the one the page
     // shows. Keys on every row made each row three shared things, each with its own layer.
     var travelling by rememberSaveable { mutableStateOf<String?>(null) }
     // Opening a card from a search takes the keyboard down: it would cover the card page's versions.
     val focus = LocalFocusManager.current
+    // Whether the list and the binder are switching (SharedSwitch's switching). A card opened meanwhile
+    // opens once they're done: its keys would change while things are in flight, and the two changes
+    // would cross (2026-12-09).
+    var switchingNow by remember { mutableStateOf(false) }
+    var heldOpen by remember { mutableStateOf<String?>(null) }
     val open: (String) -> Unit = { id ->
         focus.clearFocus()
-        travelling = id
-        openCard = id
+        if (switchingNow) {
+            heldOpen = id
+        } else {
+            travelling = id
+            openCard = id
+        }
+    }
+    LaunchedEffect(switchingNow, heldOpen) {
+        val id = heldOpen
+        if (!switchingNow && id != null) {
+            heldOpen = null
+            open(id)
+        }
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -104,9 +131,11 @@ fun SetScreen(
         // The set's own name and numbers, or until they load, what home's card showed: the parts that
         // travel are there from the first frame.
         val header = ready?.let { ChallengePreview(it.title, it.ticked, it.total, it.level, it.breakdown) } ?: preview
-        val title: @Composable () -> Unit = {
+        // A switch moves only the cards: matched in both layouts, the header's shared parts would lift and
+        // land in place. So the layout being left drops them; the one arriving keeps them, for home.
+        val title: @Composable (shared: Boolean) -> Unit = { shared ->
             // No name yet, no shared title: an empty one would swallow home's.
-            val sharedTitle = header?.let { ChallengePart(challenge, ChallengePart.Part.Title) }
+            val sharedTitle = header?.takeIf { shared }?.let { ChallengePart(challenge, ChallengePart.Part.Title) }
             ScreenTitle(header?.title ?: "", onBack = onBack, rootActions = rootActions, sharedKey = sharedTitle) {
                 if (ready != null) {
                     PokeCollectIconButton(
@@ -120,25 +149,29 @@ fun SetScreen(
             }
         }
         if (header == null) {
-            title()
+            title(true)
             return@Box
         }
         // Each block has its place in the deal when the screen opens from home (arrival): top to bottom.
-        val top: LazyGridScope.() -> Unit = {
-            full(0) { title() }
-            full(1) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+        // The header is the same in the list and the binder, so it stays put when they switch.
+        val top: LazyGridScope.(shared: Boolean) -> Unit = { shared ->
+            full(0, OnSwitch.Stays) { title(shared) }
+            full(1, OnSwitch.Stays) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
             if (ready?.searching != true) {
-                full(2) { ProgressCard(header, challenge) }
-                if (ready != null) full(3) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
+                full(2, OnSwitch.Stays) { ProgressCard(header, challenge, shared) }
+                if (ready != null) full(3, OnSwitch.Stays) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
-            if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4) { NothingHere(ready, query) }
+            if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4, OnSwitch.Stays) { NothingHere(ready, query) }
         }
         val sections = ready?.sections.orEmpty()
         /** The sections after [top], each card dealt in its place (a binder page's left to right). */
         val cardsIn: LazyGridScope.(@Composable (SetCardUi) -> Unit) -> Unit = { cardContent ->
             var order = 4
-            for (section in sections) {
-                if (section.title != null) full(order++) { SectionLabel("${section.title} · ${section.cards.size}") }
+            for ((index, section) in sections.withIndex()) {
+                // The first label sits under the header in both layouts (or above the screen in both), so it
+                // stays put with it; a later one is somewhere else in each.
+                val onSwitch = if (index == 0) OnSwitch.Stays else OnSwitch.Deals
+                if (section.title != null) full(order++, onSwitch) { SectionLabel("${section.title} · ${section.cards.size}") }
                 val first = order
                 itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card -> Box(Modifier.arrival(first + i)) { cardContent(card) } }
                 order += section.cards.size
@@ -151,6 +184,7 @@ fun SetScreen(
         // Out here, so each layout keeps its place while a card's page is open (the stage drops the list then).
         val listState = rememberLazyGridState()
         val binderState = rememberLazyGridState()
+        val gridState = { asBinder: Boolean -> if (asBinder) binderState else listState }
         // The cards and a card's page are two stages of this screen: the card's image travels between them.
         SharedStage(shownCard, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageCard ->
             if (stageCard != null) {
@@ -161,30 +195,49 @@ fun SetScreen(
                     onShowing = { travelling = it },
                     onClose = { openCard = null },
                 )
-            } else if (binder) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    modifier = Modifier.fillMaxSize(),
-                    state = binderState,
-                    contentPadding = padding,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    top()
-                    cardsIn { card -> BinderTile(card, level, shared = card.id == travelling, onOpen = { open(card.id) }) }
-                }
             } else {
-                // The list is a one-column grid, so the header code is shared with the binder page.
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(1),
-                    modifier = Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = padding,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    top()
-                    cardsIn { card ->
-                        SetCardRow(card, level, shared = card.id == travelling, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                // The list and the binder page switch in place (Kevin, 2026-12-09): each card on screen in both
+                // flies from one to the other, and the new layout opens where you were.
+                SharedSwitch(
+                    binder,
+                    Modifier.fillMaxSize(),
+                    beforeSwitch = { fromBinder, toBinder ->
+                        val from = gridState(fromBinder)
+                        switchFrom = fromBinder
+                        travellers = cardsOnScreen(from)
+                        gridState(toBinder).requestScrollToItem(from.firstVisibleItemIndex, from.firstVisibleItemScrollOffset)
+                    },
+                ) { asBinder, switching ->
+                    SideEffect { switchingNow = switching }
+                    val leaving = switching && asBinder == switchFrom
+                    // While switching, the pictures that travel have keys: the old layout's cards on screen, and
+                    // every card the new layout composes (only those on screen). Otherwise only the card that
+                    // travels to its page has them: keys on every row made each row three shared things.
+                    val keys = { card: SetCardUi ->
+                        when {
+                            card.id == travelling -> card.rowSharedKeys()
+                            switching && (!leaving || card.id in travellers) -> CardRowSharedKeys(image = card.imageKey())
+                            else -> null
+                        }
+                    }
+                    // The list is a one-column grid, so the header code is shared with the binder page. Both have
+                    // the same gaps, so the header stays put as they switch; a binder line adds its own below.
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (asBinder) 3 else 1),
+                        modifier = Modifier.fillMaxSize(),
+                        state = gridState(asBinder),
+                        contentPadding = padding,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        top(!leaving)
+                        cardsIn { card ->
+                            if (asBinder) {
+                                BinderTile(card, level, sharedKey = keys(card)?.image, onOpen = { open(card.id) })
+                            } else {
+                                SetCardRow(card, level, keys(card), onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                            }
+                        }
                     }
                 }
             }
@@ -192,16 +245,24 @@ fun SetScreen(
     }
 }
 
-/** A full-width block, dealt as number [order] when the screen opens from home. */
-private fun LazyGridScope.full(order: Int, content: @Composable () -> Unit) {
-    item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.arrival(order)) { content() } }
+/** A full-width block, dealt as number [order] when the screen opens from home, and as [onSwitch] says when the layout switches. */
+private fun LazyGridScope.full(order: Int, onSwitch: OnSwitch = OnSwitch.Deals, content: @Composable () -> Unit) {
+    item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.arrival(order, onSwitch)) { content() } }
+}
+
+/** The cards whose middle is on screen in [state]'s grid: the ones that fly when the layout switches. */
+private fun cardsOnScreen(state: LazyGridState): Set<String> {
+    val info = state.layoutInfo
+    return info.visibleItemsInfo
+        .filter { item -> item.key is String && item.offset.y + item.size.height / 2 in info.viewportStartOffset..info.viewportEndOffset }
+        .mapTo(mutableSetOf()) { it.key as String }
 }
 
 /** The set's progress: where its card on home opens into. From [state] even while the set loads (see [ChallengePreview]). */
 @Composable
-private fun ProgressCard(state: ChallengePreview, challenge: Route) {
+private fun ProgressCard(state: ChallengePreview, challenge: Route, shared: Boolean = true) {
     val fraction = if (state.total == 0) 0f else state.ticked.toFloat() / state.total
-    fun part(part: ChallengePart.Part) = ChallengePart(challenge, part)
+    fun part(part: ChallengePart.Part) = ChallengePart(challenge, part).takeIf { shared }
     PokeCollectCard(Modifier.padding(top = 6.dp), CardStyle.Feature, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
@@ -288,8 +349,8 @@ private val SetOrder.long: String
 private fun SetCardRow(
     card: SetCardUi,
     level: ChallengeLevel,
-    /** Whether this row travels into the card's page ([SetCardUi.rowSharedKeys]). */
-    shared: Boolean,
+    /** What of this row travels: into the card's page ([SetCardUi.rowSharedKeys]), or its picture into the binder. */
+    sharedKeys: CardRowSharedKeys?,
     onTick: (CatalogueVersion, Boolean) -> Unit,
     onCardTick: (cardId: String, ticked: Boolean) -> Unit,
     onOpen: () -> Unit,
@@ -307,7 +368,7 @@ private fun SetCardRow(
                 onCaughtChange = { onCardTick(card.id, it) },
                 onClick = onOpen,
                 image = image,
-                sharedKeys = if (shared) card.rowSharedKeys() else null,
+                sharedKeys = sharedKeys,
                 // Plays when the card is first had, not on each version the card page adds.
                 motion = rememberCatchEffectPlayer(card.id, if (have) 1 else 0, card.type, card.type2),
             )
@@ -320,7 +381,7 @@ private fun SetCardRow(
             versions = card.versions.map { v -> VersionTick(v.label, kindLabel(v.version.kind).foil, v.ticked) { onTick(v.version, it) } },
             onClick = onOpen,
             image = image,
-            sharedKeys = if (shared) card.rowSharedKeys() else null,
+            sharedKeys = sharedKeys,
             // Plays on every version ticked (the plan's recommendation); trainers and energy just fill.
             motion = rememberCatchEffectPlayer(card.id, card.tickedCount, card.type, card.type2),
         )
@@ -329,18 +390,22 @@ private fun SetCardRow(
 
 /** What of a card's row travels into its page. */
 private fun SetCardUi.rowSharedKeys() = CardRowSharedKeys(
-    image = CardPart(id, CardPart.Part.Image),
+    image = imageKey(),
     name = CardPart(id, CardPart.Part.Name),
     number = CardPart(id, CardPart.Part.Number),
 )
+
+/** The card's picture: the thumbnail, the binder tile, the page's image and the zoomed one. */
+private fun SetCardUi.imageKey() = CardPart(id, CardPart.Part.Image)
 
 /**
  * A binder pocket: the card, dimmed while nothing of it is ticked, and at Master a mark per version.
  * No catch effect here.
  */
 @Composable
-private fun BinderTile(card: SetCardUi, level: ChallengeLevel, shared: Boolean, onOpen: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun BinderTile(card: SetCardUi, level: ChallengeLevel, sharedKey: SharedKey?, onOpen: () -> Unit) {
+    // The 4 dp below make a binder line 14 dp from the next, with the grid's 10 dp gaps.
+    Column(Modifier.padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PokeCollectCardImage(
             number = card.number.substringBefore('/'),
             type = card.type,
@@ -350,7 +415,7 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, shared: Boolean, 
             missing = card.tickedCount == 0,
             contentDescription = card.name,
             onClick = onOpen,
-            sharedKey = if (shared) CardPart(card.id, CardPart.Part.Image) else null,
+            sharedKey = sharedKey,
         )
         if (level == ChallengeLevel.Master) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (v in card.versions) {
