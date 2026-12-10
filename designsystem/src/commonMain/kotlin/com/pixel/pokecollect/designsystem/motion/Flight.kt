@@ -103,13 +103,13 @@ internal class FlightTime {
 }
 
 /**
- * A copy's timeline (0 to 1 over [PokeMotion.FlightMillis]) as flight time, in ms: by the clock
- * with stalls left out ([FlightTime]); during a back swipe, by the finger (the timeline is then the
- * swipe's progress, and a whole swipe is [PokeMotion.SwipeMillis] of flight); and once the finger
- * lets go, by the clock again from where it was. Before, a swipe ran the flight by the timeline's
- * clock, so the card had landed by 30% of the swipe (Pixel 8, 2026-12-09).
+ * A change's timeline (0 to 1 over [length] ms) as its time, in ms: by the clock with stalls left out
+ * ([FlightTime]); during a back swipe, by the finger (the timeline is then the swipe's progress, and a
+ * whole swipe is [PokeMotion.SwipeMillis] of flight); and once the finger lets go, by the clock again
+ * from where it was. Before, a swipe ran the flight by the timeline's clock, so the card had landed
+ * by 30% of the swipe (Pixel 8, 2026-12-09).
  */
-internal class FlightTimeline {
+internal class FlightTimeline(private val length: Float = PokeMotion.FlightMillis.toFloat()) {
     private val time = FlightTime()
     private var swipedTo = Float.NaN
     private var letGoAt = Float.NaN
@@ -126,8 +126,8 @@ internal class FlightTimeline {
             letGoMillis = swipedTo * PokeMotion.SwipeMillis
             swipedTo = Float.NaN
         }
-        if (!letGoAt.isNaN()) return letGoMillis + (timeline - letGoAt) * PokeMotion.FlightMillis
-        return time.of(timeline * PokeMotion.FlightMillis)
+        if (!letGoAt.isNaN()) return letGoMillis + (timeline - letGoAt) * length
+        return time.of(timeline * length)
     }
 }
 
