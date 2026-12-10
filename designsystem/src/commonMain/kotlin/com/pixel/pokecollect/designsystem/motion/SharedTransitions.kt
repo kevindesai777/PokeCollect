@@ -30,9 +30,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -61,6 +63,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.lerp as lerpDp
 
@@ -601,6 +604,16 @@ fun Modifier.arrival(order: Int): Modifier {
     // Appeared once its screen had settled (a row scrolled in): nothing to deal, so nothing to add.
     val afterwards = remember(entry.clock) { Snapshot.withoutReadObservation { entry.clock.over() } }
     if (afterwards) return this
+    // Once the change is over it needs nothing more: no layer, no tap check (a long list keeps its rows
+    // while they're on screen), and none put back as the screen leaves. Not as each piece lands: taken
+    // off while the change still ran (rows that came late keep it going), the shared things inside
+    // were drawn a row too high until it ended (2026-12-09).
+    val done = remember(entry) { mutableStateOf(false) }
+    if (done.value) return this
+    LaunchedEffect(entry) {
+        snapshotFlow { !entry.changing() }.first { it }
+        done.value = true
+    }
     val start = PokeMotion.dealStartMillis(order)
     val end = PokeMotion.dealEndMillis(order)
     val clock = pieceClock(entry, end)
@@ -608,9 +621,6 @@ fun Modifier.arrival(order: Int): Modifier {
     // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it),
     // or one whose change is over however its time stands.
     val settled = { clock.over() || millis() >= end - start }
-    // Then it needs nothing: no layer, no tap check (a long list keeps its rows while they're on screen).
-    val landed by remember(clock) { derivedStateOf { settled() } }
-    if (landed) return this
     // Not there yet, so not to be tapped: a quick second tap on a card opened the menu being dealt
     // where the card had been (Pixel 8, 2026-12-09). Taken before what's inside sees it.
     val shown = rememberUpdatedState { settled() || millis() >= PokeMotion.DealFadeMillis }
