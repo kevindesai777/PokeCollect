@@ -208,6 +208,27 @@ class LiftAndLandTest {
         assertTrue(abs(time.millis(frame, swiping = false) - PokeMotion.FrameMillis) < 0.01f)
     }
 
+    @Test
+    fun aFlightGoesWithItsLastCopy() {
+        val flights = SharedFlights()
+        val key = object : SharedKey {}
+        // The list's copy, then the page's: one flight for both.
+        val flight = flights.of(key)
+        flights.hold(key, flight)
+        assertTrue(flights.of(key) === flight)
+        flights.hold(key, flight)
+        flights.release(key, flight)
+        assertEquals(1, flights.size)
+        flights.release(key, flight)
+        assertEquals(0, flights.size)
+        // A copy composed before the last one went keeps its flight, and brings it back.
+        val late = flights.of(key)
+        flights.hold(key, late)
+        flights.release(key, late)
+        flights.hold(key, late)
+        assertTrue(flights.of(key) === late)
+    }
+
     private fun assertClose(expected: Rect, actual: Rect) {
         val close = abs(expected.left - actual.left) < 0.01f && abs(expected.top - actual.top) < 0.01f &&
             abs(expected.right - actual.right) < 0.01f && abs(expected.bottom - actual.bottom) < 0.01f

@@ -251,7 +251,29 @@ internal class Flight {
     fun lookOtherThan(self: Any): FrameLook? = looks.entries.firstOrNull { it.key !== self }?.value
 }
 
+/**
+ * Each shared thing's [Flight], kept while a copy of it is composed ([hold]). Kept for good, every card
+ * ever opened stayed for the rest of the session.
+ */
 internal class SharedFlights {
-    private val flights = mutableMapOf<SharedKey, Flight>()
-    fun of(key: SharedKey): Flight = flights.getOrPut(key) { Flight() }
+    private class Held(val flight: Flight, var copies: Int)
+
+    private val flights = mutableMapOf<SharedKey, Held>()
+
+    fun of(key: SharedKey): Flight = flights.getOrPut(key) { Held(Flight(), 0) }.flight
+
+    /** A copy of [key] flying by [flight] is composed: keep it. */
+    fun hold(key: SharedKey, flight: Flight) {
+        val held = flights[key]
+        if (held != null && held.flight === flight) held.copies++ else flights[key] = Held(flight, 1)
+    }
+
+    /** That copy has gone: the flight goes with the last one. */
+    fun release(key: SharedKey, flight: Flight) {
+        val held = flights[key] ?: return
+        if (held.flight === flight && --held.copies <= 0) flights.remove(key)
+    }
+
+    /** How many things have a flight now. */
+    val size: Int get() = flights.size
 }
