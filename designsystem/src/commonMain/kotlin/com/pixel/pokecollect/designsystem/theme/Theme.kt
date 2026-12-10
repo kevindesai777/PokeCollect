@@ -202,13 +202,18 @@ enum class PokeElevation(val border: Dp, val offset: Dp) {
 }
 
 object PokeShapes {
-    val Tag = RoundedCornerShape(6.dp)
+    /** The corners of [Tag], [Small] and [Large], for what draws its own frame (a card's image). */
+    internal val TagCorner = 6.dp
+    internal val SmallCorner = 9.dp
+    internal val LargeCorner = 14.dp
+
+    val Tag = RoundedCornerShape(TagCorner)
 
     /** Tick boxes and tick marks: the caught box on a card, the Have mark in the Show menu. */
     val Tick = RoundedCornerShape(8.dp)
-    val Small = RoundedCornerShape(9.dp)
+    val Small = RoundedCornerShape(SmallCorner)
     val Medium = RoundedCornerShape(12.dp)
-    val Large = RoundedCornerShape(14.dp)
+    val Large = RoundedCornerShape(LargeCorner)
     val Fab = RoundedCornerShape(22.dp)
 
     /**

@@ -16,11 +16,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
@@ -138,9 +140,14 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     val previews = remember { mutableMapOf<Route, ChallengePreview>() }
 
     // How each screen came in (back leaves the same way), and how the change on screen now moves.
-    val entrances = remember { mutableMapOf<Route, ScreenChange>() }
+    // Kept through a rotation: forgotten, back from a set opened from home slid instead of closing
+    // into its card.
+    val entrances = rememberSaveable(saver = EntrancesSaver) { mutableMapOf() }
     var move by remember { mutableStateOf(Move(ScreenChange.Slide, forward = true)) }
     fun moving(change: ScreenChange) = if (reducedMotion) ScreenChange.Fade else change
+
+    /** How back from the top screen moves: the way it came in. */
+    fun leavingTop() = moving((backStack.lastOrNull() as? Route)?.let { entrances[it] } ?: ScreenChange.Slide)
 
     // The screens whose change is still running (a back swipe's aside). Until it has settled nothing
     // navigates: a back during an opening ran the opening backwards, so home came back a second late
@@ -171,9 +178,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 return
             }
             if (backStack.size > 1) {
-                val leaving = backStack.last() as? Route
-                move = Move(moving(leaving?.let { entrances.remove(it) } ?: ScreenChange.Slide), forward = false)
-                backStack.removeLastOrNull()
+                move = Move(leavingTop(), forward = false)
+                (backStack.removeLastOrNull() as? Route)?.let { entrances.remove(it) }
             }
         }
         fun isRoot(route: Route) = backStack.firstOrNull() == route
@@ -342,20 +348,13 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 // last push's: the screen arriving isn't the top yet, and the one leaving still is.
                 val top = backStack.lastOrNull()
                 val isTop = top != null && entry.contentKey == entries(top).contentKey
-                if (arriving != isTop) {
-                    Move(moving(entrances[top] ?: ScreenChange.Slide), forward = false, swiping = true)
-                } else {
-                    move
-                }
+                if (arriving != isTop) Move(leavingTop(), forward = false, swiping = true) else move
             },
         ),
         transitionSpec = { PokeMotion.screenTransform(move.change, forward = true) },
         popTransitionSpec = { PokeMotion.screenTransform(move.change, forward = false) },
         // A back gesture starts before back() runs: the screen leaves the way it came in, with the finger.
-        predictivePopTransitionSpec = { _ ->
-            val leaving = backStack.lastOrNull() as? Route
-            PokeMotion.screenTransform(moving(leaving?.let { entrances[it] } ?: ScreenChange.Slide), forward = false, swiping = true)
-        },
+        predictivePopTransitionSpec = { _ -> PokeMotion.screenTransform(leavingTop(), forward = false, swiping = true) },
         entryProvider = entries,
     )
 }
@@ -436,6 +435,16 @@ private fun isChanging(transition: Transition<EnterExitState>): Boolean {
 
 /** The longest a screen change takes, with room to spare: a Lift's flight plus a slow first frame. */
 private const val LONGEST_CHANGE_MILLIS = 2000L
+
+/** How each screen came in, saved as text: each route (JSON) and its change. */
+internal val EntrancesSaver = Saver<MutableMap<Route, ScreenChange>, List<String>>(
+    save = { entrances -> entrances.flatMap { (route, change) -> listOf(Json.encodeToString(Route.serializer(), route), change.name) } },
+    restore = { saved ->
+        saved.chunked(2).associateTo(mutableMapOf()) { (route, change) ->
+            Json.decodeFromString(Route.serializer(), route) to ScreenChange.valueOf(change)
+        }
+    },
+)
 
 /** A tracked set opens; any other goes to the level step first. */
 private fun SetRow.destination(): Route = challengeId?.let { SetChallenge(it) } ?: ChooseLevel(set.id)

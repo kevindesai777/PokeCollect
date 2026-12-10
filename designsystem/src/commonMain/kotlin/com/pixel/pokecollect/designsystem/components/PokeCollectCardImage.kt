@@ -61,6 +61,7 @@ import com.pixel.pokecollect.designsystem.theme.LiftSlot
 import com.pixel.pokecollect.designsystem.theme.ModifierLocalShadowLift
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
+import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.designsystem.theme.typeFill
 
@@ -120,7 +121,8 @@ fun PokeCollectCardImage(
         ink = placeholderInk(missing, PokeColors.OnSurface),
     )
     val part = sharedPart(sharedKey, SharedRole.Image, look = own)
-    // Pressed, it sinks into its shadow, as every tappable box does (pressableBox).
+    // Pressed, it sinks into its shadow, as every tappable box does. Not through pressableBox: that
+    // draws a fixed frame (brutal), and this one changes as the card flies (FrameLook).
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val sunk = onClick != null && pressed
@@ -199,11 +201,10 @@ internal class CardImageSpec(
 
 internal val CardImageSize.spec: CardImageSpec
     get() = when (this) {
-        // The corners are PokeShapes' Tag, Small and Large.
-        CardImageSize.Thumbnail -> CardImageSpec(56.dp, 6.dp, PokeElevation.Flat, 4.dp, 13.sp)
+        CardImageSize.Thumbnail -> CardImageSpec(56.dp, PokeShapes.TagCorner, PokeElevation.Flat, 4.dp, 13.sp)
         // Tile and Large have no width of their own; theirs is what the screen gives them.
-        CardImageSize.Tile -> CardImageSpec(Dp.Unspecified, 9.dp, PokeElevation.Raised, 8.dp, 20.sp)
-        CardImageSize.Large -> CardImageSpec(Dp.Unspecified, 14.dp, PokeElevation.Lifted, 20.dp, 40.sp)
+        CardImageSize.Tile -> CardImageSpec(Dp.Unspecified, PokeShapes.SmallCorner, PokeElevation.Raised, 8.dp, 20.sp)
+        CardImageSize.Large -> CardImageSpec(Dp.Unspecified, PokeShapes.LargeCorner, PokeElevation.Lifted, 20.dp, 40.sp)
     }
 
 /** The slot a card left: its outline, dashed. */

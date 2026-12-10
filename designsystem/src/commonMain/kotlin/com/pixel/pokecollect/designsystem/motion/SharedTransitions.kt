@@ -458,7 +458,10 @@ private val NominalShadow = 4.dp
  * The time of one change, in ms from its start ([PokeMotion.FlightMillis] for a screen's change), read
  * while drawing: what travels, its shine and the pieces dealt around it all keep it, so they move
  * together. It comes from one timeline on [transition] that runs [length] long (only where something
- * travels: else it snaps), stalls left out and a back swipe's finger followed ([FlightTimeline]).
+ * travels: else it snaps), stalls left out and a back swipe's finger followed ([FlightTimeline]). A
+ * swipe's progress is read off that timeline, which is right while nothing in the change runs longer
+ * than it (Compose's own progress is library-only API): keep everything else in a Lift within
+ * [PokeMotion.FlightMillis].
  *
  * Every arrival starts from 0: a screen that has left is back at the start of its timeline. A card
  * closed before it had landed (in a [SharedStage]) brought its list back from PostExit, and with the
