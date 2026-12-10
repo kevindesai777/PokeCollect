@@ -229,6 +229,65 @@ class LiftAndLandTest {
         assertTrue(flights.of(key) === late)
     }
 
+    @Test
+    fun aSwitchsFlightsTakeOffInTurnFromTheTop() {
+        // A binder page's two lines, given out of order: left to right on a line, then the next line.
+        val flights = listOf(
+            Rect(130f, 400f, 240f, 555f),
+            Rect(16f, 400.5f, 126f, 555.5f),
+            Rect(16f, 200f, 126f, 355f),
+            Rect(250f, 400f, 360f, 555f),
+        ).map { r -> Flight().apply { from = r } }
+        assertEquals(listOf(2, 1, 0, 3), flights.map { takeOffRank(it, flights) })
+        assertEquals(0f, PokeMotion.switchDelayMillis(0))
+        assertEquals(PokeMotion.SwitchStaggerMillis, PokeMotion.switchDelayMillis(1))
+        // Past the last step, the rest go together.
+        assertEquals(PokeMotion.switchDelayMillis(PokeMotion.SwitchStaggerMax), PokeMotion.switchDelayMillis(40))
+    }
+
+    @Test
+    fun everythingInASwitchHasLandedBeforeItEnds() {
+        val lastLands = PokeMotion.switchDelayMillis(PokeMotion.SwitchStaggerMax) + PokeMotion.LandAtMillis + PokeMotion.Land.settleMillis(0.004f)
+        assertTrue(lastLands <= PokeMotion.SwitchMillis, "the last card settles at $lastLands of ${PokeMotion.SwitchMillis}")
+        assertTrue(PokeMotion.dealEndMillis(PokeMotion.DealMax) <= PokeMotion.SwitchMillis)
+        // Still well under a second and a half, with room past the last landing for a slow first frame.
+        assertTrue(PokeMotion.SwitchMillis in 900..1100, "switch ${PokeMotion.SwitchMillis} ms")
+    }
+
+    @Test
+    fun aCardLeavingLateInASwitchWaitsItsTurnAndEndsOnItsPlace() {
+        val delay = PokeMotion.switchDelayMillis(PokeMotion.SwitchStaggerMax)
+        var now = 0f
+        val flight = Flight().apply {
+            lengthMillis = PokeMotion.SwitchMillis
+            arrivingMillis = { now - delay }
+        }
+        val spec = flight.spec.vectorize(Rect.VectorConverter)
+        val a = AnimationVector4D(from.left, from.top, from.right, from.bottom)
+        val b = AnimationVector4D(to.left, to.top, to.right, to.bottom)
+        val zero = AnimationVector4D(0f, 0f, 0f, 0f)
+        assertEquals(PokeMotion.SwitchMillis * 1_000_000L, spec.getDurationNanos(a, b, zero))
+        val frame = (PokeMotion.FrameMillis * 1_000_000).toLong()
+        var end = a
+        for (nanos in 0L..spec.getDurationNanos(a, b, zero) step frame) {
+            now = nanos / 1_000_000f
+            end = spec.getValueFromNanos(nanos, a, b, zero)
+            // Still in its pocket until its turn and the lift before it leaves.
+            if (now <= delay + PokeMotion.FlyDelayMillis) assertTrue(abs(end.v2 - from.top) < 0.01f, "left early: $end at $now ms")
+        }
+        assertTrue(abs(end.v1 - to.left) < 0.5f && abs(end.v4 - to.bottom) < 0.5f, "ends at $end")
+    }
+
+    @Test
+    fun theOldLayoutDropsBackAsThePageUnderALiftedCardDoes() {
+        assertEquals(1f, PokeMotion.dropBackAlpha(0f))
+        assertEquals(0f, PokeMotion.dropBackAlpha(PokeMotion.DropBackFadeMillis.toFloat()))
+        assertEquals(1f, PokeMotion.dropBackScale(0f))
+        assertEquals(PokeMotion.DropBackScale, PokeMotion.dropBackScale(PokeMotion.DropBackMillis.toFloat()))
+        // Gone by the time the old layout stops taking up the screen.
+        assertTrue(PokeMotion.DropBackMillis <= PokeMotion.LeaveMillis)
+    }
+
     private fun assertClose(expected: Rect, actual: Rect) {
         val close = abs(expected.left - actual.left) < 0.01f && abs(expected.top - actual.top) < 0.01f &&
             abs(expected.right - actual.right) < 0.01f && abs(expected.bottom - actual.bottom) < 0.01f
