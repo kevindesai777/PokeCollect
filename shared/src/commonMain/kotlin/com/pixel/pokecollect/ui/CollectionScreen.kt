@@ -3,6 +3,11 @@ package com.pixel.pokecollect.ui
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
@@ -27,6 +35,9 @@ import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +61,7 @@ import com.pixel.pokecollect.designsystem.components.TagStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectFab
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
+import com.pixel.pokecollect.designsystem.components.spec
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.CardStyle
@@ -60,10 +72,19 @@ import com.pixel.pokecollect.designsystem.components.PokeCollectIconTile
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectTextField
 import com.pixel.pokecollect.designsystem.components.TextFieldStyle
+import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
 import com.pixel.pokecollect.designsystem.theme.PokeColors
+import kotlinx.coroutines.launch
 import com.pixel.pokecollect.designsystem.theme.typeFill
 
 private val ScreenMargin = 20.dp
+
+/** The mic button's size and its gap from the bottom: [BackToTop] sits level with it, in the middle. */
+private val FabSize = 76.dp
+private val FabBottom = 24.dp
+
+/** Items above the first visible one before [BackToTop] shows: the four header blocks and about a screen of cards. */
+private const val BackToTopAfter = 12
 
 @Composable
 fun CollectionScreen(
@@ -85,6 +106,7 @@ fun CollectionScreen(
 ) {
     // View-only state. Anything that shapes the data lives in CollectionViewModel.
     var browsing by rememberSaveable { mutableStateOf(false) }
+    val list = rememberLazyListState()
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val title: @Composable () -> Unit = {
@@ -109,6 +131,7 @@ fun CollectionScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -149,14 +172,40 @@ fun CollectionScreen(
         }
 
         if (!empty) {
+            BackToTop(list, Modifier.align(Alignment.BottomCenter).padding(bottom = FabBottom + (FabSize - IconButtonSize.Large.spec.first) / 2))
             PokeCollectFab(
                 Icons.Default.Mic,
                 "Say your cards",
                 onVoice,
                 // Dealt last when the screen opens from home.
-                Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = 24.dp).arrival(PokeMotion.LastDealt),
+                Modifier.align(Alignment.BottomEnd).padding(end = ScreenMargin, bottom = FabBottom).arrival(PokeMotion.LastDealt),
             )
         }
+    }
+}
+
+/**
+ * Back to the title, search and view chips from deep in the list. It shows once the list is about
+ * a screen past them, at the bottom in the middle, level with the mic button and clear of the ticks.
+ * With reduced motion on, it jumps instead of scrolling.
+ */
+@Composable
+private fun BackToTop(list: LazyListState, modifier: Modifier) {
+    val pastTop by remember(list) { derivedStateOf { list.firstVisibleItemIndex >= BackToTopAfter } }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = rememberSystemReducedMotion()
+    AnimatedVisibility(
+        visible = pastTop,
+        modifier = modifier,
+        enter = fadeIn() + scaleIn(initialScale = 0.6f),
+        exit = fadeOut() + scaleOut(targetScale = 0.6f),
+    ) {
+        PokeCollectIconButton(
+            Icons.Default.ArrowUpward,
+            "Back to top",
+            onClick = { scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) } },
+            size = IconButtonSize.Large,
+        )
     }
 }
 
