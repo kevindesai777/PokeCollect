@@ -1,5 +1,2 @@
-- Track card sets from Sword & Shield, Scarlet & Violet and Mega Evolution, plus the McDonald's sets from 2021 to 2024.
-- Collect one of each card, or the master set with every version from packs, reverse holos and patterns included.
-- Switch off what you don't collect, like Master Ball patterns or a Trainer Gallery.
-- See card pictures, in a list or on binder pages.
-- Your Dex Challenge stays, next to your sets.
+- New transitions: cards and challenges now fly between screens.
+- A back-to-top button on the Dex Challenge list.
