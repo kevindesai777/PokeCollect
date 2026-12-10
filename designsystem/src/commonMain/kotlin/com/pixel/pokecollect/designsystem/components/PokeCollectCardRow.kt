@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.SharedRole
+import com.pixel.pokecollect.designsystem.motion.shared
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
@@ -155,8 +158,10 @@ fun PokeCollectCardRow(
     modifier: Modifier = Modifier,
     image: ImageBitmap? = null,
     motion: CardRowMotion? = null,
+    /** What of the row travels into the card's page: its thumbnail, name and number. */
+    sharedKeys: CardRowSharedKeys? = null,
 ) {
-    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion) { textShadow ->
+    SetCardRow(name, number, rarity, type, versions.any { it.ticked }, onClick, modifier, image, motion, sharedKeys) { textShadow ->
         // The sleeves' labels get the same shadow as the row's text while an effect plays.
         CompositionLocalProvider(LocalRowTextShadow provides textShadow) {
             FlowRow(
@@ -191,12 +196,21 @@ fun PokeCollectCardRow(
     modifier: Modifier = Modifier,
     image: ImageBitmap? = null,
     motion: CardRowMotion? = null,
+    /** What of the row travels into the card's page: its thumbnail, name and number. */
+    sharedKeys: CardRowSharedKeys? = null,
 ) {
     SetCardRow(
-        name, number, rarity, type, caught, onClick, modifier, image, motion,
+        name, number, rarity, type, caught, onClick, modifier, image, motion, sharedKeys,
         tickBox = { PokeCollectCheckbox(caught, onCaughtChange, Modifier.semantics { contentDescription = name }) },
     )
 }
+
+/**
+ * What of a set's card row travels into the card's page, each as the [SharedKey] the page gives its
+ * copy: the thumbnail (an image), the name and the "number · rarity" line (text, which grows without
+ * rewrapping). Null leaves that part where it is.
+ */
+class CardRowSharedKeys(val image: SharedKey? = null, val name: SharedKey? = null, val number: SharedKey? = null)
 
 /** A set's row: the thumbnail, the name and number, then [below] (the sleeves) or a [tickBox] at the end. */
 @Composable
@@ -210,6 +224,7 @@ private fun SetCardRow(
     modifier: Modifier,
     image: ImageBitmap?,
     motion: CardRowMotion?,
+    sharedKeys: CardRowSharedKeys?,
     tickBox: (@Composable () -> Unit)? = null,
     below: @Composable (textShadow: Shadow?) -> Unit = {},
 ) {
@@ -232,13 +247,20 @@ private fun SetCardRow(
             image = image,
             size = CardImageSize.Thumbnail,
             missing = !(motion?.circleFilled(caught) ?: caught),
+            sharedKey = sharedKeys?.image,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(name, style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow), color = PokeColors.OnSurface)
+            Text(
+                name,
+                style = MaterialTheme.typography.titleSmall.copy(shadow = textShadow),
+                color = PokeColors.OnSurface,
+                modifier = Modifier.shared(sharedKeys?.name, SharedRole.Text),
+            )
             Text(
                 if (rarity != null) "$number · $rarity" else number,
                 style = NumberStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
                 color = muted,
+                modifier = Modifier.shared(sharedKeys?.number, SharedRole.Text),
             )
             below(textShadow)
         }

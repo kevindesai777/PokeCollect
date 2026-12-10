@@ -25,7 +25,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -203,13 +202,18 @@ enum class PokeElevation(val border: Dp, val offset: Dp) {
 }
 
 object PokeShapes {
-    val Tag = RoundedCornerShape(6.dp)
+    /** The corners of [Tag], [Small] and [Large], for what draws its own frame (a card's image). */
+    internal val TagCorner = 6.dp
+    internal val SmallCorner = 9.dp
+    internal val LargeCorner = 14.dp
+
+    val Tag = RoundedCornerShape(TagCorner)
 
     /** Tick boxes and tick marks: the caught box on a card, the Have mark in the Show menu. */
     val Tick = RoundedCornerShape(8.dp)
-    val Small = RoundedCornerShape(9.dp)
+    val Small = RoundedCornerShape(SmallCorner)
     val Medium = RoundedCornerShape(12.dp)
-    val Large = RoundedCornerShape(14.dp)
+    val Large = RoundedCornerShape(LargeCorner)
     val Fab = RoundedCornerShape(22.dp)
 
     /**
@@ -244,7 +248,7 @@ private class InsideShape(private val outer: RoundedCornerShape, private val bor
 /**
  * Neubrutalist box: solid offset shadow (no blur), fill, ink border. Pass offset = 0.dp for "pressed".
  *
- * The shadow is Compose's own drop shadow with no blur. (This used to come from the
+ * The shadow is [hardShadow], the outline drawn offset. (This used to come from the
  * neubrutalism-compose-multiplatform library, which publishes no wasm build.)
  */
 fun Modifier.brutal(
@@ -255,11 +259,7 @@ fun Modifier.brutal(
 ): Modifier = this
     .then(
         if (offset > 0.dp) {
-            Modifier.dropShadow(shape) {
-                radius = 0f
-                this.offset = Offset(offset.toPx(), offset.toPx())
-                color = PokeColors.Ink
-            }
+            Modifier.hardShadow(shape) { Offset(offset.toPx(), offset.toPx()) }
         } else {
             Modifier
         }
