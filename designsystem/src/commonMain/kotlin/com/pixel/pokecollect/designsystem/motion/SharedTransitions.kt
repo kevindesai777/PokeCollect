@@ -2,6 +2,7 @@ package com.pixel.pokecollect.designsystem.motion
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -34,9 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -63,6 +66,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.lerp as lerpDp
@@ -92,6 +96,14 @@ private class VisibilityEntry(
     val changing: () -> Boolean,
     val swiping: () -> Boolean,
     val travels: () -> Boolean,
+    /** One of a [SharedSwitch]'s layouts, not a screen or a stage. */
+    val switch: Boolean,
+    /** Whether its switch is on: from just before the change starts until it's over ([SharedSwitch]). */
+    val switching: () -> Boolean,
+    /** How long this content has been leaving, in ms, stalls left out: what its pieces drop back by. */
+    val leavingMillis: () -> Float,
+    /** How long its change runs, in ms: [ChangeClock]'s length. */
+    val lengthMillis: Int,
 )
 
 /** What is appearing or leaving around this content: the screen's change, then any stages inside it. */
@@ -130,6 +142,8 @@ private fun SharedVisibility(
     changing: Boolean,
     swiping: Boolean,
     travels: Boolean,
+    leaving: State<Float>,
+    switching: (() -> Boolean)?,
     content: @Composable () -> Unit,
 ) {
     val outer = LocalSharedVisibilityScopes.current
@@ -140,9 +154,14 @@ private fun SharedVisibility(
     val changingNow = remember { { change.value } }
     val swipingNow = remember { { swipe.value } }
     val travelsNow = remember { { travel.value } }
-    val clock = rememberChangeClock(scope.transition, PokeMotion.FlightMillis.toFloat(), changingNow, swipingNow, travelsNow)
-    val scopes = remember(outer, scope, dealt, clock) {
-        outer + VisibilityEntry(scope, dealt, clock, changingNow, swipingNow, travelsNow)
+    val switch = switching != null
+    val length = if (switch) PokeMotion.SwitchMillis else PokeMotion.FlightMillis
+    val clock = rememberChangeClock(scope.transition, length.toFloat(), changingNow, swipingNow, travelsNow)
+    // One time for the whole of this content's leaving, fed by every piece that drops back.
+    val leaveTime = remember(leaving) { FlightTime() }
+    val leavingMillis = remember(leaving) { { leaveTime.of(leaving.value * PokeMotion.LeaveMillis) } }
+    val scopes = remember(outer, scope, dealt, clock, switching) {
+        outer + VisibilityEntry(scope, dealt, clock, changingNow, swipingNow, travelsNow, switch, switching ?: { false }, leavingMillis, length)
     }
     CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
 }
@@ -183,6 +202,19 @@ fun ScreenTransition(
     swiping: Boolean = false,
     changing: Boolean = scope.transition.currentState != scope.transition.targetState,
     content: @Composable () -> Unit,
+) = ChangeContent(scope, change, forward, swiping, changing, switching = null, content = content)
+
+/** [ScreenTransition], or with [switching] one of a [SharedSwitch]'s layouts (that switch's mode). */
+@Composable
+private fun ChangeContent(
+    scope: AnimatedVisibilityScope,
+    change: ScreenChange,
+    forward: Boolean,
+    swiping: Boolean,
+    changing: Boolean,
+    switching: (() -> Boolean)?,
+    refuseTaps: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val transition = scope.transition
     val arriving = transition.targetState == EnterExitState.Visible
@@ -212,13 +244,14 @@ fun ScreenTransition(
     ) {
         // Decided once, as the screen first appears. Worked out again on every change, a back swipe
         // let go of (cancelled) dealt the set screen anew from nothing: a blank page (Pixel 8, 2026-12-09).
-        val dealt = remember { change == ScreenChange.Lift && forward && arriving }
-        SharedVisibility(scope, dealt, changing, swiping, travels = change == ScreenChange.Lift, content = content)
+        // A switch deals its own way ([arrival]'s switch).
+        val dealt = remember { change == ScreenChange.Lift && forward && arriving && switching == null }
+        SharedVisibility(scope, dealt, changing, swiping, travels = change == ScreenChange.Lift, leaving, switching, content)
         // On top of the screen leaving, so taps stop here until it has faded. The screen arriving takes
         // them: its pieces that aren't dealt in yet don't ([arrival]). Blocking all of it for all of its
         // change (about a second, much of it settling too little to see) lost every first tap, and a
         // fixed first moment still lost quick ones (iPhone, 2026-12-09).
-        if (!arriving && !gone) {
+        if ((!arriving && !gone) || refuseTaps) {
             Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         }
     }
@@ -261,6 +294,80 @@ fun <S> SharedStage(
         transitionSpec = { PokeMotion.screenTransform(change, forward(initialState, targetState)) },
     ) { state ->
         ScreenTransition(this, change, goingIn) { content(state) }
+    }
+}
+
+/**
+ * Lays [content] out as [targetState] says, and on a change switches it in place: the same screen in
+ * another layout (a set's list and its binder page). What's shared in both travels, one thing after
+ * another from the top; the old layout's pieces drop back where they are and the new one's are dealt
+ * from the first one on screen ([arrival]); pieces that are the same in both ([OnSwitch.Stays]) don't
+ * move. Kevin picked it from the mockup, over dealing the new layout alone (2026-12-09).
+ *
+ * [content] gets whether the switch is on: from just before its change starts until it's over. That's
+ * when to put keys on what should travel: never while a change runs, which would move a thing in
+ * flight (2026-12-09). For the same reason a switch waits for every change around it to end (the
+ * screen opening, a card closing into its row), and one asked for during a switch comes after it.
+ * Scrolling ends a switch, as it ends a [SharedStage]'s change. When the phone asks for less motion
+ * it switches at once.
+ *
+ * [beforeSwitch] is called as a switch begins, before the new layout is composed: the moment to
+ * scroll it to where the old one is, and to note what's on screen.
+ */
+@Composable
+fun <S> SharedSwitch(
+    targetState: S,
+    modifier: Modifier = Modifier,
+    beforeSwitch: (from: S, to: S) -> Unit = { _, _ -> },
+    content: @Composable (state: S, switching: Boolean) -> Unit,
+) {
+    val prepare = rememberUpdatedState(beforeSwitch)
+    val travels = LocalSharedTransitionScope.current != null
+    val around = rememberUpdatedState(LocalSharedVisibilityScopes.current)
+    val target = rememberUpdatedState(targetState)
+    val stage = remember { SeekableTransitionState(targetState) }
+    var switching by remember { mutableStateOf(false) }
+    LaunchedEffect(stage, travels) {
+        switching = false
+        while (true) {
+            snapshotFlow { target.value != stage.currentState && around.value.none { it.changing() } }.first { it }
+            val next = target.value
+            prepare.value(stage.currentState, next)
+            if (!travels) {
+                stage.snapTo(next)
+                continue
+            }
+            switching = true
+            // The keys go on in one frame and are laid out where they are, and the change starts in the next.
+            withFrameNanos { }
+            withFrameNanos { }
+            // On its own job: a scroll snaps the stage to its end, which cancels the animation, not this loop.
+            coroutineScope { launch { stage.animateTo(next) }.join() }
+            switching = false
+        }
+    }
+    val scope = rememberCoroutineScope()
+    val settleOnScroll = remember(stage) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (stage.currentState != stage.targetState) scope.launch { stage.snapTo(stage.targetState) }
+                return Offset.Zero
+            }
+        }
+    }
+    val transition = rememberTransition(stage, label = "SharedSwitch")
+    transition.AnimatedContent(
+        modifier = modifier.background(PokeColors.Background).nestedScroll(settleOnScroll),
+        // Neither layout moves as a whole: their pieces do.
+        transitionSpec = { ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null) },
+    ) { state ->
+        val changing = this.transition.currentState != this.transition.targetState
+        // The layout asked to go takes no taps from then on. Before its change started (two frames and
+        // more), a card tapped on it opened its page mid-switch (2026-12-09).
+        val asked = target.value != state
+        ChangeContent(this, ScreenChange.Lift, forward = true, swiping = false, changing = changing, switching = { switching }, refuseTaps = asked) {
+            content(state, switching)
+        }
     }
 }
 
@@ -310,6 +417,8 @@ internal class SharedPart(
     private val active: () -> Boolean,
     private val arriving: () -> Boolean,
     private val millis: () -> Float,
+    /** False in a switch: the shine is for a card landing on its own page, and a dozen at once is noise. */
+    private val shines: Boolean = true,
 ) {
     /** True while this thing is travelling. Read while drawing. */
     fun inFlight(): Boolean = flight != null && active()
@@ -323,7 +432,7 @@ internal class SharedPart(
 
     /** How far the shine has crossed a card landing on its page (0 to 1), or null when it isn't shining. */
     fun glint(): Float? {
-        if (flight == null || !active() || !arriving() || flight.to.width <= flight.from.width) return null
+        if (flight == null || !shines || !active() || !arriving() || flight.to.width <= flight.from.width) return null
         return ((millis() - PokeMotion.GlintAtMillis) / PokeMotion.GlintMillis).takeIf { it in 0f..1f }
     }
 
@@ -355,15 +464,38 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
         SideEffect { flight.looks[self] = look }
         DisposableEffect(flight) { onDispose { flight.looks.remove(self) } }
     }
-    val clock = pieceClock(entry, PokeMotion.FlightMillis.toFloat())
+    val clock = pieceClock(entry, entry.lengthMillis.toFloat())
     val state = with(transitions) { rememberSharedContentState(key) }
     val active = { transitions.isTransitionActive && state.isMatchFound }
     val arriving = { clock.arriving }
+    // In a switch the things that travel take off in turn, from the top: the arriving copy's time
+    // starts when its turn comes. Only the ones travelling now count (a card on screen in one layout
+    // has its key too, and nothing to fly to).
+    val switch = entry.switch
+    if (switch) {
+        DisposableEffect(clock, flight) {
+            clock.flights[flight] = active
+            onDispose { clock.flights.remove(flight) }
+        }
+    }
     // Both copies keep the arriving copy's time. It starts once the new screen has drawn, which on a
     // slow first frame (500 ms in the simulator) is later than the leaving copy's: on their own, the
     // two copies of a card were out of step for the whole flight. A leaving copy on its own has landed.
-    val ownMillis = remember(clock) { { if (clock.arriving) clock.millis() else PokeMotion.FlightMillis.toFloat() } }
-    SideEffect { if (clock.arriving) flight.arrivingMillis = ownMillis }
+    val ownMillis = remember(clock, flight, switch) {
+        {
+            when {
+                !clock.arriving -> entry.lengthMillis.toFloat()
+                switch -> clock.millis() - clock.takeOffMillis(flight)
+                else -> clock.millis()
+            }
+        }
+    }
+    SideEffect {
+        if (clock.arriving) {
+            flight.arrivingMillis = ownMillis
+            flight.lengthMillis = entry.lengthMillis
+        }
+    }
     DisposableEffect(flight, ownMillis) { onDispose { if (flight.arrivingMillis === ownMillis) flight.arrivingMillis = null } }
     val millis = { (flight.arrivingMillis ?: ownMillis)() }
     val bounds = remember(flight) {
@@ -439,7 +571,7 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
     } else {
         Modifier
     }
-    return SharedPart(modifier, content, self, flight, active, arriving, millis)
+    return SharedPart(modifier, content, self, flight, active, arriving, millis, shines = !switch)
 }
 
 /** An outline with nothing in it: a layer clipped to it draws nothing and takes no touches. */
@@ -476,6 +608,16 @@ internal class ChangeClock(
 ) {
     /** A fresh one for each arrival: the one before may have stalled, or been a swipe. */
     private var time = FlightTimeline(length)
+
+    /** In a switch, the flights arriving by this clock, each with whether it travels now: they take off in turn. */
+    val flights = mutableMapOf<Flight, () -> Boolean>()
+
+    /** In a switch, the [arrival] orders of the pieces dealt by this clock: each is dealt by its place among them. */
+    val dealt = mutableListOf<Int>()
+
+    /** When [flight], arriving by this clock in a switch, takes off ([takeOffRank]). */
+    fun takeOffMillis(flight: Flight): Float =
+        PokeMotion.switchDelayMillis(takeOffRank(flight, flights.filterValues { it() }.keys))
 
     fun restart() {
         time = FlightTimeline(length)
@@ -591,6 +733,18 @@ internal fun Modifier.shared(key: SharedKey?, role: SharedRole): Modifier = this
 @Composable
 fun Modifier.sharedText(key: SharedKey?): Modifier = shared(key, SharedRole.Text)
 
+/** What a piece does when the layout around it switches ([SharedSwitch]). */
+enum class OnSwitch {
+    /** It's laid out anew (a card, a section's label): it drops back in the layout leaving and is dealt in the one arriving. */
+    Deals,
+
+    /**
+     * It's the same in both layouts (a screen's header): shown at once in the layout arriving, and
+     * hidden at once in the one leaving, under it, so it doesn't move at all.
+     */
+    Stays,
+}
+
 /**
  * Makes this one of the pieces dealt onto a screen arriving by a [ScreenChange.Lift], number [order]
  * from the top (0 first): it drops in lifted a beat after the one before, then lands with a half
@@ -598,11 +752,16 @@ fun Modifier.sharedText(key: SharedKey?): Modifier = shared(key, SharedRole.Text
  * leaving, or once it has settled. Put it on each block of a screen (its title bar, search field,
  * each row), not on what's inside them. A shared thing can have one too: it's dealt when it has
  * nothing to travel from (a card's name, opened from the binder).
+ *
+ * In a [SharedSwitch] it does what [onSwitch] says. Dealt pieces are dealt by their place among the
+ * ones dealt there, so the first on screen goes first however far down the list it is: counted from
+ * the top, every card past the ninth would drop at once.
  */
 @Composable
-fun Modifier.arrival(order: Int): Modifier {
+fun Modifier.arrival(order: Int, onSwitch: OnSwitch = OnSwitch.Deals): Modifier {
     if (LocalSharedTransitionScope.current == null) return this
     val entry = currentEntry() ?: return this
+    if (entry.switch) return switchPiece(entry, order, onSwitch)
     if (!entry.dealt) return this
     // Appeared once its screen had settled (a row scrolled in): nothing to deal, so nothing to add.
     val afterwards = remember(entry.clock) { Snapshot.withoutReadObservation { entry.clock.over() } }
@@ -624,6 +783,51 @@ fun Modifier.arrival(order: Int): Modifier {
     // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it),
     // or one whose change is over however its time stands.
     val settled = { clock.over() || millis() >= end - start }
+    return dealt(clock, millis, settled)
+}
+
+/**
+ * A piece's part in a [SharedSwitch]: only while the switch is on, which starts before its change
+ * and ends after it, so nothing here is added or taken off while a change runs.
+ */
+@Composable
+private fun Modifier.switchPiece(entry: VisibilityEntry, order: Int, onSwitch: OnSwitch): Modifier {
+    if (!entry.switching()) return this
+    val clock = entry.clock
+    val leaving = { !clock.arriving }
+    if (onSwitch == OnSwitch.Stays) return graphicsLayer { if (leaving()) alpha = 0f }
+    // Dealt in the layout arriving; the one there as the switch began only drops back.
+    val arrives = remember(clock) { Snapshot.withoutReadObservation { clock.arriving && !clock.over() } }
+    if (arrives) {
+        DisposableEffect(clock, order) {
+            clock.dealt += order
+            onDispose { clock.dealt.remove(order) }
+        }
+    }
+    // By its place among the pieces dealt: read while drawing, once they have all been composed.
+    val start = { PokeMotion.dealStartMillis(clock.dealt.count { it < order }) }
+    val millis = { clock.millis() - start() }
+    val settled = { !arrives || clock.over() || millis() >= PokeMotion.dealEndMillis(0) - PokeMotion.dealStartMillis(0) }
+    return this
+        .graphicsLayer {
+            // Read before the change as well, so a slow first frame counts as one frame.
+            val gone = entry.leavingMillis()
+            if (leaving()) {
+                alpha = PokeMotion.dropBackAlpha(gone)
+                val scale = PokeMotion.dropBackScale(gone)
+                scaleX = scale
+                scaleY = scale
+            }
+        }
+        .dealt(clock, millis, settled)
+}
+
+/**
+ * The deal itself, [millis] into this piece's turn: it takes no taps until it shows, drops in lifted
+ * and lands with a half press. Nothing once [settled].
+ */
+@Composable
+private fun Modifier.dealt(clock: ChangeClock, millis: () -> Float, settled: () -> Boolean): Modifier {
     // Not there yet, so not to be tapped: a quick second tap on a card opened the menu being dealt
     // where the card had been (Pixel 8, 2026-12-09). Taken before what's inside sees it.
     val shown = rememberUpdatedState { settled() || millis() >= PokeMotion.DealFadeMillis }

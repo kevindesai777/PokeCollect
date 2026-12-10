@@ -193,6 +193,41 @@ object PokeMotion {
     internal fun shadowExtraPx(lift: Float, basePx: Float, liftByPx: Float): Float =
         if (lift >= 0f) lift * liftByPx else (basePx * lift * Sink).coerceAtLeast(-basePx)
 
+    // Switching a screen's layout in place (a set's list and its binder page: SharedSwitch).
+
+    /**
+     * In a switch, each thing that travels takes off this much after the one above it (or before it
+     * on its line), from the top: a card at a time, not all at once. Kevin picked it from the mockup
+     * (2026-12-09, `binder-toggle-mockup.html`).
+     */
+    internal const val SwitchStaggerMillis = 24f
+
+    /** How many steps the take-offs go to: things past it leave with the last step. */
+    internal const val SwitchStaggerMax = 9
+
+    /** When a thing that takes off [rank]th in a switch (0 first) leaves. */
+    internal fun switchDelayMillis(rank: Int): Float = rank.coerceIn(0, SwitchStaggerMax) * SwitchStaggerMillis
+
+    /**
+     * A switch's change: a flight's, with room for the last thing to take off. Nothing shines in a
+     * switch, so the last flight lands well inside it, and the rest absorbs a slow first frame as a
+     * screen change does.
+     */
+    internal val SwitchMillis: Int = FlightMillis + switchDelayMillis(SwitchStaggerMax).roundToInt()
+
+    /** The old layout's pieces fade this quickly as they drop back, each where it is... */
+    internal const val DropBackFadeMillis = 150
+
+    /** ...and shrink to [DropBackScale] in this long: as the page under a lifted card does ([DropBack]). */
+    internal const val DropBackMillis = 280
+    internal const val DropBackScale = 0.94f
+    private val DropBackEasing = LinearOutSlowInEasing
+
+    /** How a piece of the old layout looks [millis] into a switch: its alpha and its scale. */
+    internal fun dropBackAlpha(millis: Float): Float = 1f - DropBackEasing.transform((millis / DropBackFadeMillis).coerceIn(0f, 1f))
+    internal fun dropBackScale(millis: Float): Float =
+        lerp(1f, DropBackScale, DropBackEasing.transform((millis / DropBackMillis).coerceIn(0f, 1f)))
+
     // Screens.
 
     private val SlideSpring = spring(dampingRatio = 0.88f, stiffness = 330f, visibilityThreshold = IntOffset.VisibilityThreshold)
@@ -202,7 +237,7 @@ object PokeMotion {
 
     /** The old page dropping back when something lifts off it. */
     private val DropBack: ExitTransition =
-        fadeOut(tween(150, easing = LinearOutSlowInEasing)) + scaleOut(tween(280, easing = LinearOutSlowInEasing), targetScale = 0.94f)
+        fadeOut(tween(DropBackFadeMillis, easing = DropBackEasing)) + scaleOut(tween(DropBackMillis, easing = DropBackEasing), targetScale = DropBackScale)
 
     /** Back: the page behind coming forward again, and the one in front falling away. */
     private val ComeForward: EnterTransition =
