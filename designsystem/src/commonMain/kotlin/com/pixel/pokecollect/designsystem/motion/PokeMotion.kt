@@ -217,12 +217,6 @@ object PokeMotion {
     private val SwipeFallAway: ExitTransition =
         fadeOut(tween(SwipePageMillis, easing = LinearEasing)) + scaleOut(tween(SwipePageMillis, easing = LinearEasing), targetScale = 0.94f)
 
-    /**
-     * The longest a screen change takes, with room to spare (a Lift is [FlightMillis], plus a slow first
-     * frame): past this, a screen counts as settled whatever its transition says ([isChanging]).
-     */
-    internal const val LongestChangeMillis = 2000L
-
     /** By when a page leaving by a Lift or a Fade has faded away (the longest of [DropBack] and [FallAway]). */
     internal const val LeaveMillis = 280
 
