@@ -1,6 +1,7 @@
 package com.pixel.pokecollect
 
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.delay
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
@@ -41,7 +43,6 @@ import com.pixel.pokecollect.designsystem.motion.PokeMotion
 import com.pixel.pokecollect.designsystem.motion.SharedTransitions
 import com.pixel.pokecollect.designsystem.motion.ScreenChange
 import com.pixel.pokecollect.designsystem.motion.ScreenTransition
-import com.pixel.pokecollect.designsystem.motion.isChanging
 import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.images.CardImages
@@ -394,15 +395,47 @@ private fun screenTransitionDecorator(
         val scope = LocalNavAnimatedContentScope.current
         val transition = scope.transition
         val now = move.value(entry, transition.targetState == EnterExitState.Visible)
+        val running = isChanging(transition)
         // Still changing, and not by a back swipe: that one is the finger's to finish or let go.
-        val settling = isChanging(transition) && !now.swiping
+        val settling = running && !now.swiping
         val key = entry.contentKey
         SideEffect { if (settling) changing[key] = Unit else changing.remove(key) }
         DisposableEffect(key) { onDispose { changing.remove(key) } }
         // Back, by the button or a swipe, waits too (it would run the change backwards), then goes.
         BackHandler(enabled = settling) { back.value() }
-        ScreenTransition(scope, now.change, now.forward, now.swiping) { entry.Content() }
+        ScreenTransition(scope, now.change, now.forward, now.swiping, changing = running) { entry.Content() }
     }
+
+/**
+ * Whether the screen in [transition] is still changing: its states apart. Except PostExit heading
+ * Visible: in Navigation 3 1.2, a back swipe let go of leaves the screen it returns to like that for
+ * good, with nothing to drive it (its parent change is over). Taken as changing, it blocked every tap
+ * and back (Pixel 8, 2026-12-09); no screen heads back from PostExit otherwise, since nothing navigates
+ * while a screen changes. And if a screen is left apart some other way, nothing waits on it for longer
+ * than a change can take.
+ *
+ * TODO: Navigation 3 1.3 fixes the cancelled swipe (DeferredAnimatedContent, 1.3.0-alpha01). When
+ *  JetBrains' build has it, drop the PostExit exception and see whether the limit ever fires.
+ */
+@Composable
+private fun isChanging(transition: Transition<EnterExitState>): Boolean {
+    val from = transition.currentState
+    val to = transition.targetState
+    val apart = from != to && !(from == EnterExitState.PostExit && to == EnterExitState.Visible)
+    var overdue by remember { mutableStateOf(false) }
+    LaunchedEffect(apart) {
+        overdue = false
+        if (apart) {
+            delay(LONGEST_CHANGE_MILLIS)
+            overdue = true
+            println("PokeCollect.Screens a change ran past $LONGEST_CHANGE_MILLIS ms ($from to $to): taken as settled")
+        }
+    }
+    return apart && !overdue
+}
+
+/** The longest a screen change takes, with room to spare: a Lift's flight plus a slow first frame. */
+private const val LONGEST_CHANGE_MILLIS = 2000L
 
 /** A tracked set opens; any other goes to the level step first. */
 private fun SetRow.destination(): Route = challengeId?.let { SetChallenge(it) } ?: ChooseLevel(set.id)

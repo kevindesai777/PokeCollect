@@ -30,11 +30,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -63,7 +61,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.lerp as lerpDp
 
@@ -82,13 +79,14 @@ private val LocalSharedFlights = staticCompositionLocalOf<SharedFlights?> { null
 
 /**
  * One change around some content: its [clock], whether that content's pieces are dealt as it arrives,
- * whether the change follows a back swipe's finger now, and whether things travel in it (both read
- * when used).
+ * whether the change is under way, whether it follows a back swipe's finger now, and whether things
+ * travel in it (the last three read when used).
  */
 private class VisibilityEntry(
     val scope: AnimatedVisibilityScope,
     val dealt: Boolean,
     val clock: ChangeClock,
+    val changing: () -> Boolean,
     val swiping: () -> Boolean,
     val travels: () -> Boolean,
 )
@@ -116,27 +114,33 @@ fun SharedTransitions(enabled: Boolean, modifier: Modifier = Modifier, content: 
 /**
  * Says what is appearing or leaving around [content]: a screen's change ([ScreenTransition]) or a
  * [SharedStage]. A shared thing travels when one copy is leaving and the other arriving; with
- * [dealt], [content]'s pieces are dealt as it arrives; [swiping] while a back swipe drives the
- * change, so what travels follows the finger. [travels] false for a change where nothing does (a
- * slide): the shared things then add nothing to its length. Stages nest inside screens (a card's
- * page inside a set's screen), so each keeps the ones around it: see [currentEntry].
+ * [dealt], [content]'s pieces are dealt as it arrives; [changing] while the change is under way;
+ * [swiping] while a back swipe drives it, so what travels follows the finger. [travels] false for a
+ * change where nothing does (a slide): the shared things then add nothing to its length. Stages nest
+ * inside screens (a card's page inside a set's screen), so each keeps the ones around it: see
+ * [currentEntry].
  */
 @Composable
 private fun SharedVisibility(
     scope: AnimatedVisibilityScope,
     dealt: Boolean,
+    changing: Boolean,
     swiping: Boolean,
     travels: Boolean,
     content: @Composable () -> Unit,
 ) {
     val outer = LocalSharedVisibilityScopes.current
-    // Read when used, so the entry stays the same when the finger lets go mid-change.
+    // Read when used, so the entry stays the same as these change (the finger lets go mid-change).
+    val change = rememberUpdatedState(changing)
     val swipe = rememberUpdatedState(swiping)
     val travel = rememberUpdatedState(travels)
+    val changingNow = remember { { change.value } }
     val swipingNow = remember { { swipe.value } }
     val travelsNow = remember { { travel.value } }
-    val clock = rememberChangeClock(scope.transition, PokeMotion.FlightMillis.toFloat(), swipingNow, travelsNow)
-    val scopes = remember(outer, scope, dealt, clock) { outer + VisibilityEntry(scope, dealt, clock, swipingNow, travelsNow) }
+    val clock = rememberChangeClock(scope.transition, PokeMotion.FlightMillis.toFloat(), changingNow, swipingNow, travelsNow)
+    val scopes = remember(outer, scope, dealt, clock) {
+        outer + VisibilityEntry(scope, dealt, clock, changingNow, swipingNow, travelsNow)
+    }
     CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
 }
 
@@ -149,38 +153,7 @@ private fun SharedVisibility(
 @Composable
 private fun currentEntry(): VisibilityEntry? {
     val scopes = LocalSharedVisibilityScopes.current
-    return scopes.lastOrNull { it.scope.transition.apart } ?: scopes.lastOrNull()
-}
-
-/**
- * Whether a screen's change is under way: its states apart. Except PostExit heading Visible: a back
- * swipe let go of leaves the screen it returns to like that for good, with nothing to drive it (its
- * parent change is over), and taken as a change it blocked every tap and back (Pixel 8, 2026-12-09).
- * Navigation never heads back from PostExit otherwise (no screen changes while one is changing); a
- * [SharedStage] does, when a card is closed before it has landed, and the list coming back counts as
- * settled too: its pieces are where they were, and only what travels moves.
- */
-private val Transition<EnterExitState>.apart: Boolean
-    get() = currentState != targetState &&
-        !(currentState == EnterExitState.PostExit && targetState == EnterExitState.Visible)
-
-/**
- * Whether the screen in [transition] is still changing ([apart]), for as long as a change can take
- * and no longer: if Compose leaves a screen's states apart some other way, waiting for it must not
- * lock the app.
- */
-@Composable
-fun isChanging(transition: Transition<EnterExitState>): Boolean {
-    val apart = transition.apart
-    var overdue by remember { mutableStateOf(false) }
-    LaunchedEffect(apart) {
-        overdue = false
-        if (apart) {
-            delay(PokeMotion.LongestChangeMillis)
-            overdue = true
-        }
-    }
-    return apart && !overdue
+    return scopes.lastOrNull { it.changing() } ?: scopes.lastOrNull()
 }
 
 /**
@@ -192,6 +165,10 @@ fun isChanging(transition: Transition<EnterExitState>): Boolean {
  * except on its pieces not dealt in yet. [swiping] while a back swipe drives the change (its [forward]
  * is then false): what travels follows the finger.
  *
+ * [changing] says whether the change is under way, by default while [scope]'s states are apart. A
+ * navigation library that can leave them apart with nothing to drive them says otherwise: taken as a
+ * change, a screen like that would wait for ever.
+ *
  * Screens draw no page colour of their own: [SharedTransitions] has it behind them all, so a page
  * dropping back can be seen through the one arriving.
  */
@@ -201,13 +178,13 @@ fun ScreenTransition(
     change: ScreenChange,
     forward: Boolean,
     swiping: Boolean = false,
+    changing: Boolean = scope.transition.currentState != scope.transition.targetState,
     content: @Composable () -> Unit,
 ) {
     val transition = scope.transition
     val arriving = transition.targetState == EnterExitState.Visible
-    val running = isChanging(transition)
     // The page on top of a slide: the one arriving, or going back, the one leaving.
-    val slidingOver = change == ScreenChange.Slide && running && arriving == forward
+    val slidingOver = change == ScreenChange.Slide && changing && arriving == forward
     val page = PokeColors.Background
     val edge = Modifier.drawBehind {
         val width = PokeMotion.SlideEdge.toPx()
@@ -233,7 +210,7 @@ fun ScreenTransition(
         // Decided once, as the screen first appears. Worked out again on every change, a back swipe
         // let go of (cancelled) dealt the set screen anew from nothing: a blank page (Pixel 8, 2026-12-09).
         val dealt = remember { change == ScreenChange.Lift && forward && arriving }
-        SharedVisibility(scope, dealt = dealt, swiping = swiping, travels = change == ScreenChange.Lift, content = content)
+        SharedVisibility(scope, dealt, changing, swiping, travels = change == ScreenChange.Lift, content = content)
         // On top of the screen leaving, so taps stop here until it has faded. The screen arriving takes
         // them: its pieces that aren't dealt in yet don't ([arrival]). Blocking all of it for all of its
         // change (about a second, much of it settling too little to see) lost every first tap, and a
@@ -484,6 +461,7 @@ internal class ChangeClock(
     private val transition: Transition<EnterExitState>,
     private val timeline: State<Float>,
     private val length: Float,
+    private val changing: () -> Boolean,
     private val swiping: () -> Boolean,
 ) {
     /** A fresh one for each arrival: the one before may have stalled, or been a swipe. */
@@ -502,7 +480,7 @@ internal class ChangeClock(
     fun started(): Boolean = timeline.value > 0f
 
     /** Whether the change has run its course here: arrived, or not arriving at all. */
-    fun over(): Boolean = !arriving || timeline.value >= 1f || !transition.apart
+    fun over(): Boolean = !arriving || timeline.value >= 1f || !changing()
 }
 
 /** A [ChangeClock] on [transition], restarted as each arrival starts. */
@@ -510,6 +488,7 @@ internal class ChangeClock(
 private fun rememberChangeClock(
     transition: Transition<EnterExitState>,
     length: Float,
+    changing: () -> Boolean,
     swiping: () -> Boolean,
     travels: () -> Boolean,
 ): ChangeClock {
@@ -521,7 +500,7 @@ private fun rememberChangeClock(
         },
         label = "change",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
-    val clock = remember(transition, timeline, length) { ChangeClock(transition, timeline, length, swiping) }
+    val clock = remember(transition, timeline, length) { ChangeClock(transition, timeline, length, changing, swiping) }
     remember(clock, transition.targetState) { if (transition.targetState == EnterExitState.Visible) clock.restart() }
     return clock
 }
@@ -534,7 +513,7 @@ private fun rememberChangeClock(
 @Composable
 private fun pieceClock(entry: VisibilityEntry, length: Float): ChangeClock {
     val late = remember(entry.clock) { Snapshot.withoutReadObservation { entry.clock.started() && !entry.clock.over() } }
-    return if (late) rememberChangeClock(entry.scope.transition, length, entry.swiping, entry.travels) else entry.clock
+    return if (late) rememberChangeClock(entry.scope.transition, length, entry.changing, entry.swiping, entry.travels) else entry.clock
 }
 
 /** The tilt from sideways speed, in degrees: a card leans the way it's thrown. */
