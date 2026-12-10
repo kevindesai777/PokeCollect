@@ -8,7 +8,7 @@ import com.pixel.pokecollect.catalogue.searchWords
 /** Have / Missing / All on a set's screen. */
 enum class SetShow { All, Have, Missing }
 
-enum class SetOrder { NumberUp, NumberDown, NameUp, NameDown, Rarity }
+enum class SetOrder { NumberUp, NumberDown, NameUp, NameDown, CommonestFirst, RarestFirst }
 
 /**
  * What a set's screen shows. [kind] narrows Have / Missing to one version kind ("missing reverses");
@@ -177,7 +177,8 @@ private fun List<CatalogueCard>.ordered(order: SetOrder): List<CatalogueCard> = 
     SetOrder.NumberDown -> sortedByDescending { it.sortKey }
     SetOrder.NameUp -> sortedWith(compareBy({ it.name.lowercase() }, { it.sortKey }))
     SetOrder.NameDown -> sortedWith(compareByDescending<CatalogueCard> { it.name.lowercase() }.thenBy { it.sortKey })
-    SetOrder.Rarity -> sortedWith(compareBy({ rarityRank(it.rarity) }, { it.sortKey }))
+    SetOrder.CommonestFirst -> sortedWith(compareBy({ rarityRank(it.rarity) }, { it.sortKey }))
+    SetOrder.RarestFirst -> sortedWith(compareBy({ rarestRank(it.rarity) }, { it.sortKey }))
 }
 
 /** Commonest first. A rarity not in the list goes after the ones that are. */
@@ -190,3 +191,6 @@ private val rarities = listOf(
 )
 
 internal fun rarityRank(rarity: String?): Int = rarities.indexOf(rarity).let { if (it < 0) rarities.size else it }
+
+/** Rarest first, the reverse of [rarityRank], except that a rarity not in the list still goes last. */
+private fun rarestRank(rarity: String?): Int = rarities.indexOf(rarity).let { if (it < 0) rarities.size else rarities.lastIndex - it }
