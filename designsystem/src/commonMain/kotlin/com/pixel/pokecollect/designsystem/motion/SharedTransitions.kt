@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import com.pixel.pokecollect.designsystem.theme.ShadowLift
 import com.pixel.pokecollect.designsystem.theme.shadowLift
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -79,12 +81,14 @@ private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransiti
 private val LocalSharedFlights = staticCompositionLocalOf<SharedFlights?> { null }
 
 /**
- * One change around some content, whether that content's pieces are dealt as it arrives, whether the
- * change follows a back swipe's finger now, and whether things travel in it (both read when used).
+ * One change around some content: its [clock], whether that content's pieces are dealt as it arrives,
+ * whether the change follows a back swipe's finger now, and whether things travel in it (both read
+ * when used).
  */
 private class VisibilityEntry(
     val scope: AnimatedVisibilityScope,
     val dealt: Boolean,
+    val clock: ChangeClock,
     val swiping: () -> Boolean,
     val travels: () -> Boolean,
 )
@@ -118,18 +122,21 @@ fun SharedTransitions(enabled: Boolean, modifier: Modifier = Modifier, content: 
  * page inside a set's screen), so each keeps the ones around it: see [currentEntry].
  */
 @Composable
-fun SharedVisibility(
+private fun SharedVisibility(
     scope: AnimatedVisibilityScope,
-    dealt: Boolean = false,
-    swiping: Boolean = false,
-    travels: Boolean = true,
+    dealt: Boolean,
+    swiping: Boolean,
+    travels: Boolean,
     content: @Composable () -> Unit,
 ) {
     val outer = LocalSharedVisibilityScopes.current
     // Read when used, so the entry stays the same when the finger lets go mid-change.
     val swipe = rememberUpdatedState(swiping)
     val travel = rememberUpdatedState(travels)
-    val scopes = remember(outer, scope, dealt) { outer + VisibilityEntry(scope, dealt, { swipe.value }, { travel.value }) }
+    val swipingNow = remember { { swipe.value } }
+    val travelsNow = remember { { travel.value } }
+    val clock = rememberChangeClock(scope.transition, PokeMotion.FlightMillis.toFloat(), swipingNow, travelsNow)
+    val scopes = remember(outer, scope, dealt, clock) { outer + VisibilityEntry(scope, dealt, clock, swipingNow, travelsNow) }
     CompositionLocalProvider(LocalSharedVisibilityScopes provides scopes, content = content)
 }
 
@@ -364,16 +371,15 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
         SideEffect { flight.looks[self] = look }
         DisposableEffect(flight) { onDispose { flight.looks.remove(self) } }
     }
-    val transition = visibility.transition
-    val clock = flightClock(transition, entry.swiping, entry.travels)
+    val clock = pieceClock(entry, PokeMotion.FlightMillis.toFloat())
     val state = with(transitions) { rememberSharedContentState(key) }
     val active = { transitions.isTransitionActive && state.isMatchFound }
-    val arriving = { transition.targetState == EnterExitState.Visible }
+    val arriving = { clock.arriving }
     // Both copies keep the arriving copy's time. It starts once the new screen has drawn, which on a
     // slow first frame (500 ms in the simulator) is later than the leaving copy's: on their own, the
-    // two copies of a card were out of step for the whole flight.
-    val ownMillis = remember(clock) { { clock.millis() } }
-    SideEffect { if (transition.targetState == EnterExitState.Visible) flight.arrivingMillis = ownMillis }
+    // two copies of a card were out of step for the whole flight. A leaving copy on its own has landed.
+    val ownMillis = remember(clock) { { if (clock.arriving) clock.millis() else PokeMotion.FlightMillis.toFloat() } }
+    SideEffect { if (clock.arriving) flight.arrivingMillis = ownMillis }
     DisposableEffect(flight, ownMillis) { onDispose { if (flight.arrivingMillis === ownMillis) flight.arrivingMillis = null } }
     val millis = { (flight.arrivingMillis ?: ownMillis)() }
     val bounds = remember(flight) {
@@ -465,59 +471,70 @@ private const val PressedBoxZ = -2f
 private val NominalShadow = 4.dp
 
 /**
- * How far into this copy's flight [transition] is, in ms, from a timeline that runs as long as the
- * flight ([PokeMotion.FlightMillis]), stalls left out ([FlightTime]). Only the arriving copy's
- * runs: a leaving copy flies by the arriving copy's time ([Flight.arrivingMillis]). Its own would keep
- * the leaving screen only as long as a flight from the tap, and after a slow first frame the screen
- * went before the card had landed, so the card snapped to the end (2026-12-08). The leaving screen
- * stays as long as its copy's bounds are moving instead.
+ * The time of one change, in ms from its start ([PokeMotion.FlightMillis] for a screen's change), read
+ * while drawing: what travels, its shine and the pieces dealt around it all keep it, so they move
+ * together. It comes from one timeline on [transition] that runs [length] long (only where something
+ * travels: else it snaps), stalls left out and a back swipe's finger followed ([FlightTimeline]).
  *
- * Every arrival is a whole flight, from 0: a screen that has left is back at the start of its
- * timeline. A card closed before it had landed (in a [SharedStage]) brought its list back from
- * PostExit, and with the timeline past its end there the card had already landed: it snapped into
- * its row (2026-12-09).
+ * Every arrival starts from 0: a screen that has left is back at the start of its timeline. A card
+ * closed before it had landed (in a [SharedStage]) brought its list back from PostExit, and with the
+ * timeline past its end there the card had already landed: it snapped into its row (2026-12-09).
  */
+internal class ChangeClock(
+    private val transition: Transition<EnterExitState>,
+    private val timeline: State<Float>,
+    private val length: Float,
+    private val swiping: () -> Boolean,
+) {
+    /** A fresh one for each arrival: the one before may have stalled, or been a swipe. */
+    private var time = FlightTimeline(length)
+
+    fun restart() {
+        time = FlightTimeline(length)
+    }
+
+    /** Whether what this clock times is arriving (else leaving). */
+    val arriving: Boolean get() = transition.targetState == EnterExitState.Visible
+
+    fun millis(): Float = time.millis(timeline.value, swiping())
+
+    /** Whether its timeline has moved: a piece that appears after that came late. */
+    fun started(): Boolean = timeline.value > 0f
+
+    /** Whether the change has run its course here: arrived, or not arriving at all. */
+    fun over(): Boolean = !arriving || timeline.value >= 1f || !transition.apart
+}
+
+/** A [ChangeClock] on [transition], restarted as each arrival starts. */
 @Composable
-private fun flightClock(transition: Transition<EnterExitState>, swiping: () -> Boolean, travels: () -> Boolean): FlightClock {
+private fun rememberChangeClock(
+    transition: Transition<EnterExitState>,
+    length: Float,
+    swiping: () -> Boolean,
+    travels: () -> Boolean,
+): ChangeClock {
     val timeline = transition.animateFloat(
         transitionSpec = {
             // Only a change where something travels runs this long. On a slide it made the change
             // 1.4 s, and a back swipe had the page slid off by a third of the way (Pixel 8, 2026-12-09).
-            if (targetState == EnterExitState.PostExit || !travels()) {
-                snap()
-            } else {
-                tween(PokeMotion.FlightMillis, easing = LinearEasing)
-            }
+            if (targetState == EnterExitState.PostExit || !travels()) snap() else tween(length.roundToInt(), easing = LinearEasing)
         },
-        label = "flight",
-    ) {
-        if (it == EnterExitState.Visible) 1f else 0f
-    }
-    val clock = remember(transition, timeline) { FlightClock(transition, timeline, swiping) }
-    // A fresh time for each arrival: the one before may have stalled, or been a swipe.
-    remember(transition.targetState) { if (transition.targetState == EnterExitState.Visible) clock.restart() }
+        label = "change",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    val clock = remember(transition, timeline, length) { ChangeClock(transition, timeline, length, swiping) }
+    remember(clock, transition.targetState) { if (transition.targetState == EnterExitState.Visible) clock.restart() }
     return clock
 }
 
-private class FlightClock(
-    private val transition: Transition<EnterExitState>,
-    private val timeline: State<Float>,
-    private val swiping: () -> Boolean,
-) {
-    /** The timeline's own: an animation added to a running change starts its time when it's added. */
-    private var time = FlightTimeline()
-
-    fun restart() {
-        time = FlightTimeline()
-    }
-
-    /** Arriving, the flight's time; a leaving copy on its own has landed (it flies by the arriving copy's). */
-    fun millis(): Float =
-        if (transition.targetState == EnterExitState.PostExit) {
-            PokeMotion.FlightMillis.toFloat()
-        } else {
-            time.millis(timeline.value, swiping())
-        }
+/**
+ * The clock a piece keeps: its change's, or if it appeared while that was under way (a set's rows,
+ * once the set has loaded), one of its own from then, [length] long, so it isn't joined part way
+ * through. Compose starts an animation added to a running change when it's added.
+ */
+@Composable
+private fun pieceClock(entry: VisibilityEntry, length: Float): ChangeClock {
+    val late = remember(entry.clock) { Snapshot.withoutReadObservation { entry.clock.started() && !entry.clock.over() } }
+    return if (late) rememberChangeClock(entry.scope.transition, length, entry.swiping, entry.travels) else entry.clock
 }
 
 /** The tilt from sideways speed, in degrees: a card leans the way it's thrown. */
@@ -598,29 +615,25 @@ fun Modifier.arrival(order: Int): Modifier {
     if (LocalSharedTransitionScope.current == null) return this
     val entry = currentEntry() ?: return this
     if (!entry.dealt) return this
+    // Appeared once its screen had settled (a row scrolled in): nothing to deal, so nothing to add.
+    val afterwards = remember(entry.clock) { Snapshot.withoutReadObservation { entry.clock.over() } }
+    if (afterwards) return this
     val start = PokeMotion.dealStartMillis(order)
     val end = PokeMotion.dealEndMillis(order)
-    // Dealt in every state but before it first shows: a screen leaving keeps its pieces, and one
-    // whose timelines are made again after a back swipe let go of (at PostExit) doesn't hide them all.
-    val timeline = entry.scope.transition.animateFloat(
-        transitionSpec = { tween(end.toInt(), easing = LinearEasing) },
-        label = "arrival",
-    ) { if (it == EnterExitState.PreEnter) 0f else 1f }
-    // Its own, stalls left out as for what travels: a piece that appears once the screen's data is in
-    // starts its time then, and is dealt from then.
-    val time = remember(timeline) { FlightTime() }
-    val millis = { time.of(timeline.value * end) - start }
-    // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it).
-    val settled = { timeline.value >= 1f || millis() >= end - start || entry.scope.transition.targetState != EnterExitState.Visible }
+    val clock = pieceClock(entry, end)
+    val millis = { clock.millis() - start }
+    // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it),
+    // or one whose change is over however its time stands.
+    val settled = { clock.over() || millis() >= end - start }
     // Not there yet, so not to be tapped: a quick second tap on a card opened the menu being dealt
     // where the card had been (Pixel 8, 2026-12-09). Taken before what's inside sees it.
-    val shown = { settled() || millis() >= PokeMotion.DealFadeMillis }
+    val shown = rememberUpdatedState { settled() || millis() >= PokeMotion.DealFadeMillis }
     return this
-        .pointerInput(Unit) {
+        .pointerInput(clock) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (!shown()) event.changes.forEach { it.consume() }
+                    if (!shown.value()) event.changes.forEach { it.consume() }
                 }
             }
         }
