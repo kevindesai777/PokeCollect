@@ -51,6 +51,11 @@ class SetViewTest {
         val titles = sections(set("30th"), cards("30th")).associate { it.title to it.cards.size }
         assertEquals(8, titles["Mega Evolution Energy"])
         assertEquals(128, titles["Main set"])
+        assertEquals(30, titles["Secret rares"], "the RGB Mews are a subset of their own")
+
+        // Filed from 30th Celebration itself, they're still a subset: its section, in R, G, B order.
+        val withMews = sections(set("30th"), cards("30th", "30th-rgb"), subsets = listOf(set("30th-rgb")))
+        assertEquals(listOf("30th-R", "30th-G", "30th-B"), withMews.single { it.title == "RGB Mews" }.cards.map { it.id })
     }
 
     @Test
@@ -108,8 +113,8 @@ class SetViewTest {
         // One letter stays a name search...
         assertTrue(find("t").all { card -> searchWords(card.name).any { it.startsWith("t") } })
         // ...except for a card numbered just that letter.
-        val mews = sections(set("30th"), cards("30th"), query = "b").single().cards
-        assertTrue(mews.any { it.number == "B" })
+        val mews = sections(set("30th"), cards("30th", "30th-rgb"), subsets = listOf(set("30th-rgb")), query = "b").single().cards
+        assertTrue(mews.any { it.id == "30th-B" })
     }
 
     @Test

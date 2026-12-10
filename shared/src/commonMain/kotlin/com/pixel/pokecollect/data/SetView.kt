@@ -131,7 +131,7 @@ fun setSections(
 private const val MAIN = "Main set"
 private const val SECRET = "Secret rares"
 
-/** Numbered past the printed total (205/165), or lettered (30th Celebration's R, G, B Mews). */
+/** Numbered past the printed total (205/165), or lettered. */
 private fun CatalogueCard.isSecret(set: CardSet): Boolean {
     if (set.printedTotal <= 0) return false
     val n = number.toIntOrNull() ?: return true

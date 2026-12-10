@@ -93,11 +93,26 @@ abstract class CatalogueStorageTest {
         val energies = celebration.filter { it.fromSetId == "mee" }
         assertEquals((9..16).map { "mee-${it.toString().padStart(3, '0')}" }, energies.map { it.id })
         assertEquals(energies, celebration.filter { it.setId == "30th" }.takeLast(8), "after the set's own cards")
-        assertEquals("30th-c", celebration.last().setId, "the Classic Collection still comes last")
+        assertEquals(listOf("30th", "30th-c", "30th-rgb"), celebration.map { it.setId }.distinct(), "then its subsets")
 
         assertEquals(199, master(repository.versions("30th")), "TCG Watchtower's count")
         assertEquals(16, master(repository.versions("mee")))
         assertEquals((1..8).map { it.toString().padStart(3, '0') }, repository.cards("mee").map { it.number })
+    }
+
+    @Test
+    fun theRgbMewsAreASubsetThatCanBeSwitchedOff() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+        val versions = repository.versions("30th")
+        fun master(off: Set<String>) = setProgress(versions, emptySet(), ChallengeLevel.Master, off).total
+
+        val mews = repository.cards("30th").filter { it.setId == "30th-rgb" }
+        // Their TCGdex IDs, so ticks made when they were in the main set still count.
+        assertEquals(listOf("30th-R:holo", "30th-G:holo", "30th-B:holo"), mews.flatMap { it.versions }.map { it.id })
+        assertEquals(listOf("30th"), mews.map { it.fromSetId }.distinct())
+        assertEquals(listOf("30th-c", "30th-rgb"), repository.subsets("30th").map { it.id })
+        assertEquals(199, master(emptySet()))
+        assertEquals(196, master(setOf("30th-rgb")))
     }
 
     @Test
