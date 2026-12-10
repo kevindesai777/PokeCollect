@@ -160,7 +160,12 @@ class SetViewTest {
     fun ordersByNameAndRarity() {
         val byName = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.NameUp)).first().cards
         assertEquals(byName.map { it.name.lowercase() }, byName.map { it.name.lowercase() }.sorted())
-        val byRarity = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.Rarity)).first().cards
-        assertEquals("Common", byRarity.first().rarity)
+        val commonest = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.CommonestFirst)).first().cards
+        assertEquals("Common", commonest.first().rarity)
+        val rarest = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.RarestFirst)).first().cards
+        val ranks = rarest.map { rarityRank(it.rarity) }
+        assertEquals(ranks.maxOf { it }, ranks.first())
+        assertEquals(ranks.sortedDescending(), ranks)
+        assertEquals(rarest.size, commonest.size)
     }
 }

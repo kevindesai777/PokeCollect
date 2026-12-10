@@ -328,7 +328,8 @@ private val SetOrder.short: String
         SetOrder.NumberDown -> "9–1"
         SetOrder.NameUp -> "A–Z"
         SetOrder.NameDown -> "Z–A"
-        SetOrder.Rarity -> "Rarity"
+        SetOrder.CommonestFirst -> "Common ↑"
+        SetOrder.RarestFirst -> "Rare ↑"
     }
 
 private val SetOrder.long: String
@@ -337,7 +338,8 @@ private val SetOrder.long: String
         SetOrder.NumberDown -> "Number, 9–1"
         SetOrder.NameUp -> "Name, A–Z"
         SetOrder.NameDown -> "Name, Z–A"
-        SetOrder.Rarity -> "Rarity, commonest first"
+        SetOrder.CommonestFirst -> "Rarity, commonest first"
+        SetOrder.RarestFirst -> "Rarity, rarest first"
     }
 
 /**
