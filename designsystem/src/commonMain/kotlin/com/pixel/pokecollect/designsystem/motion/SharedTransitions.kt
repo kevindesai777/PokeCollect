@@ -343,6 +343,10 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
     val entry = currentEntry() ?: return SharedPart.None
     val visibility = entry.scope
     val flight = flights.of(key)
+    DisposableEffect(flights, key, flight) {
+        flights.hold(key, flight)
+        onDispose { flights.release(key, flight) }
+    }
     val self = remember { Any() }
     if (look != null) {
         SideEffect { flight.looks[self] = look }
@@ -604,6 +608,9 @@ fun Modifier.arrival(order: Int): Modifier {
     // A piece that has landed stays put; so does one on a screen not arriving (a back swipe from it),
     // or one whose change is over however its time stands.
     val settled = { clock.over() || millis() >= end - start }
+    // Then it needs nothing: no layer, no tap check (a long list keeps its rows while they're on screen).
+    val landed by remember(clock) { derivedStateOf { settled() } }
+    if (landed) return this
     // Not there yet, so not to be tapped: a quick second tap on a card opened the menu being dealt
     // where the card had been (Pixel 8, 2026-12-09). Taken before what's inside sees it.
     val shown = rememberUpdatedState { settled() || millis() >= PokeMotion.DealFadeMillis }

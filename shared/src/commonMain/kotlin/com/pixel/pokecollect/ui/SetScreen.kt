@@ -87,10 +87,14 @@ fun SetScreen(
     // View-only state: the layout and the open card. What shapes the data lives in SetViewModel.
     var binder by rememberSaveable { mutableStateOf(false) }
     var openCard by rememberSaveable { mutableStateOf<String?>(null) }
+    // The one card whose row travels into its page and back: the one opened, then the one the page
+    // shows. Keys on every row made each row three shared things, each with its own layer.
+    var travelling by rememberSaveable { mutableStateOf<String?>(null) }
     // Opening a card from a search takes the keyboard down: it would cover the card page's versions.
     val focus = LocalFocusManager.current
     val open: (String) -> Unit = { id ->
         focus.clearFocus()
+        travelling = id
         openCard = id
     }
 
@@ -150,7 +154,13 @@ fun SetScreen(
         // The cards and a card's page are two stages of this screen: the card's image travels between them.
         SharedStage(shownCard, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageCard ->
             if (stageCard != null) {
-                CardPage(cards = cards, startId = stageCard, onTick = onTick, onClose = { openCard = null })
+                CardPage(
+                    cards = cards,
+                    startId = stageCard,
+                    onTick = onTick,
+                    onShowing = { travelling = it },
+                    onClose = { openCard = null },
+                )
             } else if (binder) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -161,7 +171,7 @@ fun SetScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     top()
-                    cardsIn { card -> BinderTile(card, level, onOpen = { open(card.id) }) }
+                    cardsIn { card -> BinderTile(card, level, shared = card.id == travelling, onOpen = { open(card.id) }) }
                 }
             } else {
                 // The list is a one-column grid, so the header code is shared with the binder page.
@@ -173,7 +183,9 @@ fun SetScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     top()
-                    cardsIn { card -> SetCardRow(card, level, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) }) }
+                    cardsIn { card ->
+                        SetCardRow(card, level, shared = card.id == travelling, onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                    }
                 }
             }
         }
@@ -276,6 +288,8 @@ private val SetOrder.long: String
 private fun SetCardRow(
     card: SetCardUi,
     level: ChallengeLevel,
+    /** Whether this row travels into the card's page ([SetCardUi.rowSharedKeys]). */
+    shared: Boolean,
     onTick: (CatalogueVersion, Boolean) -> Unit,
     onCardTick: (cardId: String, ticked: Boolean) -> Unit,
     onOpen: () -> Unit,
@@ -293,7 +307,7 @@ private fun SetCardRow(
                 onCaughtChange = { onCardTick(card.id, it) },
                 onClick = onOpen,
                 image = image,
-                sharedKeys = card.rowSharedKeys(),
+                sharedKeys = if (shared) card.rowSharedKeys() else null,
                 // Plays when the card is first had, not on each version the card page adds.
                 motion = rememberCatchEffectPlayer(card.id, if (have) 1 else 0, card.type, card.type2),
             )
@@ -306,7 +320,7 @@ private fun SetCardRow(
             versions = card.versions.map { v -> VersionTick(v.label, kindLabel(v.version.kind).foil, v.ticked) { onTick(v.version, it) } },
             onClick = onOpen,
             image = image,
-            sharedKeys = card.rowSharedKeys(),
+            sharedKeys = if (shared) card.rowSharedKeys() else null,
             // Plays on every version ticked (the plan's recommendation); trainers and energy just fill.
             motion = rememberCatchEffectPlayer(card.id, card.tickedCount, card.type, card.type2),
         )
@@ -325,7 +339,7 @@ private fun SetCardUi.rowSharedKeys() = CardRowSharedKeys(
  * No catch effect here.
  */
 @Composable
-private fun BinderTile(card: SetCardUi, level: ChallengeLevel, onOpen: () -> Unit) {
+private fun BinderTile(card: SetCardUi, level: ChallengeLevel, shared: Boolean, onOpen: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PokeCollectCardImage(
             number = card.number.substringBefore('/'),
@@ -336,7 +350,7 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, onOpen: () -> Uni
             missing = card.tickedCount == 0,
             contentDescription = card.name,
             onClick = onOpen,
-            sharedKey = CardPart(card.id, CardPart.Part.Image),
+            sharedKey = if (shared) CardPart(card.id, CardPart.Part.Image) else null,
         )
         if (level == ChallengeLevel.Master) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (v in card.versions) {

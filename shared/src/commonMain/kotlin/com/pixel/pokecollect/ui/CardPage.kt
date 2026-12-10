@@ -18,10 +18,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -60,9 +63,15 @@ internal fun CardPage(
     cards: List<SetCardUi>,
     startId: String,
     onTick: (CatalogueVersion, Boolean) -> Unit,
+    /** The card on screen, as the pager settles on it: its row is where the page closes into. */
+    onShowing: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     val pager = rememberPagerState(initialPage = cards.indexOfFirst { it.id == startId }.coerceAtLeast(0)) { cards.size }
+    val showing = rememberUpdatedState(onShowing)
+    LaunchedEffect(pager, cards) {
+        snapshotFlow { cards.getOrNull(pager.currentPage)?.id }.collect { id -> if (id != null) showing.value(id) }
+    }
     var zoomed by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler { if (zoomed != null) zoomed = null else onClose() }
 
