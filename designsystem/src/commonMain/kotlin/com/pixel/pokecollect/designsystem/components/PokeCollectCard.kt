@@ -1,6 +1,7 @@
 package com.pixel.pokecollect.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.pixel.pokecollect.designsystem.motion.SharedKey
+import com.pixel.pokecollect.designsystem.motion.SharedRole
+import com.pixel.pokecollect.designsystem.motion.sharedPart
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
@@ -57,6 +61,11 @@ enum class CardSize {
  * Text and icons inside take the card's colours without being told: `LocalContentColor` for text,
  * [LocalMutedContentColor] for secondary text. With [onClick] the card is tappable and sinks into
  * its shadow like a button.
+ *
+ * With [sharedKey], the card is one end of a box that opens into another screen's card with the same
+ * key (a challenge's card on home into its screen's progress card): the box lifts off, flies and
+ * lands, its old content fading while the new card wipes in from the finger. Going back plays it
+ * backwards: the new card shrinks into that spot.
  */
 @Composable
 fun PokeCollectCard(
@@ -64,6 +73,7 @@ fun PokeCollectCard(
     style: CardStyle = CardStyle.Plain,
     size: CardSize = CardSize.Large,
     onClick: (() -> Unit)? = null,
+    sharedKey: SharedKey? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fill = style.fill
@@ -71,7 +81,9 @@ fun PokeCollectCard(
     val shape = if (small) PokeShapes.Medium else PokeShapes.Large
     val elevation = if (small) PokeElevation.Raised else style.elevation
     val padding = if (small) PaddingValues(horizontal = 16.dp, vertical = 12.dp) else style.padding
-    val box = modifier.fillMaxWidth().let {
+    // A card you tap to open remembers where it was pressed: the card it opens into wipes in from there.
+    val part = sharedPart(sharedKey, SharedRole.Box, recordsTap = onClick != null)
+    val box = modifier.then(part.modifier).fillMaxWidth().let {
         if (onClick != null) {
             it.pressableBox(fill, shape, elevation, enabled = true, onClick)
         } else {
@@ -82,7 +94,14 @@ fun PokeCollectCard(
         LocalContentColor provides contentColorOn(fill),
         LocalMutedContentColor provides mutedColorOn(fill),
     ) {
-        Column(box.padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        // The box and what's inside are two layouts, so a shared card's content can fade while its box stays.
+        Box(box, propagateMinConstraints = true) {
+            Column(
+                Modifier.padding(padding).then(part.content),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
     }
 }
 

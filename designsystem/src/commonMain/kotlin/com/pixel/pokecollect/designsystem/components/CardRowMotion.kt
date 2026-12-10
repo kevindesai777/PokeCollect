@@ -5,7 +5,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -21,6 +20,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.PokeElevation
+import com.pixel.pokecollect.designsystem.theme.hardShadow
 
 /**
  * Where a [PokeCollectCardRow]'s card is in one frame, in dp from where it rests: its [offset],
@@ -100,11 +100,9 @@ internal fun Modifier.cardRowBox(motion: CardRowMotion?, fill: Color, shape: Sha
         rotationZ = pose.rotation
     }
     .then(if (motion != null) Modifier.onPlaced { motion.onCardPlaced(it) } else Modifier)
-    .dropShadow(shape) {
+    .hardShadow(shape) {
         val pose = motion?.pose() ?: CardRowPose.Rest
-        radius = 0f
-        offset = Offset(pose.shadow.x * density, pose.shadow.y * density)
-        color = PokeColors.Ink
+        Offset(pose.shadow.x * density, pose.shadow.y * density)
     }
     .border(RowElevation.border, PokeColors.Ink, shape)
     .drawWithCache {
