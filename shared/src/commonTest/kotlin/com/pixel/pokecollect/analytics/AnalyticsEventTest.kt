@@ -2,6 +2,7 @@ package com.pixel.pokecollect.analytics
 
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.posthog.kmp.PostHogEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -55,5 +56,18 @@ class AnalyticsEventTest {
         val event = AnalyticsEvent.CardsHeard(InputMethod.Voice, names = 4, matched = 3, unclear = 1, sentToModel = 1, modelFailed = false)
         assertEquals("cards_heard", event.name)
         assertEquals(setOf("input", "names", "matched", "unclear", "sent_to_model", "model_failed"), event.properties.keys)
+    }
+
+    @Test
+    fun everyEventSkipsTheIpLocationAndLeavesOutTheCarrierAndDeviceName() {
+        val sent = TrimEvent.run(
+            PostHogEvent(
+                "Application Opened",
+                "id",
+                mapOf("\$network_carrier" to "Carrier", "\$device_name" to "husky", "\$os_version" to "17", "kind" to "dex"),
+                emptyMap(),
+            ),
+        )
+        assertEquals(mapOf("\$os_version" to "17", "kind" to "dex", "\$geoip_disable" to true), sent.properties)
     }
 }
