@@ -1,5 +1,9 @@
 package com.pixel.pokecollect.data
 
+import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.MenuChoice
+import com.pixel.pokecollect.analytics.NoAnalytics
 import com.pixel.pokecollect.query.Catalog
 import com.pixel.pokecollect.query.CollectionQuery
 import com.pixel.pokecollect.voice.CardName
@@ -15,7 +19,11 @@ import kotlinx.coroutines.flow.flow
  * question is only a look, so the first card caught (ticked, said or asked) puts it on home, or back
  * on home if it was removed.
  */
-class CollectionRepository(private val dao: PokemonDao, private val challenges: ChallengeRepository) {
+class CollectionRepository(
+    private val dao: PokemonDao,
+    private val challenges: ChallengeRepository,
+    private val analytics: Analytics = NoAnalytics,
+) {
 
     private val seeder = DatasetSeeder(dao)
 
@@ -57,5 +65,8 @@ class CollectionRepository(private val dao: PokemonDao, private val challenges: 
     suspend fun anyCaught(): Boolean = dao.caughtCount() > 0
 
     /** Start fresh: no Pokémon caught. Sets keep their own ticks. */
-    suspend fun clearCaught() = dao.clearCollection()
+    suspend fun clearCaught() {
+        dao.clearCollection()
+        analytics.track(AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Dex))
+    }
 }

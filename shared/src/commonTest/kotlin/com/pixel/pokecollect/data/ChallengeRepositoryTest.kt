@@ -1,6 +1,9 @@
 package com.pixel.pokecollect.data
 
 import androidx.room.useReaderConnection
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.MenuChoice
+import com.pixel.pokecollect.analytics.RecordingAnalytics
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -16,7 +19,8 @@ abstract class ChallengeRepositoryTest {
     protected abstract fun openAppDatabase(): AppDatabase
 
     private val db by lazy { openAppDatabase() }
-    private val repository by lazy { ChallengeRepository(db.challengeDao(), now = { 1_700_000_000_000 }) }
+    private val analytics = RecordingAnalytics()
+    private val repository by lazy { ChallengeRepository(db.challengeDao(), analytics, now = { 1_700_000_000_000 }) }
 
     private val exeggcuteReverse = CatalogueVersion("sv08.5-001:reverse", "sv08.5-001", "sv08.5", "reverse")
     private val exeggcutePokeBall = CatalogueVersion("sv08.5-001:reverse-pokeball", "sv08.5-001", "sv08.5", "reverse-pokeball")
@@ -169,6 +173,34 @@ abstract class ChallengeRepositoryTest {
         repository.removeFromHome(dex.id)
         collection.markCaught(listOf(4, 7))
         assertEquals(listOf(dex.id), repository.observeChallenges().first().map { it.id })
+    }
+
+    @Test
+    fun aChallengeIsReportedStartedOncePerTimeOnHome() = runTest {
+        val collection = CollectionRepository(db.pokemonDao(), repository, analytics)
+        collection.setCaught(25, caught = true)
+        collection.setCaught(4, caught = true) // already on home: nothing new
+        val dex = repository.observeChallenges().first().single()
+        repository.removeFromHome(dex.id)
+        repository.putBackOnHome(dex.id)
+        repository.removeFromHome(dex.id)
+        collection.markCaught(listOf(7)) // back on home by a catch
+        repository.addSetChallenge("me03", ChallengeLevel.Set)
+        repository.addSetChallenge("me03", ChallengeLevel.Master) // already tracked
+        collection.clearCaught()
+
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = false),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Dex),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = true),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Set, returning = false),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Dex),
+            ),
+            analytics.events,
+        )
     }
 
     private suspend fun storedKinds(): List<String> = db.useReaderConnection { connection ->

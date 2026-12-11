@@ -10,5 +10,9 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>PostHogToken</key>
+	<string>$(POSTHOG_TOKEN)</string>
+	<key>PostHogHost</key>
+	<string>$(POSTHOG_HOST)</string>
 </dict>
 </plist>

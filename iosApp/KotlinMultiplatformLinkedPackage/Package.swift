@@ -1,0 +1,26 @@
+// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(
+  name: "KotlinMultiplatformLinkedPackage",
+  platforms: [
+    .iOS("15.0")
+  ],
+  products: [
+    .library(
+      name: "KotlinMultiplatformLinkedPackage",
+      type: .none,
+      targets: ["KotlinMultiplatformLinkedPackage"]
+    )
+  ],
+  dependencies: [
+    .package(path: "subpackages/com_posthog_posthog_kmp_1_0_0")
+  ],
+  targets: [
+    .target(
+      name: "KotlinMultiplatformLinkedPackage",
+      dependencies: [
+        .product(name: "com_posthog_posthog_kmp_1_0_0", package: "com_posthog_posthog_kmp_1_0_0")
+      ]
+    )
+  ]
+)

@@ -52,6 +52,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun usageStatsAreSharedUntilSwitchedOff() {
+        val store = MapStore()
+        assertTrue(SettingsRepository(store).shareUsage.value)
+        SettingsRepository(store).setShareUsage(false)
+        assertFalse(SettingsRepository(store).shareUsage.value)
+        SettingsRepository(store).setShareUsage(true)
+        assertTrue(SettingsRepository(store).shareUsage.value)
+    }
+
+    @Test
     fun anUnknownSavedValueLeavesCatchEffectsOn() {
         val store = MapStore(mutableMapOf("catch_effects" to "maybe"))
         assertTrue(SettingsRepository(store).catchEffects.value)

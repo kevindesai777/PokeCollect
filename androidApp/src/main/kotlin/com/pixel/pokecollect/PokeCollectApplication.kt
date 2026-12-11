@@ -9,7 +9,14 @@ class PokeCollectApplication : Application() {
         super.onCreate()
         initKoin {
             androidContext(this@PokeCollectApplication)
-            properties(mapOf("cardImages" to BuildConfig.CARD_IMAGES))
+            properties(
+                mapOf(
+                    "cardImages" to BuildConfig.CARD_IMAGES,
+                    "posthogToken" to BuildConfig.POSTHOG_TOKEN,
+                    "posthogHost" to BuildConfig.POSTHOG_HOST,
+                    "posthogDebug" to BuildConfig.DEBUG,
+                ),
+            )
         }
     }
 }

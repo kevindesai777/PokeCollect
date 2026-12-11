@@ -349,11 +349,14 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entry<About> {
             val appearance by settings.appearance.collectAsStateWithLifecycle()
             val catchEffects by settings.catchEffects.collectAsStateWithLifecycle()
+            val shareUsage by settings.shareUsage.collectAsStateWithLifecycle()
             AboutScreen(
                 appearance = appearance,
                 onAppearanceChange = settings::setAppearance,
                 catchEffects = catchEffects,
                 onCatchEffectsChange = settings::setCatchEffects,
+                shareUsage = shareUsage,
+                onShareUsageChange = settings::setShareUsage,
                 onBack = nav::back,
             )
         }

@@ -17,7 +17,10 @@ interface SettingsStore {
     fun putString(key: String, value: String)
 }
 
-/** The person's settings: the appearance, and whether catching a card plays its type's effect. */
+/**
+ * The person's settings: the appearance, whether catching a card plays its type's effect, and whether
+ * usage stats are shared.
+ */
 class SettingsRepository(private val store: SettingsStore) {
     private val _appearance = MutableStateFlow(
         store.getString(APPEARANCE)?.let { saved -> Appearance.entries.firstOrNull { it.name == saved } } ?: Appearance.System,
@@ -40,8 +43,19 @@ class SettingsRepository(private val store: SettingsStore) {
         _catchEffects.value = on
     }
 
+    private val _shareUsage = MutableStateFlow(store.getString(SHARE_USAGE) != false.toString())
+
+    /** Whether usage stats go to PostHog. On by default (Kevin, 2026-12-11); only a saved "false" turns it off. */
+    val shareUsage: StateFlow<Boolean> = _shareUsage.asStateFlow()
+
+    fun setShareUsage(on: Boolean) {
+        store.putString(SHARE_USAGE, on.toString())
+        _shareUsage.value = on
+    }
+
     private companion object {
         const val APPEARANCE = "appearance"
         const val CATCH_EFFECTS = "catch_effects"
+        const val SHARE_USAGE = "share_usage"
     }
 }
