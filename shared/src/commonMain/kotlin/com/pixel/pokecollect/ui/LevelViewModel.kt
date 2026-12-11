@@ -11,6 +11,7 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.data.subsetTitle
+import com.pixel.pokecollect.data.switchedOffAt
 import com.pixel.pokecollect.data.ticksAsOwnPrint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A switch on the level step: a version kind or a subset this person may not want to count. */
+/** A switch on the level step: a pattern reverse or a subset this person may not want to count. */
 data class SwitchOption(val key: String, val label: String, val count: String, val on: Boolean)
 
 sealed interface LevelUiState {
@@ -34,8 +35,12 @@ sealed interface LevelUiState {
         /** Cards counted at the Set level, and versions at Master, with the switches as they are. */
         val setTotal: Int,
         val masterTotal: Int,
-        /** Only what this set has: reverses, each pattern, each subset. */
-        val switches: List<SwitchOption>,
+        /** False for a set printed without reverse holos (30th Celebration): Master can't promise them. */
+        val hasReverses: Boolean,
+        /** The set's pattern reverses ("Master Ball reverses"), only while Master is chosen. */
+        val patterns: List<SwitchOption>,
+        /** The set's subsets ("Trainer Gallery"), at either level. */
+        val subsets: List<SwitchOption>,
         /** True when the set is already tracked: this changes its level and switches. */
         val tracked: Boolean,
         /**
@@ -47,8 +52,9 @@ sealed interface LevelUiState {
 }
 
 /**
- * Set or Master, and what to switch off, before tracking [setId] or later from its screen. Switches
- * change what's counted, never the ticks.
+ * Set or Master, and what to switch off, before tracking [setId] or later from its screen. The level
+ * decides reverse holos; the switches are the set's pattern reverses (Master only) and its subsets
+ * (Kevin, 2026-12-10). Switches change what's counted, never the ticks.
  */
 class LevelViewModel(
     private val setId: String,
@@ -87,26 +93,30 @@ class LevelViewModel(
     val uiState: StateFlow<LevelUiState> = combine(loaded, choice) { data, chosen ->
         val (level, off) = chosen ?: ((data.existing?.level ?: ChallengeLevel.Set) to (data.existing?.switchedOff ?: emptySet()))
             .also { choice.compareAndSet(null, it) }
+        val masterOff = switchedOffAt(ChallengeLevel.Master, off)
         LevelUiState.Ready(
             set = data.set,
             level = level,
-            setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, off).total,
-            masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, off).total,
-            switches = switches(data, off),
+            setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, switchedOffAt(ChallengeLevel.Set, off)).total,
+            masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, masterOff).total,
+            hasReverses = data.versions.any { it.kind.startsWith("reverse") },
+            patterns = if (level == ChallengeLevel.Master) patterns(data, off) else emptyList(),
+            subsets = subsets(data, off),
             tracked = data.existing != null,
-            ownPrintTicks = if (level == ChallengeLevel.Master) ticksAsOwnPrint(data.cards, data.ticks, off) else 0,
+            ownPrintTicks = if (level == ChallengeLevel.Master) ticksAsOwnPrint(data.cards, data.ticks, masterOff) else 0,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LevelUiState.Loading)
 
-    private fun switches(data: Loaded, off: Set<String>): List<SwitchOption> {
-        val kinds = data.versions.filter { it.kind != "normal" && it.kind != "holo" }.groupingBy { it.kind }.eachCount()
-        val order = listOf("reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
-        val kindSwitches = kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
+    /** Every reverse kind but the plain one: Poké Ball, Master Ball, Energy… Counted over switched-on subsets. */
+    private fun patterns(data: Loaded, off: Set<String>): List<SwitchOption> {
+        val kinds = data.versions.filter { it.kind.startsWith("reverse-") && it.setId !in off }.groupingBy { it.kind }.eachCount()
+        val order = listOf("reverse-pokeball", "reverse-masterball", "reverse-energy")
+        return kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
             .map { kind -> SwitchOption(kind, kindLabel(kind).long + "s", "${kinds.getValue(kind)} versions", kind !in off) }
-        val subsetSwitches = data.subsets.map { subset ->
-            SwitchOption(subset.id, subsetTitle(subset.name, data.set.name), "${subset.cardCount} cards", subset.id !in off)
-        }
-        return kindSwitches + subsetSwitches
+    }
+
+    private fun subsets(data: Loaded, off: Set<String>): List<SwitchOption> = data.subsets.map { subset ->
+        SwitchOption(subset.id, subsetTitle(subset.name, data.set.name), "${subset.cardCount} cards", subset.id !in off)
     }
 
     fun setLevel(level: ChallengeLevel) = choice.update { it?.copy(first = level) }
@@ -117,7 +127,9 @@ class LevelViewModel(
 
     /** Starts tracking the set, or saves the change; then [onDone] with its challenge. */
     fun confirm(onDone: (challengeId: Long, started: Boolean) -> Unit) {
-        val (level, off) = choice.value ?: return
+        val (level, chosenOff) = choice.value ?: return
+        // The old Reverse holos switch is gone: the level decides reverses now.
+        val off = chosenOff - "reverse"
         viewModelScope.launch {
             val existing = challenges.observeChallenges().first().firstOrNull { it.setId == setId }
             if (existing != null) {
