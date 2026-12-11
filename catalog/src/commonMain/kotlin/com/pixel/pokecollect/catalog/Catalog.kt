@@ -44,6 +44,7 @@ import com.pixel.pokecollect.catalog.components.CardImagePage
 import com.pixel.pokecollect.catalog.components.CardRowPage
 import com.pixel.pokecollect.catalog.components.CardsPage
 import com.pixel.pokecollect.catalog.components.IconButtonsPage
+import com.pixel.pokecollect.catalog.components.OverlaysPage
 import com.pixel.pokecollect.catalog.components.ProgressPage
 import com.pixel.pokecollect.catalog.components.SelectionPage
 import com.pixel.pokecollect.catalog.components.TagsPage
@@ -73,6 +74,7 @@ enum class Page(val title: String, val group: String) {
     Cards("Cards and sections", "Components"),
     TextFields("Text fields", "Components"),
     Selection("Selection controls", "Components"),
+    Overlays("Menus, dialogs and messages", "Components"),
     Progress("Progress", "Components"),
     CardImage("Card image", "Components"),
     VersionSleeves("Version sleeves", "Components"),
@@ -146,6 +148,7 @@ private fun PageContent(page: Page) {
             Page.Cards -> CardsPage()
             Page.TextFields -> TextFieldsPage()
             Page.Selection -> SelectionPage()
+            Page.Overlays -> OverlaysPage()
             Page.Progress -> ProgressPage()
             Page.CardImage -> CardImagePage()
             Page.VersionSleeves -> VersionSleevesPage()

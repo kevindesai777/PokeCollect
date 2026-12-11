@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 abstract class ChallengeDao {
 
-    /** In the order they were added. */
-    @Query("SELECT * FROM challenge ORDER BY id")
+    /** On home, in the order they were added. */
+    @Query("SELECT * FROM challenge WHERE removedFromHomeAt IS NULL ORDER BY id")
     abstract fun observeAll(): Flow<List<ChallengeEntity>>
 
     @Query("SELECT * FROM challenge WHERE id = :id")
@@ -46,19 +46,38 @@ abstract class ChallengeDao {
     @Update
     protected abstract suspend fun update(challenge: ChallengeEntity)
 
-    /** The Dex Challenge's row, created if it isn't there. Never a second one. */
+    /** The Dex Challenge's row, created if it isn't there, back on home if it was removed. Never a second one. */
     @Transaction
-    open suspend fun dexChallenge(createdAt: Long): Long =
-        dex()?.id ?: insert(
+    open suspend fun dexChallenge(createdAt: Long): Long {
+        val dex = dex() ?: return insert(
             ChallengeEntity(kind = ChallengeKind.Dex, setId = null, level = null, switchedOff = emptySet(), createdAt = createdAt),
         )
+        if (dex.removedFromHomeAt != null) update(dex.copy(removedFromHomeAt = null))
+        return dex.id
+    }
 
-    /** [setId]'s challenge, created with [level] and [switchedOff] if it isn't there. One per set. */
+    /**
+     * [setId]'s challenge, created with [level] and [switchedOff] if it isn't there. One per set. On
+     * home already, it stays as it was set up; removed from home, it comes back with this [level] and
+     * [switchedOff] (chosen again on the level step) and its ticks.
+     */
     @Transaction
-    open suspend fun setChallenge(setId: String, level: ChallengeLevel, switchedOff: Set<String>, createdAt: Long): Long =
-        forSet(setId)?.id ?: insert(
+    open suspend fun setChallenge(setId: String, level: ChallengeLevel, switchedOff: Set<String>, createdAt: Long): Long {
+        val set = forSet(setId) ?: return insert(
             ChallengeEntity(kind = ChallengeKind.Set, setId = setId, level = level, switchedOff = switchedOff, createdAt = createdAt),
         )
+        if (set.removedFromHomeAt != null) update(set.copy(level = level, switchedOff = switchedOff, removedFromHomeAt = null))
+        return set.id
+    }
+
+    @Query("UPDATE challenge SET removedFromHomeAt = :at WHERE id = :id")
+    abstract suspend fun removeFromHome(id: Long, at: Long)
+
+    @Query("UPDATE challenge SET removedFromHomeAt = NULL WHERE id = :id")
+    abstract suspend fun backOnHome(id: Long)
+
+    @Query("DELETE FROM set_tick WHERE challengeId = :challengeId")
+    abstract suspend fun deleteTicks(challengeId: Long)
 
     @Transaction
     open suspend fun change(id: Long, edit: (ChallengeEntity) -> ChallengeEntity) {

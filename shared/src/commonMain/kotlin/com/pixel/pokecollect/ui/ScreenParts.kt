@@ -45,6 +45,8 @@ internal fun ScreenTitle(
     onBack: (() -> Unit)? = null,
     rootActions: RootActions? = null,
     sharedKey: SharedKey? = null,
+    /** The challenge's ⋯ menu: always last, after "+" and About on the first screen. */
+    menu: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -66,6 +68,7 @@ internal fun ScreenTitle(
             PokeCollectIconButton(Icons.Default.Add, "Track something", rootActions.onTrack, size = IconButtonSize.Small)
             PokeCollectIconButton(Icons.Outlined.Info, "About", rootActions.onAbout, size = IconButtonSize.Small)
         }
+        menu?.invoke()
     }
 }
 

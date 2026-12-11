@@ -99,6 +99,10 @@ fun CollectionScreen(
     onCaughtChange: (pokemonId: Int, caught: Boolean) -> Unit,
     onAsk: (question: String) -> Unit,
     onVoice: () -> Unit,
+    /** False while it's only being looked at: it starts with the first card caught. No ⋯ menu until then. */
+    onHome: Boolean,
+    onRemoveFromHome: () -> Unit,
+    onStartFresh: () -> Unit,
     /** Opened from home: a back arrow, without "+" and About (those are on home). */
     onBack: (() -> Unit)?,
     /** The app's first screen: "+" (track something) and About in the title bar. */
@@ -117,6 +121,17 @@ fun CollectionScreen(
                 onBack = onBack,
                 rootActions = rootActions,
                 sharedKey = if (fromHome) ChallengePart(DexChallenge, ChallengePart.Part.Title) else null,
+                menu = (state as? CollectionUiState.Ready)?.takeIf { onHome }?.let { ready ->
+                    {
+                        ChallengeMenu(
+                            name = "the Dex Challenge",
+                            progress = dexProgressToClear(ready.caught, ready.total),
+                            note = "Your sets aren't affected.",
+                            onRemoveFromHome = onRemoveFromHome,
+                            onStartFresh = onStartFresh,
+                        )
+                    }
+                },
             )
         }
         val ready = state as? CollectionUiState.Ready
