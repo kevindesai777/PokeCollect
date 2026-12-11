@@ -98,7 +98,7 @@ class TrackViewModel(
      */
     fun openDexChallenge(onOpen: (started: Boolean) -> Unit) {
         viewModelScope.launch {
-            val back = collection.anyCaught()
+            val back = dexOpening(collection.anyCaught()) == DexOpening.BackOnHome
             if (back) challenges.startDexChallenge()
             onOpen(back)
         }

@@ -442,6 +442,12 @@ internal class SharedPart(
 }
 
 /**
+ * Whether shared parts are matched now: always while nothing changes (a Lift that starts finds them),
+ * during a change only if something travels in it. Never during a Slide.
+ */
+internal fun matchesDuring(changing: Boolean, travels: Boolean): Boolean = !changing || travels
+
+/**
  * Makes this the copy of [key] on this screen, travelling as [role]. [look] is an image's frame (for
  * the other copy to fly from); [recordsTap] is the box you press, so the box it opens into wipes in
  * from the finger (and back out into it). Does nothing without a key, a [SharedTransitions] that's
@@ -457,7 +463,7 @@ internal fun sharedPart(key: SharedKey?, role: SharedRole, look: FrameLook? = nu
     // runs. Matched, two copies jumped to each other mid-slide: starting a challenge puts its card on
     // home underneath, and the new screen's title and progress flew from it (Pixel 8, 2026-12-10).
     // An idle screen keeps its parts, so a Lift that starts from it finds them.
-    if (entry.changing() && !entry.travels()) return SharedPart.None
+    if (!matchesDuring(changing = entry.changing(), travels = entry.travels())) return SharedPart.None
     val visibility = entry.scope
     val flight = flights.of(key)
     DisposableEffect(flights, key, flight) {
