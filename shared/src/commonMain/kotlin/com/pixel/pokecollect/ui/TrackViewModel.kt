@@ -12,6 +12,7 @@ import com.pixel.pokecollect.catalogue.Era
 import com.pixel.pokecollect.catalogue.SetKind
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeRepository
+import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.images.TcgdexAssets
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,7 @@ sealed interface TrackUiState {
 class TrackViewModel(
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,
+    private val collection: CollectionRepository,
 ) : ViewModel() {
 
     /** Compose state: a text field must read back what was typed in the same frame. */
@@ -89,11 +91,16 @@ class TrackViewModel(
         query = text
     }
 
-    /** The first question's Dex Challenge choice: its row is created straight away, even with nothing ticked. */
-    fun startDexChallenge(onStarted: () -> Unit) {
+    /**
+     * The Dex Challenge choice. With nothing caught it's only a look ([onOpen] with false): the Dex
+     * Challenge starts with its first card, and Back returns here. With progress (it was removed from
+     * home) it's back on home at once ([onOpen] with true), as a set tracked again is.
+     */
+    fun openDexChallenge(onOpen: (started: Boolean) -> Unit) {
         viewModelScope.launch {
-            challenges.startDexChallenge()
-            onStarted()
+            val back = collection.anyCaught()
+            if (back) challenges.startDexChallenge()
+            onOpen(back)
         }
     }
 }

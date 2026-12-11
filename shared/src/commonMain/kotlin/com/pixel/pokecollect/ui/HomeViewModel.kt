@@ -106,8 +106,8 @@ class HomeViewModel(
 
     /**
      * True from the first question's Dex Challenge choice until home leaves the screen ([left]): home
-     * keeps showing the question while the Dex Challenge slides over it. It turned into the list
-     * underneath, just as the slide began (Pixel 8, 2026-12-10).
+     * keeps showing the question while the Dex Challenge slides over it. Coming back with progress put
+     * it on home, which turned into the list underneath just as the slide began (Pixel 8, 2026-12-10).
      */
     private val holdingQuestion = MutableStateFlow(false)
 
@@ -124,12 +124,17 @@ class HomeViewModel(
         .filterNotNull()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
-    /** The first question's Dex Challenge choice: its row is created straight away, even with nothing ticked. */
-    fun startDexChallenge(onStarted: () -> Unit) {
+    /**
+     * The Dex Challenge choice. With nothing caught it's only a look ([onOpen] with false): the Dex
+     * Challenge starts with its first card, and Back returns here. With progress (it was removed from
+     * home) it's back on home at once ([onOpen] with true), as a set tracked again is.
+     */
+    fun openDexChallenge(onOpen: (started: Boolean) -> Unit) {
         holdingQuestion.value = true
         viewModelScope.launch {
-            challenges.startDexChallenge()
-            onStarted()
+            val back = collection.anyCaught()
+            if (back) challenges.startDexChallenge()
+            onOpen(back)
         }
     }
 

@@ -7,8 +7,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/** The only class that knows about Room. ViewModels talk to this, never to the DAO. */
-class CollectionRepository(private val dao: PokemonDao) {
+/**
+ * The Dex Challenge's caught cards. The only class that knows about Room. ViewModels talk to this,
+ * never to the DAO.
+ *
+ * Catching a card is what starts the Dex Challenge (Kevin, 2026-12-10): opening it from the first
+ * question is only a look, so the first card caught (ticked, said or asked) puts it on home, or back
+ * on home if it was removed.
+ */
+class CollectionRepository(private val dao: PokemonDao, private val challenges: ChallengeRepository) {
 
     private val seeder = DatasetSeeder(dao)
 
@@ -38,11 +45,16 @@ class CollectionRepository(private val dao: PokemonDao) {
 
     suspend fun setCaught(pokemonId: Int, caught: Boolean) {
         dao.upsertCollection(CollectionEntity(pokemonId, caught))
+        if (caught) challenges.startDexChallenge()
     }
 
     suspend fun markCaught(pokemonIds: Collection<Int>) {
         dao.upsertCollection(pokemonIds.map { CollectionEntity(it, caught = true) })
+        if (pokemonIds.isNotEmpty()) challenges.startDexChallenge()
     }
+
+    /** Whether anything is caught: a Dex Challenge with progress, even one removed from home. */
+    suspend fun anyCaught(): Boolean = dao.caughtCount() > 0
 
     /** Start fresh: no Pokémon caught. Sets keep their own ticks. */
     suspend fun clearCaught() = dao.clearCollection()
