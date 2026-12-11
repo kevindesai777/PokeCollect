@@ -125,7 +125,7 @@ fun CollectionScreen(
                     {
                         ChallengeMenu(
                             name = "the Dex Challenge",
-                            progress = ready.caught.takeIf { it > 0 }?.let { "${it.withThousands()} of ${ready.total.withThousands()} caught" },
+                            progress = dexProgressToClear(ready.caught, ready.total),
                             note = "Your sets aren't affected.",
                             onRemoveFromHome = onRemoveFromHome,
                             onStartFresh = onStartFresh,

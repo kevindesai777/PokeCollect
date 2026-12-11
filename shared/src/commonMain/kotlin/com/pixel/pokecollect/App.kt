@@ -104,6 +104,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
+import com.pixel.pokecollect.ui.undoAboveMic
+import com.pixel.pokecollect.ui.removedMessage
+import com.pixel.pokecollect.ui.stackOnceDexStarted
 
 @Composable
 fun App() {
@@ -177,10 +180,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     // A Dex Challenge opened for a look starts with its first card: from then on Back goes to home, which
     // now has it, not to the question or "Track something" it was opened from. Only what's under it changes.
     LaunchedEffect(dexTracked) {
-        if (dexTracked && backStack.lastOrNull() == DexChallenge && backStack.toList() != listOf(Home, DexChallenge) &&
-            backStack.firstOrNull() != DexChallenge
-        ) {
-            backStack.replaceWith(Home, DexChallenge)
+        if (dexTracked) {
+            stackOnceDexStarted(backStack.filterIsInstance<Route>())?.let { backStack.replaceWith(*it.toTypedArray()) }
         }
     }
 
@@ -250,7 +251,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 containsControls = true,
             ) ?: UNDO_MILLIS
             val result = withTimeoutOrNull(timeout) {
-                snackbars.showSnackbar("$title removed from home. Your progress stays.", "Undo", duration = SnackbarDuration.Indefinite)
+                snackbars.showSnackbar(removedMessage(title), "Undo", duration = SnackbarDuration.Indefinite)
             }
             if (result == SnackbarResult.ActionPerformed) putBack(challengeId)
         }
@@ -438,7 +439,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entryProvider = entries,
     )
         // Over the Dex Challenge, above its mic button.
-        val bottom = if (backStack.lastOrNull() == DexChallenge) 112.dp else 24.dp
+        val bottom = if (undoAboveMic(backStack.lastOrNull() as? Route)) 112.dp else 24.dp
         SnackbarHost(
             snackbars,
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),

@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -120,8 +119,7 @@ class HomeViewModel(
                 combine(list.map(::summary)) { HomeUiState.Ready(it.toList(), list.any { c -> c.kind == ChallengeKind.Dex }) }
             }
         }
-        .combine(holdingQuestion) { state, holding -> state.takeUnless { holding } }
-        .filterNotNull()
+        .heldWhile(holdingQuestion)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
     /**
@@ -132,7 +130,7 @@ class HomeViewModel(
     fun openDexChallenge(onOpen: (started: Boolean) -> Unit) {
         holdingQuestion.value = true
         viewModelScope.launch {
-            val back = collection.anyCaught()
+            val back = dexOpening(collection.anyCaught()) == DexOpening.BackOnHome
             if (back) challenges.startDexChallenge()
             onOpen(back)
         }

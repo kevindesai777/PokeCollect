@@ -148,9 +148,7 @@ fun SetScreen(
                     {
                         ChallengeMenu(
                             name = ready.title,
-                            progress = ready.takeIf { it.ticked > 0 }?.let {
-                                "${it.ticked} of ${it.total} " + if (it.level == ChallengeLevel.Set) "cards" else "versions"
-                            },
+                            progress = setProgressToClear(ready.ticked, ready.total, ready.level),
                             onRemoveFromHome = onRemoveFromHome,
                             onStartFresh = onStartFresh,
                             more = listOf(MenuAction("Level and switches", onLevel, Icons.Outlined.Tune, startsGroup = true)),
