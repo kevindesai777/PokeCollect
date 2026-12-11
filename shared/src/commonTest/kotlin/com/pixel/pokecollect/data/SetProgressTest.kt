@@ -91,4 +91,19 @@ class SetProgressTest {
             setProgress(brilliantStars, flareon, Master, emptySet()).byKind,
         )
     }
+
+    @Test
+    fun theLevelDecidesReversesAndPatternsAreMasterOnly() {
+        val stored = setOf("reverse", "reverse-masterball", "swsh9tg")
+        assertEquals(setOf("swsh9tg"), switchedOffAt(Set, stored), "the Set level ignores every reverse switch")
+        assertEquals(setOf("reverse-masterball", "swsh9tg"), switchedOffAt(Master, stored), "the old reverse switch is ignored")
+        assertEquals(380, prismatic(Master, off = switchedOffAt(Master, setOf("reverse", "reverse-masterball"))).total)
+        assertEquals(180, prismatic(Set, off = switchedOffAt(Set, setOf("reverse-pokeball", "reverse-masterball"))).total)
+    }
+
+    @Test
+    fun aPatternTickStillCountsTheCardAtTheSetLevel() {
+        val masterBallOnly = setOf("sv08.5-001:reverse-masterball")
+        assertEquals(1, prismatic(Set, masterBallOnly, off = switchedOffAt(Set, setOf("reverse-masterball"))).ticked)
+    }
 }

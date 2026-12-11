@@ -10,18 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -31,18 +23,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.designsystem.components.ButtonSize
-import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectCheckbox
+import com.pixel.pokecollect.designsystem.components.PokeCollectSection
 import com.pixel.pokecollect.designsystem.components.PokeCollectSwitch
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 /**
- * Set or Master, each with its count, and "Customise" for the switches (plan.md section 8). Before
+ * Set or Master, each with its count, then the set's own switches (Kevin, 2026-12-10): its pattern
+ * reverses while Master is chosen, and its subsets at either level. The level decides reverse holos,
+ * so there's no reverse switch, and nothing is folded away. Most sets have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
  */
 @Composable
@@ -54,8 +48,6 @@ fun LevelScreen(
     onBack: () -> Unit,
 ) {
     val ready = state as? LevelUiState.Ready
-    // Open from the start when something is already switched off, so it isn't hidden.
-    var customising by rememberSaveable(ready != null) { mutableStateOf(ready?.switches?.any { !it.on } == true) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp),
@@ -69,7 +61,7 @@ fun LevelScreen(
         item {
             LevelChoice(
                 "Set",
-                "One of each card, any version.",
+                "One of each card.",
                 count = "${ready.setTotal} cards",
                 chosen = ready.level == ChallengeLevel.Set,
                 onClick = { onLevelChange(ChallengeLevel.Set) },
@@ -78,7 +70,11 @@ fun LevelScreen(
         item {
             LevelChoice(
                 "Master",
-                "Every version from packs: each card, its reverse holo and every pattern.",
+                if (ready.hasReverses) {
+                    "Every version from packs: each card and its reverse holo."
+                } else {
+                    "Every version from packs. This set has no reverse holos."
+                },
                 count = "${ready.masterTotal} versions",
                 chosen = ready.level == ChallengeLevel.Master,
                 onClick = { onLevelChange(ChallengeLevel.Master) },
@@ -87,31 +83,24 @@ fun LevelScreen(
         if (ready.ownPrintTicks > 0) {
             item { OwnPrintNote(ready.ownPrintTicks) }
         }
-        if (ready.switches.isNotEmpty()) {
-            item {
-                PokeCollectButton(
-                    "Customise",
-                    { customising = !customising },
-                    Modifier.fillMaxWidth(),
-                    ButtonSize.Medium,
-                    ButtonStyle.Secondary,
-                    icon = if (customising) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                )
+        if (ready.patterns.isNotEmpty()) {
+            item(key = "patterns") {
+                SwitchSection("Master includes", ready.patterns, onSwitchChange)
             }
-            if (customising) {
-                item {
-                    Text(
-                        "Switch off what you don't collect. Your ticks stay; they just aren't counted.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PokeColors.OnSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
-                items(ready.switches, key = { it.key }) { option ->
-                    PokeCollectCard(size = CardSize.Small) {
-                        SwitchRow(option, onChange = { onSwitchChange(option.key, it) })
-                    }
-                }
+        }
+        if (ready.subsets.isNotEmpty()) {
+            item(key = "subsets") {
+                SwitchSection("Also collect", ready.subsets, onSwitchChange)
+            }
+        }
+        if (ready.tracked && (ready.patterns.isNotEmpty() || ready.subsets.isNotEmpty())) {
+            item {
+                Text(
+                    "Switching something off keeps your ticks; they just aren't counted.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PokeColors.OnSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
         }
         item {
@@ -122,6 +111,14 @@ fun LevelScreen(
                 ButtonSize.Large,
             )
         }
+    }
+}
+
+/** A titled group of switches: the set's patterns, or its subsets. */
+@Composable
+private fun SwitchSection(title: String, options: List<SwitchOption>, onSwitchChange: (key: String, on: Boolean) -> Unit) {
+    PokeCollectSection(title) {
+        options.forEach { option -> SwitchRow(option, onChange = { onSwitchChange(option.key, it) }) }
     }
 }
 

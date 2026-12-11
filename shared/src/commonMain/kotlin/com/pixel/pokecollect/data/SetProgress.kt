@@ -18,6 +18,23 @@ data class SetProgress(
     val byKind: List<KindProgress>,
 )
 
+/**
+ * What [level] leaves out of the counts, from what the person switched off (Kevin, 2026-12-10):
+ * - The level decides reverse holos: Set has none, Master has them. A stored "reverse" (the switch
+ *   before 2026-12-10) is ignored.
+ * - Pattern reverses ("reverse-masterball") are switched at Master only; the Set level ignores them,
+ *   and keeps them stored in case the person moves to Master.
+ * - Subsets ("swsh9tg") are switched at both levels.
+ */
+fun switchedOffAt(level: ChallengeLevel, switchedOff: Set<String>): Set<String> =
+    switchedOff.filterTo(HashSet()) { key ->
+        key != "reverse" && !(level == ChallengeLevel.Set && key.startsWith("reverse-"))
+    }
+
+/** [switchedOffAt] for this set challenge's level. */
+val ChallengeEntity.countedOff: Set<String>
+    get() = switchedOffAt(level ?: ChallengeLevel.Set, switchedOff)
+
 private val kindOrder = listOf("normal", "holo", "reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
 
 /**

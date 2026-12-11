@@ -17,6 +17,7 @@ import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.SetOrder
 import com.pixel.pokecollect.data.SetShow
 import com.pixel.pokecollect.data.SetViewOptions
+import com.pixel.pokecollect.data.countedOff
 import com.pixel.pokecollect.data.countedVersions
 import com.pixel.pokecollect.data.has
 import com.pixel.pokecollect.data.setProgress
@@ -157,7 +158,7 @@ class SetViewModel(
         text: String,
     ): SetUiState.Ready {
         val level = challenge.level ?: ChallengeLevel.Set
-        val off = challenge.switchedOff
+        val off = challenge.countedOff
         val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
         val progress = setProgress(counted.flatMap { it.versions }, ticks, level, off)
         val kinds = if (level == ChallengeLevel.Set) emptyList() else counted.flatMap { it.countedVersions(off) }.map { it.kind }.distinct()
@@ -239,7 +240,7 @@ class SetViewModel(
             val card = data?.cards?.firstOrNull { it.id == cardId } ?: return@launch
             val challenge = challenges.observeChallenges().first().firstOrNull { it.id == challengeId } ?: return@launch
             val ticks = challenges.observeTicks(challengeId).first()
-            challenges.setTicked(challengeId, card.setLevelTick(ticks, challenge.switchedOff, ticked))
+            challenges.setTicked(challengeId, card.setLevelTick(ticks, challenge.countedOff, ticked))
         }
     }
 
