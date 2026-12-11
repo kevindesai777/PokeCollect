@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,6 +108,8 @@ fun CollectionScreen(
     onBack: (() -> Unit)?,
     /** The app's first screen: "+" (track something) and About in the title bar. */
     rootActions: RootActions?,
+    /** Whether the mic button is on screen (not while the collection is empty): the Undo sits above it. */
+    onMicShownChange: (Boolean) -> Unit = {},
 ) {
     // View-only state. Anything that shapes the data lives in CollectionViewModel.
     var browsing by rememberSaveable { mutableStateOf(false) }
@@ -143,6 +146,7 @@ fun CollectionScreen(
             return@Box
         }
         val empty = caught == 0 && !browsing
+        LaunchedEffect(empty) { onMicShownChange(!empty) }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

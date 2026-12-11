@@ -45,8 +45,11 @@ internal fun dexProgressToClear(caught: Int, total: Int): String? =
 /** The message after Remove from home, with its Undo. */
 internal fun removedMessage(title: String): String = "$title removed from home. Your progress stays."
 
-/** Whether the Undo has to sit above the mic button: only the Dex Challenge has one. */
-internal fun undoAboveMic(top: Route?): Boolean = top == DexChallenge
+/**
+ * Whether the Undo has to sit above the mic button: only the Dex Challenge has one, and not while it's
+ * empty (its "Start your collection" has buttons of its own, which a lifted Undo would cover).
+ */
+internal fun undoAboveMic(top: Route?, micShown: Boolean): Boolean = top == DexChallenge && micShown
 
 /**
  * This flow, except that nothing new comes through while [holding] is true; the latest comes once

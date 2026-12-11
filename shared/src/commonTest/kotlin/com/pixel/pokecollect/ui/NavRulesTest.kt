@@ -103,10 +103,15 @@ class NavRulesTest {
 
     @Test
     fun theUndoSitsAboveTheMicOnlyOnTheDexChallenge() {
-        assertEquals(true, undoAboveMic(DexChallenge))
-        assertEquals(false, undoAboveMic(Home))
-        assertEquals(false, undoAboveMic(SetChallenge(2)))
-        assertEquals(false, undoAboveMic(null))
+        assertEquals(true, undoAboveMic(DexChallenge, micShown = true))
+        assertEquals(false, undoAboveMic(Home, micShown = true))
+        assertEquals(false, undoAboveMic(SetChallenge(2), micShown = true))
+        assertEquals(false, undoAboveMic(null, micShown = true))
+    }
+
+    @Test
+    fun anEmptyDexChallengeHasNoMicSoTheUndoStaysLow() {
+        assertEquals(false, undoAboveMic(DexChallenge, micShown = false))
     }
 
     // Home holding the first question while the Dex Challenge slides over it.
