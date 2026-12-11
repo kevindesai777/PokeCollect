@@ -58,6 +58,10 @@ abstract class PokemonDao {
     @Upsert
     abstract suspend fun upsertCollection(entries: List<CollectionEntity>)
 
+    /** Start fresh for the Dex Challenge: nothing caught. */
+    @Query("DELETE FROM collection")
+    abstract suspend fun clearCollection()
+
     @Upsert
     protected abstract suspend fun upsertPokemon(pokemon: List<PokemonEntity>)
 

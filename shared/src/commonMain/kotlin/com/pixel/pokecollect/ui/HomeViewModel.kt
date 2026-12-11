@@ -30,14 +30,34 @@ import kotlinx.coroutines.launch
  * Where the app opens, from how many challenges are tracked (Kevin, 2026-11-24): none → home with
  * the first question; one → that challenge; two or more → home. Read once per launch.
  */
-class StartViewModel(challenges: ChallengeRepository) : ViewModel() {
+class StartViewModel(private val repository: ChallengeRepository) : ViewModel() {
 
-    val start: StateFlow<List<Route>?> = flow { emit(startRoutes(challenges.observeChallenges().first())) }
+    val start: StateFlow<List<Route>?> = flow { emit(startRoutes(repository.observeChallenges().first())) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Every challenge, for decisions like whether "+" asks the two-choice question. */
+    /** Every challenge on home, for decisions like whether "+" asks the two-choice question. */
     val challenges: StateFlow<List<ChallengeEntity>> =
-        challenges.observeChallenges().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        repository.observeChallenges().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * Takes [challengeId] off home, keeping its progress, then [onDone] with what's left on home (the
+     * back stack starts again from it, by the same rule as a launch). App-wide, not the screen's: the
+     * screen goes, and its Undo outlives it.
+     */
+    fun removeFromHome(challengeId: Long, onDone: (left: List<ChallengeEntity>) -> Unit) {
+        viewModelScope.launch {
+            repository.removeFromHome(challengeId)
+            onDone(repository.observeChallenges().first())
+        }
+    }
+
+    /** Undo for [removeFromHome]: back on home, then [onDone] with everything on home. */
+    fun putBackOnHome(challengeId: Long, onDone: (all: List<ChallengeEntity>) -> Unit) {
+        viewModelScope.launch {
+            repository.putBackOnHome(challengeId)
+            onDone(repository.observeChallenges().first())
+        }
+    }
 }
 
 internal fun startRoutes(challenges: List<ChallengeEntity>): List<Route> {

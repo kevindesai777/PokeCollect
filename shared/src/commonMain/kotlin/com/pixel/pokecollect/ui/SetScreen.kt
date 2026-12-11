@@ -45,6 +45,7 @@ import com.pixel.pokecollect.designsystem.components.CardRowSharedKeys
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.ChoiceMark
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.MenuAction
 import com.pixel.pokecollect.designsystem.components.MenuChoice
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardImage
@@ -88,6 +89,8 @@ fun SetScreen(
     onTick: (CatalogueVersion, Boolean) -> Unit,
     onCardTick: (cardId: String, ticked: Boolean) -> Unit,
     onLevel: () -> Unit,
+    onRemoveFromHome: () -> Unit,
+    onStartFresh: () -> Unit,
     onBack: (() -> Unit)?,
     rootActions: RootActions?,
 ) {
@@ -136,7 +139,25 @@ fun SetScreen(
         val title: @Composable (shared: Boolean) -> Unit = { shared ->
             // No name yet, no shared title: an empty one would swallow home's.
             val sharedTitle = header?.takeIf { shared }?.let { ChallengePart(challenge, ChallengePart.Part.Title) }
-            ScreenTitle(header?.title ?: "", onBack = onBack, rootActions = rootActions, sharedKey = sharedTitle) {
+            ScreenTitle(
+                header?.title ?: "",
+                onBack = onBack,
+                rootActions = rootActions,
+                sharedKey = sharedTitle,
+                menu = ready?.let {
+                    {
+                        ChallengeMenu(
+                            name = ready.title,
+                            progress = ready.takeIf { it.ticked > 0 }?.let {
+                                "${it.ticked} of ${it.total} " + if (it.level == ChallengeLevel.Set) "cards" else "versions"
+                            },
+                            onRemoveFromHome = onRemoveFromHome,
+                            onStartFresh = onStartFresh,
+                            more = listOf(MenuAction("Level and switches", onLevel, Icons.Outlined.Tune, startsGroup = true)),
+                        )
+                    }
+                },
+            ) {
                 if (ready != null) {
                     PokeCollectIconButton(
                         if (binder) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
@@ -144,7 +165,6 @@ fun SetScreen(
                         { binder = !binder },
                         size = IconButtonSize.Small,
                     )
-                    PokeCollectIconButton(Icons.Outlined.Tune, "Level and switches", onLevel, size = IconButtonSize.Small)
                 }
             }
         }

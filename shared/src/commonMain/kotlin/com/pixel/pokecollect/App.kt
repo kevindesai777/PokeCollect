@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -87,6 +89,11 @@ import com.pixel.pokecollect.data.ChallengeKind
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.pixel.pokecollect.designsystem.components.PokeCollectSnackbar
+import com.pixel.pokecollect.ui.startRoutes
+import com.pixel.pokecollect.ui.SetUiState
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 
 @Composable
 fun App() {
@@ -157,6 +164,9 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     val changing = remember { mutableStateMapOf<Any, Unit>() }
     var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    // The challenge just taken off home, while its Undo shows.
+    var removed by remember { mutableStateOf<Removed?>(null) }
+
     val nav = object {
         /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
         fun open(route: Route, change: ScreenChange = ScreenChange.Slide) {
@@ -191,6 +201,27 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             backStack.replaceWith(Home, route)
         }
         fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
+
+        /**
+         * A challenge came off home (its progress stays): the back stack starts again from what's left,
+         * by the launch rule (none → the first question, one → that one, more → home), with an Undo.
+         */
+        fun removeFromHome(challengeId: Long, title: String) {
+            starter.removeFromHome(challengeId) { left ->
+                move = Move(moving(ScreenChange.Slide), forward = false)
+                backStack.replaceWith(*startRoutes(left).toTypedArray())
+                removed = Removed(challengeId, title)
+            }
+        }
+
+        /** Undo: the challenge is back on home, and the back stack starts again, now counting it. */
+        fun putBack(challengeId: Long) {
+            removed = null
+            starter.putBackOnHome(challengeId) { all ->
+                move = Move(moving(ScreenChange.Slide), forward = false)
+                backStack.replaceWith(*startRoutes(all).toTypedArray())
+            }
+        }
     }
 
     // What waited for a change to settle, done as soon as it has.
@@ -238,6 +269,10 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     nav.open(Ask(draft = text.trim()))
                 },
                 onVoice = { nav.open(Ask(listen = true)) },
+                onRemoveFromHome = {
+                    challenges.firstOrNull { it.kind == ChallengeKind.Dex }?.let { nav.removeFromHome(it.id, "Dex Challenge") }
+                },
+                onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
             )
@@ -330,13 +365,24 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onOrderChange = viewModel::setOrder,
                 onTick = viewModel::setTicked,
                 onCardTick = viewModel::setCardTicked,
-                onLevel = { (state as? com.pixel.pokecollect.ui.SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onLevel = { (state as? SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
+                onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
             )
         }
     }
 
+    // The Undo shows for a few seconds, then goes; a new removal starts it again.
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(UNDO_MILLIS)
+            removed = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     NavDisplay(
         backStack = backStack,
         onBack = { nav.back() },
@@ -357,7 +403,24 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         predictivePopTransitionSpec = { _ -> PokeMotion.screenTransform(leavingTop(), forward = false, swiping = true) },
         entryProvider = entries,
     )
+        removed?.let { notice ->
+            // Over the Dex Challenge, above its mic button.
+            val bottom = if (backStack.lastOrNull() == DexChallenge) 112.dp else 24.dp
+            PokeCollectSnackbar(
+                "${notice.title} removed from home. Your progress stays.",
+                "Undo",
+                { nav.putBack(notice.challengeId) },
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),
+            )
+        }
+    }
 }
+
+/** A challenge just taken off home: what its Undo puts back, and its name for the message. */
+private data class Removed(val challengeId: Long, val title: String)
+
+/** How long the Undo shows after a challenge comes off home: Material's long duration, as it has an action. */
+private const val UNDO_MILLIS = 10_000L
 
 /**
  * The screen change on screen now: how it moves, whether it goes deeper or back, and whether a back

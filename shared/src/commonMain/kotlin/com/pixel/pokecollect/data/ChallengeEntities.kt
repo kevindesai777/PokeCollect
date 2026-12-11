@@ -11,7 +11,8 @@ import androidx.room.TypeConverter
  * these rows in the order they were added (by [id]).
  *
  * One challenge per set ([setId] is unique). The Dex Challenge has no set, so SQLite's unique index
- * can't hold it to one row: `ChallengeRepository` does.
+ * can't hold it to one row: `ChallengeRepository` does. A row removed from home stays, so a set
+ * tracked again finds it.
  */
 @Entity(tableName = "challenge", indices = [Index(value = ["setId"], unique = true)])
 data class ChallengeEntity(
@@ -25,6 +26,12 @@ data class ChallengeEntity(
     val switchedOff: Set<String>,
     /** Milliseconds since the epoch. */
     val createdAt: Long,
+    /**
+     * When the person removed it from home (milliseconds since the epoch); null while it's on home.
+     * A removed challenge keeps its level, switches and ticks, and comes back as it was when it's
+     * tracked again (Kevin, 2026-12-10). Only Start fresh clears ticks.
+     */
+    val removedFromHomeAt: Long? = null,
 )
 
 /**

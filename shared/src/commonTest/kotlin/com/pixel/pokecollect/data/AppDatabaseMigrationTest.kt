@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 /**
- * pokecollect.db 1 → 2, the app's first migration on people's phones (1.2 has version 1).
+ * pokecollect.db 1 → 2, the app's first migration on people's phones (1.2 has version 1), and 2 → 3
+ * (remove from home).
  *
  * Room's MigrationTestHelper builds version 1 from shared/schemas/…AppDatabase/1.json. Android's
  * helper needs Instrumentation, so this runs on the phone (AppDatabaseMigrationDeviceTest) and in
@@ -111,6 +112,37 @@ abstract class AppDatabaseMigrationTest {
             assertEquals(0, db.count("SELECT COUNT(*) FROM set_tick"))
         } finally {
             db.close()
+        }
+    }
+
+    /** 2 → 3 (remove from home): every challenge stays on home, with its ticks. */
+    @Test
+    fun everyChallengeStaysOnHomeAfter2To3() {
+        helper.createDatabase(2).use { db ->
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (1, 'dex', NULL, NULL, '', 5)")
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (2, 'set', 'me03', 'master', 'reverse-masterball', 6)")
+            db.execSQL("INSERT INTO set_tick VALUES (2, 'me03-006:holo', 'holo'), (2, 'me03-019:reverse', 'reverse')")
+        }
+
+        helper.runMigrationsAndValidate(3, listOf(AppDatabaseMigrations.MIGRATION_2_3)).use { db ->
+            assertEquals(
+                listOf(
+                    listOf("1", "dex", null, null, "", "5", null),
+                    listOf("2", "set", "me03", "master", "reverse-masterball", "6", null),
+                ),
+                db.rows("SELECT id, kind, setId, level, switchedOff, createdAt, removedFromHomeAt FROM challenge ORDER BY id"),
+            )
+            assertEquals(2, db.rows("SELECT * FROM set_tick").size)
+        }
+    }
+
+    /** 1.2's database straight to today's: 1 → 2 → 3. */
+    @Test
+    fun version1MigratesAllTheWay() {
+        helper.createDatabase(1).use { it.seedVersion1(caught = listOf(25), unticked = emptyList()) }
+
+        helper.runMigrationsAndValidate(3, AppDatabaseMigrations.all.toList()).use { db ->
+            assertEquals(listOf(listOf<String?>("dex", null)), db.rows("SELECT kind, removedFromHomeAt FROM challenge"))
         }
     }
 
