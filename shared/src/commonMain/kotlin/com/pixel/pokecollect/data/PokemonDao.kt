@@ -58,6 +58,9 @@ abstract class PokemonDao {
     @Upsert
     abstract suspend fun upsertCollection(entries: List<CollectionEntity>)
 
+    @Query("SELECT COUNT(*) FROM collection WHERE caught = 1")
+    abstract suspend fun caughtCount(): Int
+
     /** Start fresh for the Dex Challenge: nothing caught. */
     @Query("DELETE FROM collection")
     abstract suspend fun clearCollection()

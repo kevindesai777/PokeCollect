@@ -174,6 +174,16 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     val changing = remember { mutableStateMapOf<Any, Unit>() }
     var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    // A Dex Challenge opened for a look starts with its first card: from then on Back goes to home, which
+    // now has it, not to the question or "Track something" it was opened from. Only what's under it changes.
+    LaunchedEffect(dexTracked) {
+        if (dexTracked && backStack.lastOrNull() == DexChallenge && backStack.toList() != listOf(Home, DexChallenge) &&
+            backStack.firstOrNull() != DexChallenge
+        ) {
+            backStack.replaceWith(Home, DexChallenge)
+        }
+    }
+
     // The Undo after Remove from home: Material's host times it, queues it and hands it to screen
     // readers; PokeCollectSnackbar draws it.
     val snackbars = remember { SnackbarHostState() }
@@ -278,7 +288,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     nav.open(challenge.route, ScreenChange.Lift)
                 },
                 onTrack = nav::track,
-                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
                 onAbout = { nav.open(About) },
             )
@@ -300,6 +310,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     nav.open(Ask(draft = text.trim()))
                 },
                 onVoice = { nav.open(Ask(listen = true)) },
+                onHome = dexTracked,
                 onRemoveFromHome = {
                     challenges.firstOrNull { it.kind == ChallengeKind.Dex }?.let { nav.removeFromHome(it.id, "Dex Challenge") }
                 },
@@ -346,7 +357,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             val viewModel = koinViewModel<TrackViewModel>()
             TrackScreen(
                 onBack = nav::back,
-                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
             )
         }

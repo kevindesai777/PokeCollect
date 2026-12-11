@@ -151,6 +151,26 @@ abstract class ChallengeRepositoryTest {
         assertEquals(2, repository.observeChallenges().first().size)
     }
 
+    @Test
+    fun theFirstCardCaughtStartsTheDexChallenge() = runTest {
+        val collection = CollectionRepository(db.pokemonDao(), repository)
+        assertEquals(false, collection.anyCaught())
+
+        // Unticking (a look that changed nothing) doesn't start it.
+        collection.setCaught(25, caught = false)
+        assertEquals(emptyList(), repository.observeChallenges().first())
+
+        collection.setCaught(25, caught = true)
+        val dex = repository.observeChallenges().first().single()
+        assertEquals(ChallengeKind.Dex, dex.kind)
+        assertEquals(true, collection.anyCaught())
+
+        // Removed from home, the next card caught (by voice here) puts it back: the same row.
+        repository.removeFromHome(dex.id)
+        collection.markCaught(listOf(4, 7))
+        assertEquals(listOf(dex.id), repository.observeChallenges().first().map { it.id })
+    }
+
     private suspend fun storedKinds(): List<String> = db.useReaderConnection { connection ->
         connection.usePrepared("SELECT kind FROM set_tick ORDER BY kind") { statement ->
             buildList { while (statement.step()) add(statement.getText(0)) }
