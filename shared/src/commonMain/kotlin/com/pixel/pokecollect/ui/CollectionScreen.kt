@@ -314,7 +314,7 @@ private fun EmptyState(onVoice: () -> Unit, onBrowse: () -> Unit) {
         Text("Start your collection", style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp))
         Spacer(Modifier.height(10.dp))
         Text(
-            "Say the cards you own and PokeCollect adds them. Your ticks stay on this phone.",
+            "Say a whole stack of cards at once, or add them one by one.",
             style = MaterialTheme.typography.bodyMedium,
             color = PokeColors.OnSurfaceVariant,
             textAlign = TextAlign.Center,
