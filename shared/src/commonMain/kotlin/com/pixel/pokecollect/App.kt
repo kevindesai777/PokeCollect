@@ -270,6 +270,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entry<Home> {
             val viewModel = koinViewModel<HomeViewModel>()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            DisposableEffect(viewModel) { onDispose { viewModel.left() } }
             HomeScreen(
                 state = state,
                 onOpen = { challenge ->

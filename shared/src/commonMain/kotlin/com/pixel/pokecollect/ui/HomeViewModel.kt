@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Where the app opens, from how many challenges are tracked (Kevin, 2026-11-24): none → home with
@@ -102,6 +104,13 @@ class HomeViewModel(
     private val collection: CollectionRepository,
 ) : ViewModel() {
 
+    /**
+     * True from the first question's Dex Challenge choice until home leaves the screen ([left]): home
+     * keeps showing the question while the Dex Challenge slides over it. It turned into the list
+     * underneath, just as the slide began (Pixel 8, 2026-12-10).
+     */
+    private val holdingQuestion = MutableStateFlow(false)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = challenges.observeChallenges()
         .flatMapLatest { list ->
@@ -111,14 +120,22 @@ class HomeViewModel(
                 combine(list.map(::summary)) { HomeUiState.Ready(it.toList(), list.any { c -> c.kind == ChallengeKind.Dex }) }
             }
         }
+        .combine(holdingQuestion) { state, holding -> state.takeUnless { holding } }
+        .filterNotNull()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
     /** The first question's Dex Challenge choice: its row is created straight away, even with nothing ticked. */
     fun startDexChallenge(onStarted: () -> Unit) {
+        holdingQuestion.value = true
         viewModelScope.launch {
             challenges.startDexChallenge()
             onStarted()
         }
+    }
+
+    /** Home has left the screen: it shows what's tracked again. */
+    fun left() {
+        holdingQuestion.value = false
     }
 
     private fun summary(challenge: ChallengeEntity): Flow<ChallengeSummary> = when (challenge.kind) {
