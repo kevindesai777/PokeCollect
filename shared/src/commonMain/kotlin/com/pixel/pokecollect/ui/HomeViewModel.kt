@@ -25,19 +25,40 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Where the app opens, from how many challenges are tracked (Kevin, 2026-11-24): none → home with
  * the first question; one → that challenge; two or more → home. Read once per launch.
  */
-class StartViewModel(challenges: ChallengeRepository) : ViewModel() {
+class StartViewModel(private val repository: ChallengeRepository) : ViewModel() {
 
-    val start: StateFlow<List<Route>?> = flow { emit(startRoutes(challenges.observeChallenges().first())) }
+    val start: StateFlow<List<Route>?> = flow { emit(startRoutes(repository.observeChallenges().first())) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Every challenge, for decisions like whether "+" asks the two-choice question. */
+    /** Every challenge on home, for decisions like whether "+" asks the two-choice question. */
     val challenges: StateFlow<List<ChallengeEntity>> =
-        challenges.observeChallenges().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        repository.observeChallenges().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * Takes [challengeId] off home, keeping its progress, then [onDone] with what's left on home (the
+     * back stack starts again from it, by the same rule as a launch). App-wide, not the screen's: the
+     * screen goes, and its Undo outlives it.
+     */
+    fun removeFromHome(challengeId: Long, onDone: (left: List<ChallengeEntity>) -> Unit) {
+        viewModelScope.launch {
+            repository.removeFromHome(challengeId)
+            onDone(repository.observeChallenges().first())
+        }
+    }
+
+    /** Undo for [removeFromHome]: back on home, then [onDone] with everything on home. */
+    fun putBackOnHome(challengeId: Long, onDone: (all: List<ChallengeEntity>) -> Unit) {
+        viewModelScope.launch {
+            repository.putBackOnHome(challengeId)
+            onDone(repository.observeChallenges().first())
+        }
+    }
 }
 
 internal fun startRoutes(challenges: List<ChallengeEntity>): List<Route> {
@@ -82,6 +103,13 @@ class HomeViewModel(
     private val collection: CollectionRepository,
 ) : ViewModel() {
 
+    /**
+     * True from the first question's Dex Challenge choice until home leaves the screen ([left]): home
+     * keeps showing the question while the Dex Challenge slides over it. Coming back with progress put
+     * it on home, which turned into the list underneath just as the slide began (Pixel 8, 2026-12-10).
+     */
+    private val holdingQuestion = MutableStateFlow(false)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = challenges.observeChallenges()
         .flatMapLatest { list ->
@@ -91,14 +119,26 @@ class HomeViewModel(
                 combine(list.map(::summary)) { HomeUiState.Ready(it.toList(), list.any { c -> c.kind == ChallengeKind.Dex }) }
             }
         }
+        .heldWhile(holdingQuestion)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
-    /** The first question's Dex Challenge choice: its row is created straight away, even with nothing ticked. */
-    fun startDexChallenge(onStarted: () -> Unit) {
+    /**
+     * The Dex Challenge choice. With nothing caught it's only a look ([onOpen] with false): the Dex
+     * Challenge starts with its first card, and Back returns here. With progress (it was removed from
+     * home) it's back on home at once ([onOpen] with true), as a set tracked again is.
+     */
+    fun openDexChallenge(onOpen: (started: Boolean) -> Unit) {
+        holdingQuestion.value = true
         viewModelScope.launch {
-            challenges.startDexChallenge()
-            onStarted()
+            val back = dexOpening(collection.anyCaught()) == DexOpening.BackOnHome
+            if (back) challenges.startDexChallenge()
+            onOpen(back)
         }
+    }
+
+    /** Home has left the screen: it shows what's tracked again. */
+    fun left() {
+        holdingQuestion.value = false
     }
 
     private fun summary(challenge: ChallengeEntity): Flow<ChallengeSummary> = when (challenge.kind) {

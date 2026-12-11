@@ -93,10 +93,7 @@ class MenuChoice(
  * Placement only: [menuWidth] sets the menu panel's width (unset, it fits the choices), and
  * [alignEnd] lines the menu up with the chip's end, for a chip at the end of its row.
  *
- * The menu is Material 3's `DropdownMenu`: it places it (under the chip, above when there's no
- * room), closes it on a tap outside or Back, and moves screen reader focus into it. Its own panel
- * would clip our offset shadow, so that panel is made invisible and the one drawn is ours, with
- * room for its shadow. (`DropdownMenuPopup`, made for custom menus, is experimental on iOS in
+ * The menu is [MenuPopup]. (`DropdownMenuPopup`, made for custom menus, is experimental on iOS in
  * Material 3 1.12.0-alpha03.)
  */
 @Composable
@@ -134,42 +131,63 @@ fun PokeCollectMenuChip(
                 modifier = Modifier.size(22.dp),
             )
         }
-        // Its content column already has 8 dp above it, so no offset is needed to clear the chip.
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            offset = DpOffset(if (alignEnd) Panel.offset else 0.dp, 0.dp),
-            shape = RectangleShape,
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-        ) {
-            // The popup is a window sized to its content: leave room in it for the panel's shadow.
-            Box(
-                Modifier
-                    .then(if (menuWidth.isSpecified) Modifier.width(menuWidth + Panel.offset) else Modifier)
-                    .padding(end = Panel.offset, bottom = Panel.offset),
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .brutal(PokeColors.Surface, PokeShapes.Large, Panel)
-                        .padding(Panel.border)
-                        .clip(PokeShapes.Large.inside(Panel.border))
-                        .selectableGroup(),
-                ) {
-                    when (layout) {
-                        MenuLayout.List -> ChoiceList(choices, choose)
-                        MenuLayout.Grid -> ChoiceGrid(choices, choose)
-                    }
+        MenuPopup(open, onDismiss = { open = false }, alignEnd = alignEnd, menuWidth = menuWidth) {
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                when (layout) {
+                    MenuLayout.List -> ChoiceList(choices, choose)
+                    MenuLayout.Grid -> ChoiceGrid(choices, choose)
                 }
             }
         }
     }
 }
 
+/**
+ * The menu panel under a chip or a button: Material 3's `DropdownMenu` places it (under its anchor,
+ * above when there's no room), closes it on a tap outside or Back, and moves screen reader focus into
+ * it. Its own panel would clip our offset shadow, so that panel is made invisible and the one drawn is
+ * ours, with room for its shadow. [menuWidth] unset, the panel fits its content; [alignEnd] lines it up
+ * with the anchor's end.
+ */
+@Composable
+internal fun MenuPopup(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    alignEnd: Boolean,
+    menuWidth: Dp = Dp.Unspecified,
+    content: @Composable () -> Unit,
+) {
+    // Its content column already has 8 dp above it, so no offset is needed to clear the anchor.
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        offset = DpOffset(if (alignEnd) Panel.offset else 0.dp, 0.dp),
+        shape = RectangleShape,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        // The popup is a window sized to its content: leave room in it for the panel's shadow.
+        Box(
+            Modifier
+                .then(if (menuWidth.isSpecified) Modifier.width(menuWidth + Panel.offset) else Modifier)
+                .padding(end = Panel.offset, bottom = Panel.offset),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .brutal(PokeColors.Surface, PokeShapes.Large, Panel)
+                    .padding(Panel.border)
+                    .clip(PokeShapes.Large.inside(Panel.border)),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
 /** Menus sit on top of everything. */
-private val Panel = PokeElevation.High
+internal val Panel = PokeElevation.High
 
 @Composable
 private fun ChoiceList(choices: List<MenuChoice>, choose: (MenuChoice) -> Unit) {

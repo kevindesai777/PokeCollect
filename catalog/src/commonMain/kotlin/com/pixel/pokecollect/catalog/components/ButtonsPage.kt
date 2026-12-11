@@ -71,6 +71,9 @@ internal fun ButtonsPage() {
             Specimen("Secondary", "PokeColors.Surface", "An alternative next to a primary button.") {
                 PokeCollectButton("Add a card by name", {}, size = ButtonSize.Large, style = ButtonStyle.Secondary)
             }
+            Specimen("Danger", "PokeColors.Error", "Something that can't be undone, once asked: a dialog's Start fresh.") {
+                PokeCollectButton("Start fresh", {}, size = ButtonSize.Large, style = ButtonStyle.Danger)
+            }
         }
     }
     Section("States", "Press and hold any button on this page: it sinks into its shadow.") {

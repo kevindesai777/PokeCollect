@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -87,6 +89,24 @@ import com.pixel.pokecollect.data.ChallengeKind
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.pixel.pokecollect.designsystem.components.PokeCollectSnackbar
+import com.pixel.pokecollect.ui.startRoutes
+import com.pixel.pokecollect.ui.SetUiState
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
+import com.pixel.pokecollect.ui.undoAboveMic
+import com.pixel.pokecollect.ui.removedMessage
+import com.pixel.pokecollect.ui.stackOnceDexStarted
 
 @Composable
 fun App() {
@@ -157,6 +177,20 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     val changing = remember { mutableStateMapOf<Any, Unit>() }
     var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    // A Dex Challenge opened for a look starts with its first card: from then on Back goes to home, which
+    // now has it, not to the question or "Track something" it was opened from. Only what's under it changes.
+    LaunchedEffect(dexTracked) {
+        if (dexTracked) {
+            stackOnceDexStarted(backStack.filterIsInstance<Route>())?.let { backStack.replaceWith(*it.toTypedArray()) }
+        }
+    }
+
+    // The Undo after Remove from home: Material's host times it, queues it and hands it to screen
+    // readers; PokeCollectSnackbar draws it.
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val accessibility = LocalAccessibilityManager.current
+
     val nav = object {
         /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
         fun open(route: Route, change: ScreenChange = ScreenChange.Slide) {
@@ -191,6 +225,44 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             backStack.replaceWith(Home, route)
         }
         fun rootActions(route: Route) = if (isRoot(route)) RootActions(onTrack = ::track, onAbout = { open(About) }) else null
+
+        /**
+         * A challenge came off home (its progress stays): the back stack starts again from what's left,
+         * by the launch rule (none → the first question, one → that one, more → home), with an Undo.
+         */
+        fun removeFromHome(challengeId: Long, title: String) {
+            starter.removeFromHome(challengeId) { left ->
+                move = Move(moving(ScreenChange.Slide), forward = false)
+                backStack.replaceWith(*startRoutes(left).toTypedArray())
+                scope.launch { offerUndo(challengeId, title) }
+            }
+        }
+
+        /**
+         * "… removed from home", with Undo, for [UNDO_MILLIS] (longer when the phone's accessibility
+         * settings ask for more time). A new one replaces it.
+         */
+        suspend fun offerUndo(challengeId: Long, title: String) {
+            snackbars.currentSnackbarData?.dismiss()
+            val timeout = accessibility?.calculateRecommendedTimeoutMillis(
+                UNDO_MILLIS,
+                containsIcons = false,
+                containsText = true,
+                containsControls = true,
+            ) ?: UNDO_MILLIS
+            val result = withTimeoutOrNull(timeout) {
+                snackbars.showSnackbar(removedMessage(title), "Undo", duration = SnackbarDuration.Indefinite)
+            }
+            if (result == SnackbarResult.ActionPerformed) putBack(challengeId)
+        }
+
+        /** Undo: the challenge is back on home, and the back stack starts again, now counting it. */
+        fun putBack(challengeId: Long) {
+            starter.putBackOnHome(challengeId) { all ->
+                move = Move(moving(ScreenChange.Slide), forward = false)
+                backStack.replaceWith(*startRoutes(all).toTypedArray())
+            }
+        }
     }
 
     // What waited for a change to settle, done as soon as it has.
@@ -209,6 +281,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entry<Home> {
             val viewModel = koinViewModel<HomeViewModel>()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            DisposableEffect(viewModel) { onDispose { viewModel.left() } }
             HomeScreen(
                 state = state,
                 onOpen = { challenge ->
@@ -216,7 +289,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     nav.open(challenge.route, ScreenChange.Lift)
                 },
                 onTrack = nav::track,
-                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
                 onAbout = { nav.open(About) },
             )
@@ -238,6 +311,11 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     nav.open(Ask(draft = text.trim()))
                 },
                 onVoice = { nav.open(Ask(listen = true)) },
+                onHome = dexTracked,
+                onRemoveFromHome = {
+                    challenges.firstOrNull { it.kind == ChallengeKind.Dex }?.let { nav.removeFromHome(it.id, "Dex Challenge") }
+                },
+                onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
             )
@@ -280,7 +358,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             val viewModel = koinViewModel<TrackViewModel>()
             TrackScreen(
                 onBack = nav::back,
-                onStartDex = { viewModel.startDexChallenge { nav.started(DexChallenge) } },
+                onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
             )
         }
@@ -330,13 +408,16 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onOrderChange = viewModel::setOrder,
                 onTick = viewModel::setTicked,
                 onCardTick = viewModel::setCardTicked,
-                onLevel = { (state as? com.pixel.pokecollect.ui.SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onLevel = { (state as? SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
+                onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
             )
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     NavDisplay(
         backStack = backStack,
         onBack = { nav.back() },
@@ -357,7 +438,26 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         predictivePopTransitionSpec = { _ -> PokeMotion.screenTransform(leavingTop(), forward = false, swiping = true) },
         entryProvider = entries,
     )
+        // Over the Dex Challenge, above its mic button.
+        val bottom = if (undoAboveMic(backStack.lastOrNull() as? Route)) 112.dp else 24.dp
+        SnackbarHost(
+            snackbars,
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),
+        ) { data ->
+            // Material's host has no swipe; a swipe either way dismisses it.
+            SwipeToDismissBox(
+                state = rememberSwipeToDismissBoxState(),
+                backgroundContent = {},
+                onDismiss = { data.dismiss() },
+            ) {
+                PokeCollectSnackbar(data.visuals.message, data.visuals.actionLabel.orEmpty(), data::performAction)
+            }
+        }
+    }
 }
+
+/** How long the Undo shows after a challenge comes off home (Kevin, 2026-12-10). */
+private const val UNDO_MILLIS = 5_000L
 
 /**
  * The screen change on screen now: how it moves, whether it goes deeper or back, and whether a back
