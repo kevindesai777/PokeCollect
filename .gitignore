@@ -45,3 +45,5 @@ fastlane/report.xml
 *.p8
 AuthKey_*
 *service-account*.json
+# Kotlin SwiftPM import (posthog-kmp): build-time locks
+.swiftpm-locks/
