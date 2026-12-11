@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.di
 
+import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.catalogue.CatalogueDatabase
 import com.pixel.pokecollect.catalogue.CatalogueLoader
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -29,7 +30,8 @@ import org.koin.dsl.module
  * Provides the [AppDatabase], the [com.pixel.pokecollect.catalogue.CatalogueDatabase], the
  * [com.pixel.pokecollect.model.LocalModel], its
  * [com.pixel.pokecollect.model.ModelDelivery], the [com.pixel.pokecollect.voice.SpeechToText] and
- * the [com.pixel.pokecollect.settings.SettingsStore]: the things only a platform can build.
+ * the [com.pixel.pokecollect.settings.SettingsStore] and the [com.pixel.pokecollect.analytics.Analytics]:
+ * the things only a platform can build.
  */
 expect val platformModule: Module
 
@@ -41,7 +43,7 @@ val dataModule = module {
     // explicit: singleOf can't use the constructors' default arguments
     single { CatalogueLoader(get()) }
     single { CatalogueRepository(get(), get()) }
-    single { ChallengeRepository(get()) }
+    single { ChallengeRepository(get(), get()) }
     single { QueryPlanner(get()) } // explicit: singleOf can't use the constructor's default argument
     singleOf(::CardResolver)
     singleOf(::SettingsRepository)
@@ -52,7 +54,7 @@ val viewModelModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::TrackViewModel)
     viewModel { (setId: String) -> LevelViewModel(setId, get(), get()) }
-    viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get()) }
+    viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get()) }
     viewModelOf(::CollectionViewModel)
     viewModelOf(::AskViewModel)
     viewModelOf(::SettingsViewModel)
@@ -64,6 +66,8 @@ fun initKoin(config: KoinAppDeclaration = {}) {
         config()
         modules(platformModule, dataModule, viewModelModule)
     }.koin
+    // Analytics start with the process, so the SDK sees the app open.
+    koin.get<Analytics>()
     // The card catalogue loads in the background from the start; the Dex Challenge doesn't wait for it.
     koin.get<CatalogueRepository>().loadInBackground()
 }

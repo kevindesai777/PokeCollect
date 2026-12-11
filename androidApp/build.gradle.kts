@@ -21,6 +21,12 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+// PostHog project key, kept out of the public repo (it isn't secret: it ships inside the app).
+// analytics.properties (gitignored) holds posthogToken=phc_…; without it no build sends anything.
+val posthogToken: String = rootProject.file("analytics.properties").takeIf { it.exists() }?.let { file ->
+    Properties().apply { file.inputStream().use(::load) }.getProperty("posthogToken")
+}.orEmpty()
+
 // Upload key for Play, kept out of the repo. keystore.properties (gitignored) holds
 // storeFile, storePassword, keyAlias and keyPassword. Without it the release bundle is unsigned.
 val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
@@ -39,6 +45,10 @@ android {
         versionName = "1.4"
         // Card images and set logos from TCGdex; off in the benchmark build (below).
         buildConfigField("boolean", "CARD_IMAGES", "true")
+        // Usage analytics (PostHog): release builds only, so development and benchmark runs stay out of
+        // the numbers. -PanalyticsInDebug=true sends from a debug build too. No token, no analytics.
+        buildConfigField("String", "POSTHOG_TOKEN", "\"${if (findProperty("analyticsInDebug") == "true") posthogToken else ""}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"https://us.i.posthog.com\"")
         ndk {
             // LiteRT-LM ships its native library for these two only. Without the filter, Play would
             // also serve 32-bit phones (sqlite-bundled has 32-bit libraries), which crash on the model.
@@ -64,6 +74,7 @@ android {
     }
     buildTypes {
         release {
+            buildConfigField("String", "POSTHOG_TOKEN", "\"$posthogToken\"")
             // R8 shrinks and renames; Play flags bundles that aren't obfuscated. LiteRT-LM is
             // kept whole in proguard-rules.pro (its native library calls it by name).
             isMinifyEnabled = true
@@ -77,6 +88,7 @@ android {
         // profileable, debug-signed and installed beside the Play app as its own package.
         create("benchmark") {
             initWith(getByName("release"))
+            buildConfigField("String", "POSTHOG_TOKEN", "\"\"") // measurements and snapshots send nothing
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".benchmark"
             isProfileable = true

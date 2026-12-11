@@ -7,3 +7,10 @@ PRODUCT_BUNDLE_IDENTIFIER=com.pixel.pokecollect
 
 CURRENT_PROJECT_VERSION=6
 MARKETING_VERSION=1.4
+
+// Usage analytics (PostHog): empty token, no analytics. The key lives in the gitignored Analytics.xcconfig
+// as POSTHOG_TOKEN[config=Release]=phc_…, so Debug builds send nothing.
+// "$()" keeps xcconfig from reading the "//" as a comment.
+POSTHOG_TOKEN=
+POSTHOG_HOST=https:/$()/us.i.posthog.com
+#include? "Analytics.xcconfig"

@@ -26,6 +26,9 @@ gemma_pack/src/main/assets/
 
 # Upload-key details for release signing (see androidApp/build.gradle.kts)
 keystore.properties
+# PostHog project key (see androidApp/build.gradle.kts, iosApp/Configuration/Config.xcconfig)
+analytics.properties
+iosApp/Configuration/Analytics.xcconfig
 *.jks
 *.keystore
 
@@ -42,3 +45,5 @@ fastlane/report.xml
 *.p8
 AuthKey_*
 *service-account*.json
+# Kotlin SwiftPM import (posthog-kmp): build-time locks
+.swiftpm-locks/

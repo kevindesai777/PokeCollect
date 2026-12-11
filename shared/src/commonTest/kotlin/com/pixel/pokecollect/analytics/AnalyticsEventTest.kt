@@ -1,0 +1,73 @@
+package com.pixel.pokecollect.analytics
+
+import com.pixel.pokecollect.data.ChallengeKind
+import com.pixel.pokecollect.data.ChallengeLevel
+import com.posthog.kmp.PostHogEvent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The names and values PostHog shows. Renaming one splits its history in two, so these are pinned. */
+class AnalyticsEventTest {
+
+    @Test
+    fun aSetChallengeCarriesItsSetAndLevel() {
+        val event = AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "sv08.5", ChallengeLevel.Master, returning = false)
+        assertEquals("challenge_started", event.name)
+        assertEquals(mapOf("kind" to "set", "set_id" to "sv08.5", "level" to "master", "returning" to false), event.properties)
+    }
+
+    @Test
+    fun theDexChallengeHasNoSetOrLevel() {
+        val event = AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = true)
+        assertEquals(mapOf("kind" to "dex", "returning" to true), event.properties)
+    }
+
+    @Test
+    fun onlyTypedAndSpokenCatchesSayWhatThePersonChanged() {
+        assertEquals(
+            mapOf("kind" to "dex", "source" to "voice", "count" to 3, "changed" to 1, "dropped" to 0),
+            AnalyticsEvent.CardsCaught(ChallengeKind.Dex, CatchSource.Voice, count = 3, changed = 1).properties,
+        )
+        assertEquals(
+            mapOf("kind" to "set", "source" to "list", "count" to 1),
+            AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1).properties,
+        )
+    }
+
+    @Test
+    fun multiWordValuesUseUnderscores() {
+        assertEquals("not_understood", AnalyticsEvent.QuestionAsked(InputMethod.Typed, QuestionResult.NotUnderstood).properties["result"])
+        assertEquals("model_unavailable", AnalyticsEvent.QuestionAsked(InputMethod.Voice, QuestionResult.ModelUnavailable).properties["result"])
+        assertEquals("waiting_for_wifi", AnalyticsEvent.ModelDownload(DownloadStep.WaitingForWifi).properties["step"])
+        assertEquals("remove_from_home", AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex).properties["action"])
+        assertEquals("catch_effects", AnalyticsEvent.SettingChanged(Setting.CatchEffects, "false").properties["setting"])
+    }
+
+    @Test
+    fun anAnsweredQuestionSaysHowItWasAnswered() {
+        assertEquals(
+            mapOf("input" to "typed", "result" to "answered", "used_model" to true, "latency_ms" to 812L),
+            AnalyticsEvent.QuestionAsked(InputMethod.Typed, QuestionResult.Answered, usedModel = true, latencyMs = 812).properties,
+        )
+    }
+
+    @Test
+    fun heardCardsAreCountsOnly() {
+        val event = AnalyticsEvent.CardsHeard(InputMethod.Voice, names = 4, matched = 3, unclear = 1, sentToModel = 1, modelFailed = false)
+        assertEquals("cards_heard", event.name)
+        assertEquals(setOf("input", "names", "matched", "unclear", "sent_to_model", "model_failed"), event.properties.keys)
+    }
+
+    @Test
+    fun everyEventSkipsTheIpLocationAndLeavesOutTheCarrierAndDeviceName() {
+        val sent = TrimEvent.run(
+            PostHogEvent(
+                "Application Opened",
+                "id",
+                mapOf("\$network_carrier" to "Carrier", "\$device_name" to "husky", "\$os_version" to "17", "kind" to "dex"),
+                emptyMap(),
+            ),
+        )
+        assertEquals(mapOf("\$os_version" to "17", "kind" to "dex", "\$geoip_disable" to true), sent.properties)
+    }
+}

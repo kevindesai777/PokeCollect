@@ -58,7 +58,7 @@ internal fun TagsPage() {
                 PokeCollectTag("38%", style = TagStyle.Accent)
             }
             Specimen("With an icon", "16 dp icon", "Only the on-device badge has one.") {
-                PokeCollectTag("On-device · no network", style = TagStyle.Positive, icon = Icons.Default.Memory)
+                PokeCollectTag("On-device AI", style = TagStyle.Positive, icon = Icons.Default.Memory)
             }
         }
     }

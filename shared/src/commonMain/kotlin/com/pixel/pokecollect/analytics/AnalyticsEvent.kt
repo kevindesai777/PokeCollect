@@ -1,0 +1,98 @@
+package com.pixel.pokecollect.analytics
+
+import com.pixel.pokecollect.data.ChallengeKind
+import com.pixel.pokecollect.data.ChallengeLevel
+
+/**
+ * The events the app sends (Kevin, 2026-12-11). Properties are enum values, counts and catalogue set
+ * IDs only, so nothing a person typed, said or owns can leave the phone through here.
+ */
+sealed interface AnalyticsEvent {
+    val name: String
+    val properties: Map<String, Any>
+
+    /** A challenge goes on home: created, or [returning] after Remove from home. */
+    data class ChallengeStarted(val kind: ChallengeKind, val setId: String?, val level: ChallengeLevel?, val returning: Boolean) : AnalyticsEvent {
+        override val name = "challenge_started"
+        override val properties = buildMap {
+            put("kind", kind.value())
+            setId?.let { put("set_id", it) }
+            level?.let { put("level", it.value()) }
+            put("returning", returning)
+        }
+    }
+
+    /**
+     * Cards ticked: one event per tap or per "Mark N caught". [changed] and [dropped] are the heard
+     * names the person picked another card for, or unticked, before marking (typed and voice only).
+     */
+    data class CardsCaught(val kind: ChallengeKind, val source: CatchSource, val count: Int, val changed: Int = 0, val dropped: Int = 0) : AnalyticsEvent {
+        override val name = "cards_caught"
+        override val properties = buildMap {
+            put("kind", kind.value())
+            put("source", source.value())
+            put("count", count)
+            if (source == CatchSource.Typed || source == CatchSource.Voice) {
+                put("changed", changed)
+                put("dropped", dropped)
+            }
+        }
+    }
+
+    /** A question on Ask, and how it ended. [latencyMs] and [usedModel] only when it was answered. */
+    data class QuestionAsked(val input: InputMethod, val result: QuestionResult, val usedModel: Boolean? = null, val latencyMs: Long? = null) : AnalyticsEvent {
+        override val name = "question_asked"
+        override val properties = buildMap {
+            put("input", input.value())
+            put("result", result.value())
+            usedModel?.let { put("used_model", it) }
+            latencyMs?.let { put("latency_ms", it) }
+        }
+    }
+
+    /** A list of card names on Ask: how many, how many were unclear, and whether the model helped. */
+    data class CardsHeard(val input: InputMethod, val names: Int, val matched: Int, val unclear: Int, val sentToModel: Int, val modelFailed: Boolean) : AnalyticsEvent {
+        override val name = "cards_heard"
+        override val properties = mapOf(
+            "input" to input.value(),
+            "names" to names,
+            "matched" to matched,
+            "unclear" to unclear,
+            "sent_to_model" to sentToModel,
+            "model_failed" to modelFailed,
+        )
+    }
+
+    /** Android: the model's way from Google Play, from the first step that needs a download. */
+    data class ModelDownload(val step: DownloadStep) : AnalyticsEvent {
+        override val name = "model_download"
+        override val properties = mapOf("step" to step.value())
+    }
+
+    /** A challenge's ⋯ menu: Remove from home, its Undo, Start fresh. */
+    data class ChallengeMenu(val action: MenuChoice, val kind: ChallengeKind) : AnalyticsEvent {
+        override val name = "challenge_menu"
+        override val properties = mapOf("action" to action.value(), "kind" to kind.value())
+    }
+
+    /** The About screen's appearance and catch-effects controls. */
+    data class SettingChanged(val setting: Setting, val value: String) : AnalyticsEvent {
+        override val name = "setting_changed"
+        override val properties = mapOf("setting" to setting.value(), "value" to value)
+    }
+}
+
+enum class InputMethod { Typed, Voice }
+
+enum class CatchSource { List, Answer, Typed, Voice }
+
+enum class QuestionResult { Answered, NotUnderstood, ModelUnavailable, Failed }
+
+enum class DownloadStep { Requested, WaitingForWifi, NeedsConfirmation, Delivered, Failed }
+
+enum class MenuChoice { RemoveFromHome, Undo, StartFresh }
+
+enum class Setting { Theme, CatchEffects }
+
+/** `NotUnderstood` → `not_understood`: the names PostHog shows. */
+private fun Enum<*>.value(): String = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()

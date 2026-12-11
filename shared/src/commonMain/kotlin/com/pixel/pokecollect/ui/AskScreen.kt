@@ -168,13 +168,13 @@ fun AskScreen(
     }
 }
 
-/** Back button, screen title and the "on-device" badge. */
+/** Back button, screen title and the "On-device AI" badge: the model runs on the phone. */
 @Composable
 internal fun TopBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PokeCollectIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = IconButtonSize.Small)
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        PokeCollectTag("On-device · no network", style = TagStyle.Positive, icon = Icons.Default.Memory)
+        PokeCollectTag("On-device AI", style = TagStyle.Positive, icon = Icons.Default.Memory)
     }
 }
 

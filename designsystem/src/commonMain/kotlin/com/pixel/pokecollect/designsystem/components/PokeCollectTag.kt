@@ -25,7 +25,7 @@ import com.pixel.pokecollect.designsystem.theme.typeFill
 
 /** What a [PokeCollectTag] says about the thing it's on. */
 enum class TagStyle {
-    /** Green: good news. "HAVE IT", "On-device · no network". */
+    /** Green: good news. "HAVE IT", "On-device AI". */
     Positive,
 
     /** Blue: where something came from. "MODEL" on a card the model picked. */
