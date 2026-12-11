@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CatchSource
+import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -99,6 +103,7 @@ class SetViewModel(
     private val challengeId: Long,
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private class SetData(
@@ -231,6 +236,7 @@ class SetViewModel(
         // Ticked in the list, it stays in the list until the view changes (as on the Dex Challenge).
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + version.cardId) }
         viewModelScope.launch { challenges.setTicked(challengeId, version, ticked) }
+        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
     /** Start fresh: every tick in this set goes (the screen asked first). */
@@ -248,6 +254,7 @@ class SetViewModel(
             val ticks = challenges.observeTicks(challengeId).first()
             challenges.setTicked(challengeId, card.setLevelTick(ticks, challenge.countedOff, ticked))
         }
+        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
     private fun changeView(change: (SetViewOptions) -> SetViewOptions) {

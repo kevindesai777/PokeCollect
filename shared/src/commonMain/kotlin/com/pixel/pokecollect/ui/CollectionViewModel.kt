@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CatchSource
+import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.CardOrder
 import com.pixel.pokecollect.data.CardView
 import com.pixel.pokecollect.data.CaughtFilter
@@ -40,7 +44,7 @@ sealed interface CollectionUiState {
     ) : CollectionUiState
 }
 
-class CollectionViewModel(private val repository: CollectionRepository) : ViewModel() {
+class CollectionViewModel(private val repository: CollectionRepository, private val analytics: Analytics) : ViewModel() {
 
     /**
      * The view, plus the cards ticked or unticked in the list since it last changed (see
@@ -98,6 +102,7 @@ class CollectionViewModel(private val repository: CollectionRepository) : ViewMo
         // once the search is cleared: that list wasn't on screen when it was ticked.
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + pokemonId) }
         viewModelScope.launch { repository.setCaught(pokemonId, caught) }
+        if (caught) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Dex, CatchSource.List, count = 1))
     }
 
     private fun changeView(change: (CardView) -> CardView) {
