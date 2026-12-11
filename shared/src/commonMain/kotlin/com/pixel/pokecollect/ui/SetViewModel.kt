@@ -233,6 +233,12 @@ class SetViewModel(
         viewModelScope.launch { challenges.setTicked(challengeId, version, ticked) }
     }
 
+    /** Start fresh: every tick in this set goes (the screen asked first). */
+    fun startFresh() {
+        shown.update { it.copy(keep = emptySet()) }
+        viewModelScope.launch { challenges.clearTicks(challengeId) }
+    }
+
     /** The Set level's one tick on a card: ticks its own print, or unticks every version (setLevelTick). */
     fun setCardTicked(cardId: String, ticked: Boolean) {
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + cardId) }

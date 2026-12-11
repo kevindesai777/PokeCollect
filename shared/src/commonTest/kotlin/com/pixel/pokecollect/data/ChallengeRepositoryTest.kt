@@ -95,6 +95,62 @@ abstract class ChallengeRepositoryTest {
         assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
     }
 
+    @Test
+    fun aSetRemovedFromHomeKeepsItsTicksAndComesBackWithThem() = runTest {
+        val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Master, setOf("reverse-masterball"))
+        val dex = repository.startDexChallenge()
+        repository.setTicked(id, exeggcuteReverse, ticked = true)
+
+        repository.removeFromHome(id)
+        assertEquals(listOf(dex), repository.observeChallenges().first().map { it.id })
+        assertEquals(setOf(exeggcuteReverse.id), repository.observeTicks(id).first())
+
+        // Tracked again from the level step, with a new level: the same row, its ticks, the new choice.
+        assertEquals(id, repository.addSetChallenge("sv08.5", ChallengeLevel.Set))
+        val back = repository.observeChallenges().first().single { it.id == id }
+        assertEquals(ChallengeLevel.Set, back.level)
+        assertEquals(emptySet(), back.switchedOff)
+        assertEquals(null, back.removedFromHomeAt)
+        assertEquals(setOf(exeggcuteReverse.id), repository.observeTicks(id).first())
+        // Still in the order first added.
+        assertEquals(listOf(id, dex), repository.observeChallenges().first().map { it.id })
+    }
+
+    @Test
+    fun undoPutsAChallengeBackAsItWas() = runTest {
+        val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Master, setOf("reverse-masterball"))
+        repository.removeFromHome(id)
+        repository.putBackOnHome(id)
+        val back = repository.observeChallenges().first().single()
+        assertEquals(ChallengeLevel.Master, back.level)
+        assertEquals(setOf("reverse-masterball"), back.switchedOff)
+    }
+
+    @Test
+    fun theDexChallengeComesBackToo() = runTest {
+        val id = repository.startDexChallenge()
+        repository.removeFromHome(id)
+        assertEquals(emptyList(), repository.observeChallenges().first())
+        assertEquals(1_700_000_000_000, db.challengeDao().get(id)?.removedFromHomeAt)
+
+        assertEquals(id, repository.startDexChallenge())
+        assertEquals(listOf(id), repository.observeChallenges().first().map { it.id })
+    }
+
+    @Test
+    fun startFreshClearsOnlyThatSet() = runTest {
+        val prismatic = repository.addSetChallenge("sv08.5", ChallengeLevel.Master, setOf("reverse-pokeball"))
+        val other = repository.addSetChallenge("me03", ChallengeLevel.Set)
+        repository.setTicked(prismatic, exeggcuteReverse, ticked = true)
+        repository.setTicked(prismatic, exeggcutePokeBall, ticked = true) // switched off: goes too
+        repository.setTicked(other, CatalogueVersion("me03-001:normal", "me03-001", "me03", "normal"), ticked = true)
+
+        repository.clearTicks(prismatic)
+        assertEquals(emptySet(), repository.observeTicks(prismatic).first())
+        assertEquals(setOf("me03-001:normal"), repository.observeTicks(other).first())
+        assertEquals(2, repository.observeChallenges().first().size)
+    }
+
     private suspend fun storedKinds(): List<String> = db.useReaderConnection { connection ->
         connection.usePrepared("SELECT kind FROM set_tick ORDER BY kind") { statement ->
             buildList { while (statement.step()) add(statement.getText(0)) }

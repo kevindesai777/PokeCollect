@@ -43,4 +43,7 @@ class CollectionRepository(private val dao: PokemonDao) {
     suspend fun markCaught(pokemonIds: Collection<Int>) {
         dao.upsertCollection(pokemonIds.map { CollectionEntity(it, caught = true) })
     }
+
+    /** Start fresh: no Pokémon caught. Sets keep their own ticks. */
+    suspend fun clearCaught() = dao.clearCollection()
 }

@@ -43,6 +43,9 @@ enum class ButtonStyle {
 
     /** The surface colour: an alternative next to a primary button. */
     Secondary,
+
+    /** Red: an action that can't be undone, after the person has been asked (a dialog's Start fresh). */
+    Danger,
 }
 
 /**
@@ -94,6 +97,7 @@ private val ButtonStyle.fill: Color
     @Composable get() = when (this) {
         ButtonStyle.Primary -> PokeColors.Primary
         ButtonStyle.Secondary -> PokeColors.Surface
+        ButtonStyle.Danger -> PokeColors.Error
     }
 
 private val ButtonSize.height: Dp

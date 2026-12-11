@@ -39,5 +39,15 @@ object AppDatabaseMigrations {
         }
     }
 
-    val all: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * 2 → 3: remove from home. Adds `challenge.removedFromHomeAt`, null for every row: everything
+     * tracked stays on home. Nothing else changes.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `challenge` ADD COLUMN `removedFromHomeAt` INTEGER")
+        }
+    }
+
+    val all: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

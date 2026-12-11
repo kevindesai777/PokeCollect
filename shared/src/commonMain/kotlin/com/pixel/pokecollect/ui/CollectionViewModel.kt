@@ -87,6 +87,12 @@ class CollectionViewModel(private val repository: CollectionRepository) : ViewMo
 
     fun setOrder(order: CardOrder) = changeView { it.copy(order = order) }
 
+    /** Start fresh: no Pokémon caught (the screen asked first). Sets keep their own progress. */
+    fun startFresh() {
+        shown.update { it.copy(keep = emptySet()) }
+        viewModelScope.launch { repository.clearCaught() }
+    }
+
     fun setCaught(pokemonId: Int, caught: Boolean) {
         // Ticked in the list, it stays in the list. Ticked in search results, it follows the view
         // once the search is cleared: that list wasn't on screen when it was ticked.
