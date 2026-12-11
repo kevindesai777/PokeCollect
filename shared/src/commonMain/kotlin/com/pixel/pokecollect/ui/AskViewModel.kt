@@ -2,6 +2,13 @@ package com.pixel.pokecollect.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CatchSource
+import com.pixel.pokecollect.analytics.DownloadStep
+import com.pixel.pokecollect.analytics.InputMethod
+import com.pixel.pokecollect.analytics.QuestionResult
+import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.model.DeliveryState
@@ -28,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -94,7 +102,7 @@ data class AskUiState(
 /** A heard name and what the person has made of it so far. */
 private data class Pick(val heard: HeardCard, val card: CardName?, val selected: Boolean)
 
-private data class CardsFound(val resolution: VoiceResolution, val picks: List<Pick>)
+private data class CardsFound(val resolution: VoiceResolution, val picks: List<Pick>, val input: InputMethod)
 
 /** Everything on screen except the answer, which follows the database live. */
 private data class Session(
@@ -118,6 +126,7 @@ class AskViewModel(
     private val model: LocalModel,
     private val delivery: ModelDelivery,
     private val speech: SpeechToText,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val modelStatus = MutableStateFlow<ModelStatus>(ModelStatus.Loading)
@@ -157,6 +166,7 @@ class AskViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AskUiState(model.displayName))
 
     init {
+        trackDelivery()
         viewModelScope.launch {
             delivery.request()
             delivery.state.first { it == DeliveryState.Delivered }
@@ -178,7 +188,7 @@ class AskViewModel(
     fun ask(text: String) {
         val input = text.trim()
         if (input.isEmpty() || session.value.thinking || listeningJob?.isActive == true) return
-        viewModelScope.launch { handle(input) }
+        viewModelScope.launch { handle(input, InputMethod.Typed) }
     }
 
     fun startListening() {
@@ -202,7 +212,7 @@ class AskViewModel(
             if (transcript.isBlank()) {
                 session.value = Session(failure = AskFailure("", "Didn't hear anything. Tap the mic and try again.", null))
             } else {
-                handle(transcript)
+                handle(transcript, InputMethod.Voice)
             }
         }
     }
@@ -234,24 +244,47 @@ class AskViewModel(
             repository.markCaught(ids)
             session.update { it.copy(cards = null, marked = ids.size) }
         }
+        if (ids.isNotEmpty()) {
+            analytics.track(
+                AnalyticsEvent.CardsCaught(
+                    ChallengeKind.Dex,
+                    source = if (found.input == InputMethod.Voice) CatchSource.Voice else CatchSource.Typed,
+                    count = ids.size,
+                    changed = found.picks.count { it.selected && it.card != it.heard.card },
+                    dropped = found.picks.count { !it.selected && it.heard.card != null },
+                ),
+            )
+        }
     }
 
     fun setCaught(pokemonId: Int, caught: Boolean) {
         viewModelScope.launch { repository.setCaught(pokemonId, caught) }
+        if (caught) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Dex, CatchSource.Answer, count = 1))
     }
 
-    private suspend fun handle(input: String) {
+    private suspend fun handle(input: String, method: InputMethod) {
         planned.value = null
         session.value = Session(input = input, thinking = true)
+        var asking = false
         try {
             val cards = cardNames()
             val catalog = repository.catalog()
             when (RequestRouter.kind(input, resolver.mentions(input, cards), catalog)) {
-                RequestKind.QUESTION -> planned.value = planner.plan(input, catalog)
+                RequestKind.QUESTION -> {
+                    asking = true
+                    val plan = planner.plan(input, catalog)
+                    planned.value = plan
+                    analytics.track(
+                        AnalyticsEvent.QuestionAsked(method, QuestionResult.Answered, plan.usedModel, plan.latency.inWholeMilliseconds),
+                    )
+                }
                 RequestKind.CARDS -> {
                     val resolution = resolver.resolve(input, cards)
                     log(resolution)
-                    session.update { it.copy(cards = CardsFound(resolution, resolution.cards.map { h -> Pick(h, h.card, selected = h.card != null) })) }
+                    analytics.track(resolution.heardEvent(method))
+                    session.update {
+                        it.copy(cards = CardsFound(resolution, resolution.cards.map { h -> Pick(h, h.card, selected = h.card != null) }, method))
+                    }
                     // On Android the model just answered under the names prompt; get the question prompt ready again.
                     if (resolution.rawOutput != null) viewModelScope.launch { prepareForQuestions() }
                 }
@@ -259,13 +292,43 @@ class AskViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: InvalidQueryException) {
+            if (asking) analytics.track(AnalyticsEvent.QuestionAsked(method, QuestionResult.NotUnderstood))
             session.update { it.copy(failure = AskFailure(input, e.message ?: "Invalid query", e.rawOutput)) }
         } catch (e: Exception) {
             // A model that never loaded (iOS without Apple Intelligence) explains itself better than its generate error.
-            val reason = (modelStatus.value as? ModelStatus.Unavailable)?.reason ?: e.message ?: e::class.simpleName.orEmpty()
+            val unavailable = modelStatus.value as? ModelStatus.Unavailable
+            if (asking) {
+                // Not loaded (still on its way, or the download failed) counts as unavailable too.
+                val result = if (modelStatus.value != ModelStatus.Ready) QuestionResult.ModelUnavailable else QuestionResult.Failed
+                analytics.track(AnalyticsEvent.QuestionAsked(method, result))
+            }
+            val reason = unavailable?.reason ?: e.message ?: e::class.simpleName.orEmpty()
             session.update { it.copy(failure = AskFailure(input, reason, null)) }
         } finally {
             session.update { it.copy(thinking = false) }
+        }
+    }
+
+    /**
+     * Android's model download, from the first step that needs one: a model already on the phone sends
+     * nothing. iOS delivers nothing, so it never sends this.
+     */
+    private fun trackDelivery() = viewModelScope.launch {
+        var downloading = false
+        delivery.state.distinctUntilChangedBy { it::class }.collect { state ->
+            if (state == DeliveryState.Checking || (state == DeliveryState.Delivered && !downloading)) return@collect
+            if (!downloading) {
+                downloading = true
+                analytics.track(AnalyticsEvent.ModelDownload(DownloadStep.Requested))
+            }
+            val step = when (state) {
+                DeliveryState.Delivered -> DownloadStep.Delivered
+                is DeliveryState.WaitingForWifi -> DownloadStep.WaitingForWifi
+                DeliveryState.NeedsConfirmation -> DownloadStep.NeedsConfirmation
+                is DeliveryState.Failed -> DownloadStep.Failed
+                else -> null
+            }
+            step?.let { analytics.track(AnalyticsEvent.ModelDownload(it)) }
         }
     }
 
@@ -319,6 +382,16 @@ class AskViewModel(
         const val ALTERNATIVES = 4
     }
 }
+
+/** Counts only: what was heard stays on the phone. */
+private fun VoiceResolution.heardEvent(method: InputMethod) = AnalyticsEvent.CardsHeard(
+    input = method,
+    names = cards.size,
+    matched = cards.count { it.card != null },
+    unclear = cards.count { it.needsCheck },
+    sentToModel = cards.count { it.pickedBy == PickedBy.MODEL },
+    modelFailed = modelError != null,
+)
 
 /** "3", "3 and 6", "3, 4 and 6"; a run of three or more reads as a range, "3–6". */
 internal fun generationList(generations: List<Int>): String = when {

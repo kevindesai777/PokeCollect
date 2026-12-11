@@ -87,7 +87,10 @@ private val Credits = listOf(
     ),
 )
 
-/** Light or dark, catch animations, the fan-app disclaimer, what happens to your data, and the licences. */
+/**
+ * Light or dark, catch animations, the fan-app disclaimer, what happens to your data (with the usage
+ * stats switch), and the licences.
+ */
 @OptIn(ExperimentalComposeUiApi::class) // BackHandler
 @Composable
 fun AboutScreen(
@@ -95,6 +98,8 @@ fun AboutScreen(
     onAppearanceChange: (Appearance) -> Unit,
     catchEffects: Boolean,
     onCatchEffectsChange: (Boolean) -> Unit,
+    shareUsage: Boolean,
+    onShareUsageChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     // A licence text opens over the list; Back returns to the list.
@@ -140,9 +145,16 @@ fun AboutScreen(
         item {
             PokeCollectSection("Your data") {
                 Body(
-                    "PokeCollect collects nothing. Your collection, your questions and your voice stay on this phone: " +
-                        "speech is recognized on the device and the model runs on the device. Card pictures are " +
-                        "downloaded from TCGdex's image server and kept on the phone.",
+                    "Your collection, your questions and your voice stay on this phone: speech is recognized on the " +
+                        "device and the model runs on the device. Card pictures are downloaded from TCGdex's image " +
+                        "server and kept on the phone.",
+                )
+                SwitchRow(
+                    "Share usage stats",
+                    "Anonymous counts, like how often Ask is used, so I can see what to improve. Never your cards, " +
+                        "questions or voice.",
+                    shareUsage,
+                    onShareUsageChange,
                 )
                 Link(Credit("Privacy policy", "", PRIVACY_POLICY_URL))
                 // Gemma ships only in the Android app.
@@ -190,19 +202,30 @@ private fun LicenseTextScreen(license: LicenseText, onBack: () -> Unit) {
     }
 }
 
-/** Catch animations on or off. The whole row is one switch for touch and for screen readers. */
+/** Catch animations on or off. */
 @Composable
 private fun CatchEffectsRow(on: Boolean, onChange: (Boolean) -> Unit) {
     val reducedMotion = rememberSystemReducedMotion()
+    SwitchRow(
+        "Catch animations",
+        if (reducedMotion) "Off while your phone is set to reduce motion." else "An effect for the card's type when you catch it.",
+        on,
+        onChange,
+    )
+}
+
+/** A setting with a title and a line under it. The whole row is one switch for touch and for screen readers. */
+@Composable
+private fun SwitchRow(title: String, description: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Catch animations", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
             Text(
-                if (reducedMotion) "Off while your phone is set to reduce motion." else "An effect for the card's type when you catch it.",
+                description,
                 style = MaterialTheme.typography.bodySmall,
                 color = PokeColors.OnSurfaceVariant,
             )
