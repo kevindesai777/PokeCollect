@@ -26,6 +26,9 @@ gemma_pack/src/main/assets/
 
 # Upload-key details for release signing (see androidApp/build.gradle.kts)
 keystore.properties
+# PostHog project key (see androidApp/build.gradle.kts, iosApp/Configuration/Config.xcconfig)
+analytics.properties
+iosApp/Configuration/Analytics.xcconfig
 *.jks
 *.keystore
 
