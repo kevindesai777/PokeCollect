@@ -2,8 +2,10 @@ package com.pixel.pokecollect.analytics
 
 import com.posthog.kmp.PersonProfiles
 import com.posthog.kmp.PostHog
+import com.posthog.kmp.PostHogBeforeSend
 import com.posthog.kmp.PostHogConfig
 import com.posthog.kmp.PostHogContext
+import com.posthog.kmp.PostHogEvent
 
 /**
  * Usage events. ViewModels and repositories see only this; PostHog stays behind [PostHogAnalytics].
@@ -27,7 +29,7 @@ object NoAnalytics : Analytics {
  * PostHog, set up once per process by [start]. Lifecycle events (installed, updated, opened,
  * backgrounded) come from the SDK; the rest are [AnalyticsEvent]s. Off on purpose: screen views
  * (Compose screens aren't Activities), feature flags, surveys, deep links, person profiles and
- * session replay (no `sessionReplay {}` block).
+ * session replay (no `sessionReplay {}` block). [TrimEvent] runs on every event, the SDK's own included.
  */
 class PostHogAnalytics private constructor() : Analytics {
 
@@ -51,10 +53,24 @@ class PostHogAnalytics private constructor() : Analytics {
                     sendFeatureFlagEvent = false
                     surveys = false
                     personProfiles = PersonProfiles.NEVER
+                    beforeSend = listOf(TrimEvent)
                 },
                 context = context,
             )
             return PostHogAnalytics()
         }
+    }
+}
+
+/**
+ * What the privacy policy promises about every event: PostHog doesn't look up a location from the
+ * IP address (`$geoip_disable`), and the phone's carrier and device name aren't sent. The rest of
+ * the SDK's device properties (model, OS, app version, locale, timezone, screen size) stay.
+ */
+internal object TrimEvent : PostHogBeforeSend {
+    val dropped = setOf("\$network_carrier", "\$device_name")
+
+    override fun run(event: PostHogEvent): PostHogEvent = event.copy {
+        properties = properties - dropped + ("\$geoip_disable" to true)
     }
 }
