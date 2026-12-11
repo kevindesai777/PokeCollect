@@ -79,6 +79,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelNavigation3) // a ViewModel per screen on the back stack
             implementation(libs.coil.compose) // card images and set logos, fetched from TCGdex and cached
             implementation(libs.coil.network.ktor3)
+            implementation(libs.posthog.kmp) // usage analytics (spike)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin) // card images
