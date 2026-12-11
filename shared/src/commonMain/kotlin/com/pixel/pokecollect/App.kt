@@ -188,6 +188,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     // The Undo after Remove from home: Material's host times it, queues it and hands it to screen
     // readers; PokeCollectSnackbar draws it.
     val snackbars = remember { SnackbarHostState() }
+    // Whether the Dex Challenge shows its mic button, which the Undo sits above.
+    var dexMicShown by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val accessibility = LocalAccessibilityManager.current
 
@@ -318,6 +320,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
+                onMicShownChange = { dexMicShown = it },
             )
         }
         entry<Ask> { key ->
@@ -439,7 +442,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entryProvider = entries,
     )
         // Over the Dex Challenge, above its mic button.
-        val bottom = if (undoAboveMic(backStack.lastOrNull() as? Route)) 112.dp else 24.dp
+        val bottom = if (undoAboveMic(backStack.lastOrNull() as? Route, dexMicShown)) 112.dp else 24.dp
         SnackbarHost(
             snackbars,
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),
