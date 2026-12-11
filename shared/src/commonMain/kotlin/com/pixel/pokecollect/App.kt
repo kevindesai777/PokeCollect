@@ -94,6 +94,16 @@ import com.pixel.pokecollect.ui.startRoutes
 import com.pixel.pokecollect.ui.SetUiState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 
 @Composable
 fun App() {
@@ -164,8 +174,11 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
     val changing = remember { mutableStateMapOf<Any, Unit>() }
     var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // The challenge just taken off home, while its Undo shows.
-    var removed by remember { mutableStateOf<Removed?>(null) }
+    // The Undo after Remove from home: Material's host times it, queues it and hands it to screen
+    // readers; PokeCollectSnackbar draws it.
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val accessibility = LocalAccessibilityManager.current
 
     val nav = object {
         /** [ScreenChange.Lift] when something on this screen travels into the next; else it slides over. */
@@ -210,13 +223,30 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             starter.removeFromHome(challengeId) { left ->
                 move = Move(moving(ScreenChange.Slide), forward = false)
                 backStack.replaceWith(*startRoutes(left).toTypedArray())
-                removed = Removed(challengeId, title)
+                scope.launch { offerUndo(challengeId, title) }
             }
+        }
+
+        /**
+         * "… removed from home", with Undo, for [UNDO_MILLIS] (longer when the phone's accessibility
+         * settings ask for more time). A new one replaces it.
+         */
+        suspend fun offerUndo(challengeId: Long, title: String) {
+            snackbars.currentSnackbarData?.dismiss()
+            val timeout = accessibility?.calculateRecommendedTimeoutMillis(
+                UNDO_MILLIS,
+                containsIcons = false,
+                containsText = true,
+                containsControls = true,
+            ) ?: UNDO_MILLIS
+            val result = withTimeoutOrNull(timeout) {
+                snackbars.showSnackbar("$title removed from home. Your progress stays.", "Undo", duration = SnackbarDuration.Indefinite)
+            }
+            if (result == SnackbarResult.ActionPerformed) putBack(challengeId)
         }
 
         /** Undo: the challenge is back on home, and the back stack starts again, now counting it. */
         fun putBack(challengeId: Long) {
-            removed = null
             starter.putBackOnHome(challengeId) { all ->
                 move = Move(moving(ScreenChange.Slide), forward = false)
                 backStack.replaceWith(*startRoutes(all).toTypedArray())
@@ -374,14 +404,6 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         }
     }
 
-    // The Undo shows for a few seconds, then goes; a new removal starts it again.
-    LaunchedEffect(removed) {
-        if (removed != null) {
-            delay(UNDO_MILLIS)
-            removed = null
-        }
-    }
-
     Box(Modifier.fillMaxSize()) {
     NavDisplay(
         backStack = backStack,
@@ -403,24 +425,26 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         predictivePopTransitionSpec = { _ -> PokeMotion.screenTransform(leavingTop(), forward = false, swiping = true) },
         entryProvider = entries,
     )
-        removed?.let { notice ->
-            // Over the Dex Challenge, above its mic button.
-            val bottom = if (backStack.lastOrNull() == DexChallenge) 112.dp else 24.dp
-            PokeCollectSnackbar(
-                "${notice.title} removed from home. Your progress stays.",
-                "Undo",
-                { nav.putBack(notice.challengeId) },
-                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),
-            )
+        // Over the Dex Challenge, above its mic button.
+        val bottom = if (backStack.lastOrNull() == DexChallenge) 112.dp else 24.dp
+        SnackbarHost(
+            snackbars,
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(start = 16.dp, end = 20.dp, bottom = bottom),
+        ) { data ->
+            // Material's host has no swipe; a swipe either way dismisses it.
+            SwipeToDismissBox(
+                state = rememberSwipeToDismissBoxState(),
+                backgroundContent = {},
+                onDismiss = { data.dismiss() },
+            ) {
+                PokeCollectSnackbar(data.visuals.message, data.visuals.actionLabel.orEmpty(), data::performAction)
+            }
         }
     }
 }
 
-/** A challenge just taken off home: what its Undo puts back, and its name for the message. */
-private data class Removed(val challengeId: Long, val title: String)
-
-/** How long the Undo shows after a challenge comes off home: Material's long duration, as it has an action. */
-private const val UNDO_MILLIS = 10_000L
+/** How long the Undo shows after a challenge comes off home (Kevin, 2026-12-10). */
+private const val UNDO_MILLIS = 5_000L
 
 /**
  * The screen change on screen now: how it moves, whether it goes deeper or back, and whether a back
