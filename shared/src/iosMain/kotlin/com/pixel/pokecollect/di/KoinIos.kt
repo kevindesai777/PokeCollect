@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.di
 
+import com.pixel.pokecollect.analytics.startAnalyticsFromInfoPlist
 import com.pixel.pokecollect.catalogue.buildCatalogueDatabase
 import com.pixel.pokecollect.catalogue.catalogueDatabaseBuilder
 import coil3.PlatformContext
@@ -35,6 +36,7 @@ actual val platformModule: Module = module {
  * the recognizer are passed in because Swift drives Foundation Models and the Speech framework.
  */
 fun initKoinForIos(model: NativeLanguageModel, speech: NativeSpeechRecognizer) = initKoin {
+    startAnalyticsFromInfoPlist()
     modules(
         module {
             single<LocalModel> { SwiftLocalModel(model) }

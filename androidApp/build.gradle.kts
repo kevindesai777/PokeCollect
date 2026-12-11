@@ -39,6 +39,10 @@ android {
         versionName = "1.4"
         // Card images and set logos from TCGdex; off in the benchmark build (below).
         buildConfigField("boolean", "CARD_IMAGES", "true")
+        // Usage analytics (PostHog). No token, no analytics: set posthogToken in ~/.gradle/gradle.properties
+        // or pass -PposthogToken=phc_… The token is a public project key, not a secret.
+        buildConfigField("String", "POSTHOG_TOKEN", "\"${findProperty("posthogToken") ?: ""}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${findProperty("posthogHost") ?: "https://us.i.posthog.com"}\"")
         ndk {
             // LiteRT-LM ships its native library for these two only. Without the filter, Play would
             // also serve 32-bit phones (sqlite-bundled has 32-bit libraries), which crash on the model.
