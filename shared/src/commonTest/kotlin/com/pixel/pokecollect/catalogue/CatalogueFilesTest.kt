@@ -100,6 +100,26 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun diamondAndPearlNumbersAndStormfrontsShinies() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+
+        assertEquals("1/130", cards("dp1").first().printedNumber)
+        assertEquals("DP01", cards("dpp").first().printedNumber)
+        // SH1-SH3 after the numbered cards and the 101-103 secret rares, printed as they are, Rare Holo (not LV.X).
+        val stormfront = cards("dp7")
+        assertEquals(listOf("101", "102", "103", "SH1", "SH2", "SH3"), stormfront.takeLast(6).map { it.number })
+        assertEquals(listOf("SH1", "SH2", "SH3"), stormfront.takeLast(3).map { it.printedNumber })
+        assertEquals(setOf("Holo Rare"), stormfront.takeLast(3).map { it.rarity }.toSet())
+    }
+
+    @Test
+    fun diamondAndPearlThemeDeckNonHolosAreLeftOut() {
+        // Secret Wonders 1 Ampharos: holo from packs, its non-holo only in the Powerhouse theme deck (Bulbapedia).
+        val ampharos = CatalogueFiles.parseSet(index.sets.single { it.id == "dp3" }, catalogueFileText("dp3.json")).first()
+        assertEquals(listOf("dp3-1:holo", "dp3-1:reverse"), ampharos.versions.map { it.id })
+    }
+
+    @Test
     fun theRadiantCollectionIsOneHoloEach() {
         // Moved out of Legendary Treasures into TCGdex's own `rc` set, with the IDs TCGdex will give them; TCGdex's
         // reverses for 11 of them aren't real (older-eras.md, section 7).
