@@ -203,6 +203,24 @@ abstract class ChallengeRepositoryTest {
         )
     }
 
+    @Test
+    fun aSetLeavingHomeIsReportedWithItsSet() = runTest {
+        val id = repository.addSetChallenge("me03", ChallengeLevel.Master)
+        repository.removeFromHome(id)
+        repository.putBackOnHome(id)
+        repository.clearTicks(id)
+
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Master, returning = false),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Set, "me03", ChallengeLevel.Master),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Set, "me03", ChallengeLevel.Master),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Set, "me03", ChallengeLevel.Master),
+            ),
+            analytics.events,
+        )
+    }
+
     private suspend fun storedKinds(): List<String> = db.useReaderConnection { connection ->
         connection.usePrepared("SELECT kind FROM set_tick ORDER BY kind") { statement ->
             buildList { while (statement.step()) add(statement.getText(0)) }
