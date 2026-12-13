@@ -414,6 +414,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onOrderChange = viewModel::setOrder,
                 onTick = viewModel::setTicked,
                 onCardTick = viewModel::setCardTicked,
+                onLayoutSwitch = viewModel::layoutSwitched,
+                onCardOpen = viewModel::cardOpened,
                 onLevel = { (state as? SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
                 onStartFresh = viewModel::startFresh,

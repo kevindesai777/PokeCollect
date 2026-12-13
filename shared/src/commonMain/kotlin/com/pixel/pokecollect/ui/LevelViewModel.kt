@@ -133,8 +133,7 @@ class LevelViewModel(
         viewModelScope.launch {
             val existing = challenges.observeChallenges().first().firstOrNull { it.setId == setId }
             if (existing != null) {
-                challenges.setLevel(existing.id, level)
-                challenges.setSwitchedOff(existing.id, off)
+                challenges.changeSet(existing.id, level, off)
                 onDone(existing.id, false)
             } else {
                 onDone(challenges.addSetChallenge(setId, level, off), true)

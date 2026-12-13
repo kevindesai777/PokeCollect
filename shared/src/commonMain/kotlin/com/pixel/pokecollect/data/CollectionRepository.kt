@@ -10,6 +10,8 @@ import com.pixel.pokecollect.voice.CardName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The Dex Challenge's caught cards. The only class that knows about Room. ViewModels talk to this,
@@ -52,13 +54,29 @@ class CollectionRepository(
     }
 
     suspend fun setCaught(pokemonId: Int, caught: Boolean) {
-        dao.upsertCollection(CollectionEntity(pokemonId, caught))
-        if (caught) challenges.startDexChallenge()
+        if (!caught) {
+            dao.upsertCollection(CollectionEntity(pokemonId, caught = false))
+            return
+        }
+        catching { dao.upsertCollection(CollectionEntity(pokemonId, caught = true)) }
     }
 
     suspend fun markCaught(pokemonIds: Collection<Int>) {
-        dao.upsertCollection(pokemonIds.map { CollectionEntity(it, caught = true) })
-        if (pokemonIds.isNotEmpty()) challenges.startDexChallenge()
+        if (pokemonIds.isEmpty()) return
+        catching { dao.upsertCollection(pokemonIds.map { CollectionEntity(it, caught = true) }) }
+    }
+
+    /** One catch at a time, so two quick ones can't both see the last card go in. */
+    private val catches = Mutex()
+
+    /** Writes a catch: it starts the Dex Challenge, and the one that fills it reports it completed. */
+    private suspend fun catching(write: suspend () -> Unit) = catches.withLock {
+        val missingBefore = dao.missingCount()
+        write()
+        challenges.startDexChallenge()
+        if (missingBefore > 0 && dao.missingCount() == 0) {
+            analytics.track(AnalyticsEvent.ChallengeCompleted(ChallengeKind.Dex, setId = null, level = null))
+        }
     }
 
     /** Whether anything is caught: a Dex Challenge with progress, even one removed from home. */

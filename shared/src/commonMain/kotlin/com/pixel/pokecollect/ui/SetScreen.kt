@@ -88,6 +88,10 @@ fun SetScreen(
     onOrderChange: (SetOrder) -> Unit,
     onTick: (CatalogueVersion, Boolean) -> Unit,
     onCardTick: (cardId: String, ticked: Boolean) -> Unit,
+    /** The list ↔ binder button was tapped; [binder] is the layout now shown. For analytics. */
+    onLayoutSwitch: (binder: Boolean) -> Unit,
+    /** A card's page opened, from the binder or the list. For analytics. */
+    onCardOpen: (fromBinder: Boolean) -> Unit,
     onLevel: () -> Unit,
     onRemoveFromHome: () -> Unit,
     onStartFresh: () -> Unit,
@@ -118,6 +122,7 @@ fun SetScreen(
         } else {
             travelling = id
             openCard = id
+            onCardOpen(binder)
         }
     }
     LaunchedEffect(switchingNow, heldOpen) {
@@ -160,7 +165,10 @@ fun SetScreen(
                     PokeCollectIconButton(
                         if (binder) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
                         if (binder) "Show as a list" else "Show as a binder page",
-                        { binder = !binder },
+                        {
+                            binder = !binder
+                            onLayoutSwitch(binder)
+                        },
                         size = IconButtonSize.Small,
                     )
                 }

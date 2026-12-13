@@ -61,6 +61,10 @@ abstract class PokemonDao {
     @Query("SELECT COUNT(*) FROM collection WHERE caught = 1")
     abstract suspend fun caughtCount(): Int
 
+    /** Species in the dataset not caught: 0 is a full Dex Challenge (or no dataset yet). */
+    @Query("SELECT COUNT(*) FROM pokemon WHERE id NOT IN (SELECT pokemonId FROM collection WHERE caught = 1)")
+    abstract suspend fun missingCount(): Int
+
     /** Start fresh for the Dex Challenge: nothing caught. */
     @Query("DELETE FROM collection")
     abstract suspend fun clearCollection()

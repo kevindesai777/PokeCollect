@@ -70,17 +70,21 @@ class ChallengeRepository(
         dao.get(challengeId)?.let { analytics.track(AnalyticsEvent.ChallengeMenu(action, it.kind, it.setId, it.level)) }
     }
 
-    /** Changes what's counted; the ticks stay. */
-    suspend fun setLevel(challengeId: Long, level: ChallengeLevel) {
-        dao.change(challengeId) {
-            require(it.kind == ChallengeKind.Set) { "only a set challenge has a level" }
-            it.copy(level = level)
+    /**
+     * The level step for a tracked set: its level, and the version kinds and subsets not to count. Changes
+     * what's counted; the ticks stay. Reported when what's counted changed.
+     */
+    suspend fun changeSet(challengeId: Long, level: ChallengeLevel, switchedOff: Set<String>) {
+        val before = requireNotNull(dao.get(challengeId)) { "no challenge $challengeId" }
+        require(before.kind == ChallengeKind.Set) { "only a set challenge has a level" }
+        val after = before.copy(level = level, switchedOff = switchedOff)
+        dao.change(challengeId) { it.copy(level = level, switchedOff = switchedOff) }
+        val setId = before.setId ?: return
+        val levelBefore = before.level ?: ChallengeLevel.Set
+        if (levelBefore != level || before.countedOff != after.countedOff) {
+            val (patterns, subsets) = after.countedOff.partition { it.startsWith("reverse-") }
+            analytics.track(AnalyticsEvent.ChallengeChanged(setId, levelBefore, level, patternsOff = patterns.size, subsetsOff = subsets.size))
         }
-    }
-
-    /** Version kinds and subsets not to count; the ticks stay. */
-    suspend fun setSwitchedOff(challengeId: Long, switchedOff: Set<String>) {
-        dao.change(challengeId) { it.copy(switchedOff = switchedOff) }
     }
 
     suspend fun setTicked(challengeId: Long, version: CatalogueVersion, ticked: Boolean) {

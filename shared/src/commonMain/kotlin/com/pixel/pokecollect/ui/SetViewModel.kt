@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.CatchSource
+import com.pixel.pokecollect.analytics.SetLayout
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
@@ -19,6 +20,7 @@ import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.SetOrder
+import com.pixel.pokecollect.data.SetProgress
 import com.pixel.pokecollect.data.SetShow
 import com.pixel.pokecollect.data.SetViewOptions
 import com.pixel.pokecollect.data.countedOff
@@ -43,6 +45,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** One version on a card: its sleeve in a row, its line on the card page. */
 data class VersionUi(val version: CatalogueVersion, val label: String, val name: String, val ticked: Boolean)
@@ -165,7 +169,7 @@ class SetViewModel(
         val level = challenge.level ?: ChallengeLevel.Set
         val off = challenge.countedOff
         val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
-        val progress = setProgress(counted.flatMap { it.versions }, ticks, level, off)
+        val progress = progress(data, challenge, ticks)
         val kinds = if (level == ChallengeLevel.Set) emptyList() else counted.flatMap { it.countedVersions(off) }.map { it.kind }.distinct()
             .sortedBy { listOf("normal", "holo", "reverse", "reverse-pokeball", "reverse-masterball").indexOf(it).let { i -> if (i < 0) 99 else i } }
         // A kind that's now switched off can't stay chosen.
@@ -198,6 +202,13 @@ class SetViewModel(
             counts = Triple(has.size, has.count { it }, has.count { !it }),
             searching = text.isNotBlank(),
         )
+    }
+
+    /** What the header counts: the versions (or cards, at the Set level) counted, and how many are ticked. */
+    private fun progress(data: SetData, challenge: ChallengeEntity, ticks: Set<String>): SetProgress {
+        val off = challenge.countedOff
+        val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
+        return setProgress(counted.flatMap { it.versions }, ticks, challenge.level ?: ChallengeLevel.Set, off)
     }
 
     private fun CatalogueCard.toUi(data: SetData, ticks: Set<String>, off: Set<String>): SetCardUi {
@@ -235,7 +246,7 @@ class SetViewModel(
     fun setTicked(version: CatalogueVersion, ticked: Boolean) {
         // Ticked in the list, it stays in the list until the view changes (as on the Dex Challenge).
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + version.cardId) }
-        viewModelScope.launch { challenges.setTicked(challengeId, version, ticked) }
+        tick(ticked) { challenges.setTicked(challengeId, version, ticked) }
         if (ticked) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
@@ -248,9 +259,9 @@ class SetViewModel(
     /** The Set level's one tick on a card: ticks its own print, or unticks every version (setLevelTick). */
     fun setCardTicked(cardId: String, ticked: Boolean) {
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + cardId) }
-        viewModelScope.launch {
-            val card = data?.cards?.firstOrNull { it.id == cardId } ?: return@launch
-            val challenge = challenges.observeChallenges().first().firstOrNull { it.id == challengeId } ?: return@launch
+        tick(ticked) {
+            val card = data?.cards?.firstOrNull { it.id == cardId } ?: return@tick
+            val challenge = current() ?: return@tick
             val ticks = challenges.observeTicks(challengeId).first()
             challenges.setTicked(challengeId, card.setLevelTick(ticks, challenge.countedOff, ticked))
         }
@@ -260,4 +271,48 @@ class SetViewModel(
     private fun changeView(change: (SetViewOptions) -> SetViewOptions) {
         shown.update { Shown(change(it.view), keep = emptySet()) }
     }
+
+    /** One tick at a time, so two quick ones can't both see the last version go in. */
+    private val ticking = Mutex()
+
+    /** Writes a tick (or untick); the tick that fills the set reports it completed. */
+    private fun tick(ticked: Boolean, write: suspend () -> Unit) {
+        viewModelScope.launch {
+            ticking.withLock {
+                val before = if (ticked) completion() else null
+                write()
+                if (before?.second == false) {
+                    val (challenge, complete) = completion() ?: return@withLock
+                    val setId = challenge.setId
+                    if (complete && setId != null) {
+                        analytics.track(AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, setId, challenge.level ?: ChallengeLevel.Set))
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun current(): ChallengeEntity? = challenges.observeChallenges().first().firstOrNull { it.id == challengeId }
+
+    /** The challenge, and whether everything it counts is ticked; null until the set has loaded. */
+    private suspend fun completion(): Pair<ChallengeEntity, Boolean>? {
+        val data = data ?: return null
+        val challenge = current() ?: return null
+        val progress = progress(data, challenge, challenges.observeTicks(challengeId).first())
+        return challenge to (progress.total > 0 && progress.ticked >= progress.total)
+    }
+
+    /** The screen's list ↔ binder button. The layout itself is view state, kept by the screen. */
+    fun layoutSwitched(binder: Boolean) {
+        val ready = uiState.value as? SetUiState.Ready ?: return
+        analytics.track(AnalyticsEvent.LayoutSwitched(layout(binder), ready.setId, ready.level))
+    }
+
+    /** A card's page opened from the list or the binder. */
+    fun cardOpened(fromBinder: Boolean) {
+        val ready = uiState.value as? SetUiState.Ready ?: return
+        analytics.track(AnalyticsEvent.CardPageOpened(layout(fromBinder), ready.setId, ready.level))
+    }
+
+    private fun layout(binder: Boolean) = if (binder) SetLayout.Binder else SetLayout.List
 }
