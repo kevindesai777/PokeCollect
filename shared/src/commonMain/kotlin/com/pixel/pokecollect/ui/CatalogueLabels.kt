@@ -2,6 +2,7 @@ package com.pixel.pokecollect.ui
 
 import com.pixel.pokecollect.catalogue.CardCategory
 import com.pixel.pokecollect.catalogue.CatalogueCard
+import com.pixel.pokecollect.catalogue.CatalogueVersion
 import com.pixel.pokecollect.designsystem.components.SleeveFoil
 
 /** How a version kind ("reverse-pokeball") shows up: its sleeve, the sleeve's label, and its name in menus. */
@@ -22,6 +23,38 @@ internal fun kindLabel(kind: String): KindLabel = when (kind) {
     "reverse-peelable-ditto" -> KindLabel(SleeveFoil.Ditto, "Ditto", "Peelable Ditto reverse")
     else -> KindLabel(SleeveFoil.Plain, kind.replaceFirstChar { it.uppercase() }, kind)
 }
+
+/**
+ * A version's labels on its card: its kind's, unless [onCard] (the card's versions shown) has another of the same
+ * kind. Then the foil or stamp in its ID tells them apart: BW13 Minccino's two holos are "Cosmos" and "Cracked"
+ * on their sleeves, "Cosmos holo" and "Cracked Ice holo" on the card page. A promo's plain holo beside its Cosmos
+ * holo stays "Holo". The sleeve's pattern stays the kind's.
+ */
+internal fun versionLabel(version: CatalogueVersion, onCard: List<CatalogueVersion>): KindLabel {
+    val label = kindLabel(version.kind)
+    if (onCard.count { it.kind == version.kind } < 2) return label
+    val extra = version.id.substringAfter(':').removePrefix(version.kind).trimStart('-', '+')
+    if (extra.isEmpty()) return label
+    val parts = extra.split('+').map { part ->
+        finishNames[part] ?: part.split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }.let { it.substringBefore(' ') to it }
+    }
+    val name = parts.joinToString(" ") { it.second }
+    val long = if (version.kind == "normal") name else "$name ${label.long.lowercase()}"
+    return KindLabel(label.foil, parts.first().first, long)
+}
+
+/** What a foil or stamp in a version's ID is called: (on a sleeve, which has room for about 7 letters; in full). */
+private val finishNames = mapOf(
+    "cosmos" to ("Cosmos" to "Cosmos"),
+    "cracked-ice" to ("Cracked" to "Cracked Ice"),
+    "tinsel" to ("Tinsel" to "Tinsel"),
+    "mirror" to ("Mirror" to "Mirror"),
+    "rainbow" to ("Rainbow" to "Rainbow"),
+    "gold" to ("Gold" to "Gold"),
+    "pre-release" to ("Prerel." to "Prerelease"),
+    "player-rewards-program" to ("Rewards" to "Player Rewards"),
+    "asia-2023-24" to ("Asia" to "Asia 2023–24"),
+)
 
 /**
  * The breakdown's names, in the plural ("Reverse 32/79"). Normal and holo prints are "Cards": a
