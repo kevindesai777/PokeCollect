@@ -226,9 +226,11 @@ class SetViewModel(
             illustrator = illustrator,
             lowImage = folder?.let { TcgdexAssets.card(it, this) },
             highImage = folder?.let { TcgdexAssets.card(it, this, high = true) },
-            versions = countedVersions(off).map { v ->
-                val label = kindLabel(v.kind)
-                VersionUi(v, label.short, label.long, v.id in ticks)
+            versions = countedVersions(off).let { counted ->
+                counted.map { v ->
+                    val label = versionLabel(v, counted)
+                    VersionUi(v, label.short, label.long, v.id in ticks)
+                }
             },
         )
     }
