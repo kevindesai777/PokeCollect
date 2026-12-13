@@ -64,7 +64,7 @@ abstract class CatalogueStorageTest {
     fun theRepositoryReadsSetsCardsAndVersions() = runTest {
         val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
 
-        assertEquals(listOf("swsh", "sv", "me"), repository.eras().map { it.id })
+        assertEquals(listOf("bw", "swsh", "sv", "me"), repository.eras().map { it.id })
         assertEquals(index.sets.size, repository.sets().size)
         assertEquals(
             mapOf("normal" to 79, "holo" to 101, "reverse" to 100, "reverse-pokeball" to 100, "reverse-masterball" to 67),
@@ -98,6 +98,21 @@ abstract class CatalogueStorageTest {
         assertEquals(199, master(repository.versions("30th")), "TCG Watchtower's count")
         assertEquals(16, master(repository.versions("mee")))
         assertEquals((1..8).map { it.toString().padStart(3, '0') }, repository.cards("mee").map { it.number })
+    }
+
+    @Test
+    fun legendaryTreasuresAndItsRadiantCollection() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+        val versions = repository.versions("bw11")
+        fun master(off: Set<String>) = setProgress(versions, emptySet(), ChallengeLevel.Master, off).total
+
+        assertEquals(listOf("rc"), repository.subsets("bw11").map { it.id })
+        val cards = repository.cards("bw11")
+        assertEquals(List(115) { "bw11" } + List(25) { "rc" }, cards.map { it.setId }, "the set, then its Radiant Collection")
+        assertEquals("rc-RC1:holo", cards[115].versions.single().id)
+        assertEquals(241, master(emptySet()), "TCG Collector's count")
+        assertEquals(216, master(setOf("rc")))
+        assertEquals(190, setProgress(repository.versions("bw4"), emptySet(), ChallengeLevel.Master, emptySet()).total, "Next Destinies")
     }
 
     @Test

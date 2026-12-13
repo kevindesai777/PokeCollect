@@ -42,6 +42,9 @@ class TcgdexAssetsTest {
         assertEquals("https://assets.tcgdex.net/en/swsh/swsh9/TG01/low.webp", url(card("swsh9tg", "TG01")))
         assertEquals("https://assets.tcgdex.net/en/swsh/swsh12.5/GG01/low.webp", url(card("swsh12.5gg", "GG01")))
         assertEquals("https://assets.tcgdex.net/en/swsh/swsh4.5/SV001/low.webp", url(card("swsh4.5sv", "SV001")))
+        // The Radiant Collection, moved out of Legendary Treasures into TCGdex's own `rc` set (checked with curl
+        // 2026-12-13: bw/bw11/RC1 works).
+        assertEquals("https://assets.tcgdex.net/en/bw/bw11/RC1/low.webp", url(card("rc", "RC1")))
     }
 
     @Test
@@ -68,7 +71,7 @@ class TcgdexAssetsTest {
         assertEquals(
             mapOf(
                 "swsh4.5sv" to 122, "cel25cc" to 25, "swsh9tg" to 30, "swsh10tg" to 30, "swsh11tg" to 30,
-                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3,
+                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3, "rc" to 25,
             ),
             borrowing,
         )
