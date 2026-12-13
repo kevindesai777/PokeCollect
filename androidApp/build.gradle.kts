@@ -41,8 +41,8 @@ android {
         applicationId = "com.pixel.pokecollect"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 6
-        versionName = "1.4"
+        versionCode = 7
+        versionName = "1.5"
         // Card images and set logos from TCGdex; off in the benchmark build (below).
         buildConfigField("boolean", "CARD_IMAGES", "true")
         // Usage analytics (PostHog): release builds only, so development and benchmark runs stay out of

@@ -1,2 +1,6 @@
-- New transitions: cards and challenges now fly between screens.
-- A back-to-top button on the Dex Challenge list.
+- Each challenge has a ⋯ menu: remove it from home (your progress stays, with an Undo) or start it fresh.
+- Look around the Dex Challenge first: it starts with your first card.
+- A simpler level step: the level decides whether reverse holos count.
+- 30th Celebration's RGB Mews can be switched off, like the Classic Collection.
+- Sort a set rarest first.
+- Anonymous usage stats help me improve the app. Switch them off in About.

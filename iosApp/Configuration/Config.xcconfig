@@ -5,8 +5,8 @@ PRODUCT_NAME=PokeCollect
 // in App Store Connect, so it no longer carries the Team ID.
 PRODUCT_BUNDLE_IDENTIFIER=com.pixel.pokecollect
 
-CURRENT_PROJECT_VERSION=6
-MARKETING_VERSION=1.4
+CURRENT_PROJECT_VERSION=7
+MARKETING_VERSION=1.5
 
 // Usage analytics (PostHog): empty token, no analytics. The key lives in the gitignored Analytics.xcconfig
 // as POSTHOG_TOKEN[config=Release]=phc_…, so Debug builds send nothing.
