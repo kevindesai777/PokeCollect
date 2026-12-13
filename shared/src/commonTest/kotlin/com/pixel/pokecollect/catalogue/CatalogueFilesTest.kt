@@ -83,6 +83,49 @@ class CatalogueFilesTest {
         assertEquals("1/15", firstPrinted("2022swsh"))
         assertEquals("001/015", firstPrinted("2023sv"))
         assertEquals("001/015", firstPrinted("2024sv"))
+        assertEquals("1/12", firstPrinted("2011bw"))
+        assertEquals("1/12", firstPrinted("2012bw"))
+    }
+
+    @Test
+    fun blackAndWhiteNumbersAsPrinted() {
+        // No zero padding before Sword & Shield; the Radiant Collection and the promos print their own numbers.
+        fun printed(setId: String) =
+            CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json")).map { it.printedNumber }
+
+        assertEquals("1/114", printed("bw1").first())
+        assertEquals("115/114", printed("bw1").last(), "the secret Pikachu")
+        assertEquals("RC1/RC25", printed("rc").first())
+        assertEquals("BW01", printed("bwp").first())
+    }
+
+    @Test
+    fun theRadiantCollectionIsOneHoloEach() {
+        // Moved out of Legendary Treasures into TCGdex's own `rc` set, with the IDs TCGdex will give them; TCGdex's
+        // reverses for 11 of them aren't real (older-eras.md, section 7).
+        val rc = index.sets.single { it.id == "rc" }
+        val cards = CatalogueFiles.parseSet(rc, catalogueFileText("rc.json"))
+
+        assertEquals("bw11", rc.parentSetId)
+        assertEquals((1..25).map { "rc-RC$it" }, cards.map { it.id })
+        assertEquals(List(25) { listOf("holo") }, cards.map { card -> card.versions.map { it.kind } })
+        assertTrue(cards.all { it.fromSetId == null })
+    }
+
+    @Test
+    fun bwPromosKeepTheirFoilAndLeaveOutTheUnissued() {
+        val bwp = index.sets.single { it.id == "bwp" }
+        val cards = CatalogueFiles.parseSet(bwp, catalogueFileText("bwp.json"))
+        fun versions(number: String) = cards.single { it.number == number }.versions.map { it.id.substringAfter(':') }
+
+        assertEquals(99, cards.size)
+        assertTrue(cards.none { it.number == "BW77" || it.number == "BW78" }, "Pikachu and Raichu were never issued in English")
+        assertEquals(listOf("holo-tinsel"), versions("BW01"))
+        assertEquals(listOf("holo-cosmos", "holo-cracked-ice"), versions("BW13"))
+        assertEquals(listOf("normal", "holo-cosmos"), versions("BW33"))
+        assertEquals(listOf("reverse"), versions("BW39"))
+        assertEquals(listOf("holo+pre-release"), versions("BW40"))
+        assertEquals(listOf("holo-mirror"), versions("BW100"))
     }
 
     @Test
