@@ -59,8 +59,7 @@ abstract class ChallengeRepositoryTest {
         val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Set)
         repository.setTicked(id, exeggcutePokeBall, ticked = true)
 
-        repository.setLevel(id, ChallengeLevel.Master)
-        repository.setSwitchedOff(id, setOf("reverse-masterball", "reverse-pokeball"))
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball", "reverse-pokeball"))
 
         val challenge = repository.observeChallenges().first().single()
         assertEquals(ChallengeLevel.Master, challenge.level)
@@ -82,7 +81,7 @@ abstract class ChallengeRepositoryTest {
     @Test
     fun theDexChallengeHasNoLevel() = runTest {
         val id = repository.startDexChallenge()
-        assertFailsWith<IllegalArgumentException> { repository.setLevel(id, ChallengeLevel.Master) }
+        assertFailsWith<IllegalArgumentException> { repository.changeSet(id, ChallengeLevel.Master, emptySet()) }
         assertEquals(null, repository.observeChallenges().first().single().level)
     }
 
@@ -217,6 +216,42 @@ abstract class ChallengeRepositoryTest {
                 AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Set, "me03", ChallengeLevel.Master),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Set, "me03", ChallengeLevel.Master),
             ),
+            analytics.events,
+        )
+    }
+
+    @Test
+    fun aChangeToWhatASetCountsIsReported() = runTest {
+        val id = repository.addSetChallenge("swsh12.5", ChallengeLevel.Set)
+        repository.changeSet(id, ChallengeLevel.Set, emptySet()) // saved as it was
+        repository.changeSet(id, ChallengeLevel.Set, setOf("reverse-pokeball")) // patterns don't count at the Set level
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-pokeball", "swsh12.5gg"))
+        repository.changeSet(id, ChallengeLevel.Set, setOf("reverse-pokeball", "swsh12.5gg"))
+
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false),
+                AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1),
+                AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Master, ChallengeLevel.Set, patternsOff = 0, subsetsOff = 1),
+            ),
+            analytics.events,
+        )
+    }
+
+    @Test
+    fun theCatchThatFillsTheDexChallengeReportsItCompleted() = runTest {
+        db.pokemonDao().replaceDataset("test", (1..3).map { PokemonEntity(it, "P$it", "p$it", 1, "grass", null, "") })
+        val collection = CollectionRepository(db.pokemonDao(), repository, analytics)
+        val completed = AnalyticsEvent.ChallengeCompleted(ChallengeKind.Dex, null, null)
+
+        collection.setCaught(1, caught = true)
+        collection.markCaught(listOf(2, 3)) // fills it
+        collection.markCaught(listOf(3)) // already full
+        collection.setCaught(2, caught = false)
+        collection.setCaught(2, caught = true) // full again
+
+        assertEquals(
+            listOf(AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = false), completed, completed),
             analytics.events,
         )
     }

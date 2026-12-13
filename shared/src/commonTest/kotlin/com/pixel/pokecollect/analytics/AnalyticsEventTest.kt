@@ -34,6 +34,34 @@ class AnalyticsEventTest {
     }
 
     @Test
+    fun aCompletedChallengeSaysWhichOne() {
+        val set = AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "2024sv", ChallengeLevel.Set)
+        assertEquals("challenge_completed", set.name)
+        assertEquals(mapOf("kind" to "set", "set_id" to "2024sv", "level" to "set"), set.properties)
+        assertEquals(mapOf("kind" to "dex"), AnalyticsEvent.ChallengeCompleted(ChallengeKind.Dex, null, null).properties)
+    }
+
+    @Test
+    fun aChangedSetCountsWhatItLeavesOut() {
+        val event = AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1)
+        assertEquals("challenge_changed", event.name)
+        assertEquals(
+            mapOf("kind" to "set", "set_id" to "swsh12.5", "level_before" to "set", "level" to "master", "patterns_off" to 1, "subsets_off" to 1),
+            event.properties,
+        )
+    }
+
+    @Test
+    fun theBinderAndCardPagesSayWhereFrom() {
+        val switched = AnalyticsEvent.LayoutSwitched(SetLayout.Binder, "sv08.5", ChallengeLevel.Master)
+        assertEquals("layout_switched", switched.name)
+        assertEquals(mapOf("layout" to "binder", "set_id" to "sv08.5", "level" to "master"), switched.properties)
+        val opened = AnalyticsEvent.CardPageOpened(SetLayout.List, "sv08.5", ChallengeLevel.Set)
+        assertEquals("card_page_opened", opened.name)
+        assertEquals(mapOf("from" to "list", "set_id" to "sv08.5", "level" to "set"), opened.properties)
+    }
+
+    @Test
     fun onlyTypedAndSpokenCatchesSayWhatThePersonChanged() {
         assertEquals(
             mapOf("kind" to "dex", "source" to "voice", "count" to 3, "changed" to 1, "dropped" to 0),

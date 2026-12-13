@@ -23,6 +23,48 @@ sealed interface AnalyticsEvent {
     }
 
     /**
+     * A tick filled a challenge: every card in the Dex Challenge, or everything a set counts at its level
+     * and switches. Once each time it fills; a level or switch change that fills it isn't one.
+     */
+    data class ChallengeCompleted(val kind: ChallengeKind, val setId: String?, val level: ChallengeLevel?) : AnalyticsEvent {
+        override val name = "challenge_completed"
+        override val properties = buildMap {
+            put("kind", kind.value())
+            setId?.let { put("set_id", it) }
+            level?.let { put("level", it.value()) }
+        }
+    }
+
+    /**
+     * A tracked set's level step saved with a change: the level it had and has, and how many pattern
+     * reverses and subsets it now leaves out (counts only, as they count at [level]).
+     */
+    data class ChallengeChanged(val setId: String, val levelBefore: ChallengeLevel, val level: ChallengeLevel, val patternsOff: Int, val subsetsOff: Int) :
+        AnalyticsEvent {
+        override val name = "challenge_changed"
+        override val properties = mapOf(
+            "kind" to ChallengeKind.Set.value(),
+            "set_id" to setId,
+            "level_before" to levelBefore.value(),
+            "level" to level.value(),
+            "patterns_off" to patternsOff,
+            "subsets_off" to subsetsOff,
+        )
+    }
+
+    /** A set's list ↔ binder button: the layout it switched to. */
+    data class LayoutSwitched(val layout: SetLayout, val setId: String, val level: ChallengeLevel) : AnalyticsEvent {
+        override val name = "layout_switched"
+        override val properties = mapOf("layout" to layout.value(), "set_id" to setId, "level" to level.value())
+    }
+
+    /** A card's page opened from a set's list or binder. Never which card. */
+    data class CardPageOpened(val from: SetLayout, val setId: String, val level: ChallengeLevel) : AnalyticsEvent {
+        override val name = "card_page_opened"
+        override val properties = mapOf("from" to from.value(), "set_id" to setId, "level" to level.value())
+    }
+
+    /**
      * Cards ticked: one event per tap or per "Mark N caught". [changed] and [dropped] are the heard
      * names the person picked another card for, or unticked, before marking (typed and voice only).
      */
@@ -101,6 +143,9 @@ enum class DownloadStep { Requested, WaitingForWifi, NeedsConfirmation, Delivere
 enum class MenuChoice { RemoveFromHome, Undo, StartFresh }
 
 enum class Setting { Theme, CatchEffects }
+
+/** How a set's cards are shown: rows, or a binder page. */
+enum class SetLayout { List, Binder }
 
 /** `NotUnderstood` → `not_understood`: the names PostHog shows. */
 private fun Enum<*>.value(): String = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()

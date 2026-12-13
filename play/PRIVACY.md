@@ -58,8 +58,12 @@ dashboard.
 **What an event says.** Each one is a fixed name with a few fixed values or counts:
 
 - the app was installed, updated, opened or put in the background;
-- a challenge was started: the Dex Challenge or a set (by its set code, like `sv08.5`), and at
-  which level;
+- a challenge was started or completed: the Dex Challenge or a set (by its set code, like
+  `sv08.5`), and at which level;
+- a set's level or switches were changed: the level before and after, and how many pattern
+  reverses and subsets it now leaves out;
+- in a set, the list or binder view was switched, or a card's page was opened (from the list or
+  the binder, never which card), with the set code and level;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was
