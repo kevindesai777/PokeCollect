@@ -67,7 +67,7 @@ class ChallengeRepository(
     }
 
     private suspend fun trackMenu(action: MenuChoice, challengeId: Long) {
-        dao.get(challengeId)?.let { analytics.track(AnalyticsEvent.ChallengeMenu(action, it.kind)) }
+        dao.get(challengeId)?.let { analytics.track(AnalyticsEvent.ChallengeMenu(action, it.kind, it.setId, it.level)) }
     }
 
     /** Changes what's counted; the ticks stay. */

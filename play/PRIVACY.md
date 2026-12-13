@@ -1,6 +1,6 @@
 # PokeCollect privacy policy
 
-*Last updated: 11 December 2026*
+*Last updated: 13 December 2026*
 
 PokeCollect is a free app for keeping track of a Pokémon card collection. I'm Kevin Desai, and I
 made it. This policy covers the PokeCollect app for Android, as distributed on Google Play, and
@@ -66,8 +66,9 @@ dashboard.
   needed, and how long the answer took;
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;
 - the AI model's download (Android): asked for, waiting for Wi-Fi, done or failed;
-- a challenge's menu was used (Remove from home, Undo, Start fresh), or a setting was changed
-  (light/dark, catch animations).
+- a challenge's menu was used (Remove from home, Undo, Start fresh): on the Dex Challenge or on a
+  set (by its set code, and at which level);
+- a setting was changed (light/dark, catch animations).
 
 **What comes with each event.** A random ID the app makes when it's installed, and one for the
 current session, so I can count people and visits without knowing who anyone is. It isn't your

@@ -23,6 +23,17 @@ class AnalyticsEventTest {
     }
 
     @Test
+    fun aSetsMenuActionCarriesItsSetAndLevel() {
+        val event = AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Set, "sv08.5", ChallengeLevel.Master)
+        assertEquals("challenge_menu", event.name)
+        assertEquals(mapOf("action" to "remove_from_home", "kind" to "set", "set_id" to "sv08.5", "level" to "master"), event.properties)
+        assertEquals(
+            mapOf("action" to "remove_from_home", "kind" to "dex"),
+            AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex).properties,
+        )
+    }
+
+    @Test
     fun onlyTypedAndSpokenCatchesSayWhatThePersonChanged() {
         assertEquals(
             mapOf("kind" to "dex", "source" to "voice", "count" to 3, "changed" to 1, "dropped" to 0),

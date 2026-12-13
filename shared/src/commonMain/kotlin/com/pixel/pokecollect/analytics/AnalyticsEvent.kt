@@ -69,10 +69,18 @@ sealed interface AnalyticsEvent {
         override val properties = mapOf("step" to step.value())
     }
 
-    /** A challenge's ⋯ menu: Remove from home, its Undo, Start fresh. */
-    data class ChallengeMenu(val action: MenuChoice, val kind: ChallengeKind) : AnalyticsEvent {
+    /**
+     * A challenge's ⋯ menu: Remove from home (stopped tracking), its Undo, Start fresh. A set says which
+     * set and at which level, as in [ChallengeStarted], so starts and stops can be compared per set.
+     */
+    data class ChallengeMenu(val action: MenuChoice, val kind: ChallengeKind, val setId: String? = null, val level: ChallengeLevel? = null) : AnalyticsEvent {
         override val name = "challenge_menu"
-        override val properties = mapOf("action" to action.value(), "kind" to kind.value())
+        override val properties = buildMap {
+            put("action", action.value())
+            put("kind", kind.value())
+            setId?.let { put("set_id", it) }
+            level?.let { put("level", it.value()) }
+        }
     }
 
     /** The About screen's appearance and catch-effects controls. */
