@@ -62,6 +62,16 @@ class AnalyticsEventTest {
     }
 
     @Test
+    fun backToTopSaysWhichListAndForASetWhichSet() {
+        val dex = AnalyticsEvent.BackToTopUsed(CardList.Dex)
+        assertEquals("back_to_top_used", dex.name)
+        assertEquals(mapOf("list" to "dex"), dex.properties)
+        assertEquals(mapOf("list" to "set_binder", "set_id" to "sv08.5"), AnalyticsEvent.BackToTopUsed(CardList.SetBinder, "sv08.5").properties)
+        assertEquals("set_list", AnalyticsEvent.BackToTopUsed(CardList.SetList, "sv08.5").properties["list"])
+        assertEquals("set_preview", AnalyticsEvent.BackToTopUsed(CardList.SetPreview, "sv08.5").properties["list"])
+    }
+
+    @Test
     fun aPreviewSaysHowFarItWent() {
         val event = AnalyticsEvent.SetPreviewed("sv08.5", cardsOpened = 3, sortedByRarity = true)
         assertEquals("set_previewed", event.name)

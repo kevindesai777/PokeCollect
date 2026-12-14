@@ -66,6 +66,8 @@ dashboard.
   the binder, never which card), with the set code and level;
 - a set was previewed before tracking it: its set code, how many cards' pages were opened (never
   which cards), and whether it was put in rarity order;
+- the back-to-top button was tapped: in the Dex Challenge, a set's list or binder, or a set's
+  preview (with the set code);
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was

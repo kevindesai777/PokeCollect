@@ -65,6 +65,18 @@ sealed interface AnalyticsEvent {
     }
 
     /**
+     * The back-to-top button: which list it was tapped in, and for a set which set. Says whether people
+     * use it, and where they need it (the Dex list, a set's list or binder page, a set's preview).
+     */
+    data class BackToTopUsed(val list: CardList, val setId: String? = null) : AnalyticsEvent {
+        override val name = "back_to_top_used"
+        override val properties = buildMap {
+            put("list", list.value())
+            setId?.let { put("set_id", it) }
+        }
+    }
+
+    /**
      * A set's preview, closed: before tracking it, from the Set or Master step. How many card pages
      * were opened, and whether it was ever put in rarity order. Never which cards.
      */
@@ -155,6 +167,9 @@ enum class Setting { Theme, CatchEffects }
 
 /** How a set's cards are shown: rows, or a binder page. */
 enum class SetLayout { List, Binder }
+
+/** The lists of cards with a back-to-top button. */
+enum class CardList { Dex, SetList, SetBinder, SetPreview }
 
 /** `NotUnderstood` → `not_understood`: the names PostHog shows. */
 private fun Enum<*>.value(): String = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()

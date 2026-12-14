@@ -92,6 +92,8 @@ fun SetScreen(
     onLayoutSwitch: (binder: Boolean) -> Unit,
     /** A card's page opened, from the binder or the list. For analytics. */
     onCardOpen: (fromBinder: Boolean) -> Unit,
+    /** The back-to-top button was tapped, in the binder or the list. For analytics. */
+    onBackToTop: (binder: Boolean) -> Unit,
     onLevel: () -> Unit,
     onRemoveFromHome: () -> Unit,
     onStartFresh: () -> Unit,
@@ -204,7 +206,7 @@ fun SetScreen(
             }
         }
         val level = ready?.level ?: ChallengeLevel.Set
-        val padding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp)
+        val padding = PaddingValues(start = 16.dp, end = 20.dp, bottom = BackToTopRoom)
         val cards = ready?.cards.orEmpty()
         val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
         // Out here, so each layout keeps its place while a card's page is open (the stage drops the list then).
@@ -268,6 +270,14 @@ fun SetScreen(
                 }
             }
         }
+        // It follows the layout shown, and goes while a card's page is open.
+        BackToTop(
+            gridState(binder),
+            binder = binder,
+            onUsed = { onBackToTop(binder) },
+            modifier = Modifier.align(Alignment.BottomCenter),
+            listShown = shownCard == null,
+        )
     }
 }
 
