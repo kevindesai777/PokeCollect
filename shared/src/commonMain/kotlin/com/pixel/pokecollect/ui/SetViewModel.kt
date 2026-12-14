@@ -116,9 +116,7 @@ class SetViewModel(
         val cards: List<CatalogueCard>,
         val setsById: Map<String, CardSet>,
     ) {
-        /** Each set's card numbers, without cards filed from another set: where images could clash. */
-        val ownNumbers: Map<String, Set<String>> =
-            cards.filter { it.fromSetId == null }.groupBy { it.setId }.mapValues { (_, c) -> c.mapTo(HashSet()) { it.number } }
+        val ownNumbers: Map<String, Set<String>> = ownNumbers(cards)
     }
 
     /** The view, plus the cards ticked or unticked on screen since it last changed (they stay put). */
@@ -211,29 +209,8 @@ class SetViewModel(
         return setProgress(counted.flatMap { it.versions }, ticks, challenge.level ?: ChallengeLevel.Set, off)
     }
 
-    private fun CatalogueCard.toUi(data: SetData, ticks: Set<String>, off: Set<String>): SetCardUi {
-        val folder = TcgdexAssets.imageFolder(this, data.setsById) { data.ownNumbers[it].orEmpty() }
-        val code = data.setsById[setId]?.code
-        return SetCardUi(
-            id = id,
-            name = name,
-            number = printedNumber ?: listOfNotNull(code, number).joinToString(" "),
-            rarity = rarity,
-            type = designType(types.getOrNull(0)),
-            type2 = designType(types.getOrNull(1)),
-            types = types,
-            subtype = subtypeLabel(this),
-            illustrator = illustrator,
-            lowImage = folder?.let { TcgdexAssets.card(it, this) },
-            highImage = folder?.let { TcgdexAssets.card(it, this, high = true) },
-            versions = countedVersions(off).let { counted ->
-                counted.map { v ->
-                    val label = versionLabel(v, counted)
-                    VersionUi(v, label.short, label.long, v.id in ticks)
-                }
-            },
-        )
-    }
+    private fun CatalogueCard.toUi(data: SetData, ticks: Set<String>, off: Set<String>): SetCardUi =
+        toSetCardUi(data.setsById, data.ownNumbers, ticks, off)
 
     fun search(text: String) {
         query = text
@@ -317,4 +294,38 @@ class SetViewModel(
     }
 
     private fun layout(binder: Boolean) = if (binder) SetLayout.Binder else SetLayout.List
+}
+
+/** Each set's card numbers, without cards filed from another set: where images could clash. */
+internal fun ownNumbers(cards: List<CatalogueCard>): Map<String, Set<String>> =
+    cards.filter { it.fromSetId == null }.groupBy { it.setId }.mapValues { (_, c) -> c.mapTo(HashSet()) { it.number } }
+
+/** A card as a set's screen and its preview show it: the versions [off] leaves counted, ticked from [ticks]. */
+internal fun CatalogueCard.toSetCardUi(
+    setsById: Map<String, CardSet>,
+    ownNumbers: Map<String, Set<String>>,
+    ticks: Set<String>,
+    off: Set<String>,
+): SetCardUi {
+    val folder = TcgdexAssets.imageFolder(this, setsById) { ownNumbers[it].orEmpty() }
+    val code = setsById[setId]?.code
+    return SetCardUi(
+        id = id,
+        name = name,
+        number = printedNumber ?: listOfNotNull(code, number).joinToString(" "),
+        rarity = rarity,
+        type = designType(types.getOrNull(0)),
+        type2 = designType(types.getOrNull(1)),
+        types = types,
+        subtype = subtypeLabel(this),
+        illustrator = illustrator,
+        lowImage = folder?.let { TcgdexAssets.card(it, this) },
+        highImage = folder?.let { TcgdexAssets.card(it, this, high = true) },
+        versions = countedVersions(off).let { counted ->
+            counted.map { v ->
+                val label = versionLabel(v, counted)
+                VersionUi(v, label.short, label.long, v.id in ticks)
+            }
+        },
+    )
 }

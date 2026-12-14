@@ -34,7 +34,8 @@ class SetViewTest {
         view: SetViewOptions = SetViewOptions(),
         keep: Set<String> = emptySet(),
         query: String = "",
-    ) = setSections(set, subsets, names, cards, ticks, level, off, view, keep, query)
+        groupByRarity: Boolean = false,
+    ) = setSections(set, subsets, names, cards, ticks, level, off, view, keep, query, groupByRarity)
 
     @Test
     fun unnumberedEnergiesAreNotSecretRares() {
@@ -180,5 +181,27 @@ class SetViewTest {
         assertEquals(ranks.maxOf { it }, ranks.first())
         assertEquals(ranks.sortedDescending(), ranks)
         assertEquals(rarest.size, commonest.size)
+    }
+
+    @Test
+    fun thePreviewGroupsTheWholeSetByRarity() {
+        val gallery = listOf(set("swsh9tg"))
+        fun preview(order: SetOrder) =
+            sections(brilliantStars, brilliantStarsCards, subsets = gallery, view = SetViewOptions(order = order), groupByRarity = true)
+
+        val rarest = preview(SetOrder.RarestFirst)
+        // One section per rarity, the rarest first, with the Trainer Gallery's cards among the rest.
+        assertEquals(rarest.map { rarityRank(it.title) }.sortedDescending(), rarest.map { rarityRank(it.title) })
+        assertTrue(rarest.all { section -> section.cards.all { it.rarity == section.title } })
+        assertEquals(brilliantStarsCards.size, rarest.sumOf { it.cards.size })
+        // Secret Rare: the main set's gold cards (173-186) and the Trainer Gallery's two, together.
+        assertEquals("Secret Rare", rarest.first().title)
+        assertEquals(setOf("swsh9", "swsh9tg"), rarest.first().cards.mapTo(HashSet()) { it.setId })
+        assertEquals("Common", preview(SetOrder.CommonestFirst).first().title)
+
+        // Number order keeps the set's own sections, and the set screen keeps them for rarity too.
+        assertEquals(listOf("Main set", "Secret rares", "Trainer Gallery"), preview(SetOrder.NumberUp).map { it.title })
+        val tracked = sections(brilliantStars, brilliantStarsCards, subsets = gallery, view = SetViewOptions(order = SetOrder.RarestFirst))
+        assertEquals(listOf("Main set", "Secret rares", "Trainer Gallery"), tracked.map { it.title })
     }
 }

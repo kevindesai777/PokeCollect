@@ -62,6 +62,13 @@ class AnalyticsEventTest {
     }
 
     @Test
+    fun aPreviewSaysHowFarItWent() {
+        val event = AnalyticsEvent.SetPreviewed("sv08.5", cardsOpened = 3, sortedByRarity = true)
+        assertEquals("set_previewed", event.name)
+        assertEquals(mapOf("set_id" to "sv08.5", "cards_opened" to 3, "sorted_by_rarity" to true), event.properties)
+    }
+
+    @Test
     fun onlyTypedAndSpokenCatchesSayWhatThePersonChanged() {
         assertEquals(
             mapOf("kind" to "dex", "source" to "voice", "count" to 3, "changed" to 1, "dropped" to 0),

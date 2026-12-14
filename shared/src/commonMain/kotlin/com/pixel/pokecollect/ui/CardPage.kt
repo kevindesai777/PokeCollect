@@ -30,6 +30,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,8 @@ import com.pixel.pokecollect.images.rememberRemoteImage
 internal fun CardPage(
     cards: List<SetCardUi>,
     startId: String,
-    onTick: (CatalogueVersion, Boolean) -> Unit,
+    /** Null in a set's preview: the versions are listed, with nothing to tick. */
+    onTick: ((CatalogueVersion, Boolean) -> Unit)?,
     /** The card on screen, as the pager settles on it: its row is where the page closes into. */
     onShowing: (String) -> Unit,
     onClose: () -> Unit,
@@ -111,7 +113,7 @@ internal fun CardPage(
 }
 
 @Composable
-private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVersion, Boolean) -> Unit, onZoom: () -> Unit) {
+private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: ((CatalogueVersion, Boolean) -> Unit)?, onZoom: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 20.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -144,13 +146,19 @@ private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: (CatalogueVers
         for ((i, version) in card.versions.withIndex()) {
             PokeCollectCard(Modifier.arrival(6 + i), size = CardSize.Small) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().toggleable(version.ticked, role = Role.Checkbox) { onTick(version.version, it) },
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (onTick == null) {
+                            Modifier.semantics(mergeDescendants = true) {}
+                        } else {
+                            Modifier.toggleable(version.ticked, role = Role.Checkbox) { onTick(version.version, it) }
+                        },
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     PokeCollectVersionSleeve(version.label, kindLabel(version.version.kind).foil, version.ticked, onTickedChange = null, size = SleeveSize.Small)
                     Text(version.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                    PokeCollectCheckbox(version.ticked, onCheckedChange = null)
+                    if (onTick != null) PokeCollectCheckbox(version.ticked, onCheckedChange = null)
                 }
             }
         }

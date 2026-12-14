@@ -73,8 +73,11 @@ import com.pixel.pokecollect.ui.PickSetScreen
 import com.pixel.pokecollect.ui.RootActions
 import com.pixel.pokecollect.ui.Route
 import com.pixel.pokecollect.ui.RouteSaving
+import com.pixel.pokecollect.ui.PreviewSet
 import com.pixel.pokecollect.ui.SetChallenge
 import com.pixel.pokecollect.ui.SetRow
+import com.pixel.pokecollect.ui.SetPreviewScreen
+import com.pixel.pokecollect.ui.SetPreviewViewModel
 import com.pixel.pokecollect.ui.SetScreen
 import com.pixel.pokecollect.ui.SetViewModel
 import com.pixel.pokecollect.ui.SettingsViewModel
@@ -392,11 +395,24 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 state = state,
                 onLevelChange = viewModel::setLevel,
                 onSwitchChange = viewModel::setSwitch,
+                onPreview = { nav.open(PreviewSet(key.setId)) },
                 onConfirm = {
                     viewModel.confirm { challengeId, started ->
                         if (started) nav.started(SetChallenge(challengeId)) else nav.back()
                     }
                 },
+                onBack = nav::back,
+            )
+        }
+        entry<PreviewSet> { key ->
+            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(key.setId) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            SetPreviewScreen(
+                state = state,
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onOrderChange = viewModel::setOrder,
+                onCardOpen = viewModel::cardOpened,
                 onBack = nav::back,
             )
         }

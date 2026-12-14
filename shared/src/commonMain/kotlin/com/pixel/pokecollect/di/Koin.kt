@@ -16,6 +16,7 @@ import com.pixel.pokecollect.ui.StartViewModel
 import com.pixel.pokecollect.ui.HomeViewModel
 import com.pixel.pokecollect.ui.TrackViewModel
 import com.pixel.pokecollect.ui.LevelViewModel
+import com.pixel.pokecollect.ui.SetPreviewViewModel
 import com.pixel.pokecollect.ui.SetViewModel
 import org.koin.core.module.dsl.viewModel
 import com.pixel.pokecollect.voice.CardResolver
@@ -54,6 +55,7 @@ val viewModelModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::TrackViewModel)
     viewModel { (setId: String) -> LevelViewModel(setId, get(), get()) }
+    viewModel { (setId: String) -> SetPreviewViewModel(setId, get(), get()) }
     viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get()) }
     viewModelOf(::CollectionViewModel)
     viewModelOf(::AskViewModel)
