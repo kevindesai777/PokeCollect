@@ -45,6 +45,17 @@ class VersionLabelTest {
     }
 
     @Test
+    fun aSecondArtworkIsNamed() {
+        // XY 17 Vivillon: Meadow (the plain print) and High Plains, each holo and reverse.
+        assertEquals(
+            listOf("Holo" to "Holo", "Plains" to "High Plains holo", "Reverse" to "Reverse holo",
+                "Plains" to "High Plains reverse holo"),
+            labels(version("holo", "holo", "xy1-17"), version("holo+high-plains", "holo", "xy1-17"),
+                version("reverse", "reverse", "xy1-17"), version("reverse+high-plains", "reverse", "xy1-17")),
+        )
+    }
+
+    @Test
     fun stampsWhenThatIsAllThatDiffers() {
         assertEquals(
             listOf("Asia" to "Asia 2023–24", "Rewards" to "Player Rewards"),
@@ -62,16 +73,18 @@ class VersionLabelTest {
 
     @Test
     fun everyCardInTheCatalogueGetsDistinctLabels() {
-        // Every card with two versions of a kind: 21 on 2026-12-13 (SV and SWSH promos with a Cosmos print, BW13,
-        // BW25, BW34, BW80, SVP 101, and HGSS10-11 Latias and Latios, Cosmos and Cracked Ice).
+        // Every card with two versions of a kind: 22 on 2026-12-13 (SV and SWSH promos with a Cosmos print, BW13,
+        // BW25, BW34, BW80, SVP 101, HGSS10-11 Latias and Latios, Cosmos and Cracked Ice, and XY 17 Vivillon's two
+        // wing patterns).
         val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
         val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
         val twins = cards.filter { card -> card.versions.groupBy { it.kind }.any { it.value.size > 1 } }
         for (card in twins) {
             val shown = card.versions.map { versionLabel(it, card.versions) }
-            assertEquals(shown.size, shown.map { it.short }.toSet().size, "${card.id}'s sleeves: ${shown.map { it.short }}")
+            // A sleeve is its foil pattern and its word: Vivillon's two "Plains" sleeves are a holo and a reverse.
+            assertEquals(shown.size, shown.map { it.foil to it.short }.toSet().size, "${card.id}'s sleeves: ${shown.map { it.short }}")
             assertEquals(shown.size, shown.map { it.long }.toSet().size, "${card.id}'s rows: ${shown.map { it.long }}")
         }
-        assertEquals(21, twins.size)
+        assertEquals(22, twins.size)
     }
 }

@@ -163,6 +163,56 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun xyPrintsFromTheEvidence() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun versions(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.id }
+
+        // A non-holo rare and a holo rare, each with its reverse; an EX, holo only; XY's basic Energy, no reverse.
+        assertEquals(listOf("xy1-85:normal", "xy1-85:reverse"), versions("xy1", "85"))
+        assertEquals(listOf("xy1-86:holo", "xy1-86:reverse"), versions("xy1", "86"))
+        assertEquals("Holo Rare", cards("xy1").single { it.number == "86" }.rarity)
+        assertEquals(listOf("xy1-1:holo"), versions("xy1", "1"))
+        assertEquals(listOf("xy1-132:normal"), versions("xy1", "132"))
+        // Vivillon's two wing patterns, Meadow and High Plains.
+        assertEquals(
+            listOf("xy1-17:holo", "xy1-17:holo+high-plains", "xy1-17:reverse", "xy1-17:reverse+high-plains"),
+            versions("xy1", "17"),
+        )
+        // Evolutions' secret rares are non-holo; Phantom Forces' Team Flare Hyper Gear has no reverse.
+        assertEquals(listOf("xy12-109:normal"), versions("xy12", "109"))
+        assertEquals(listOf("xy4-97:holo"), versions("xy4", "97"))
+        // Yellow A alternates aren't pack prints.
+        assertTrue(cards("xy2").none { it.number == "88a" })
+        assertTrue(cards("xyp").none { it.number.endsWith("a") })
+    }
+
+    @Test
+    fun generationsRadiantCollectionIsASubset() {
+        val rc = index.sets.single { it.id == "g1-rc" }
+        assertEquals("g1", rc.parentSetId)
+        val cards = CatalogueFiles.parseSet(rc, catalogueFileText("g1-rc.json"))
+        assertEquals((1..32).map { "RC$it" }, cards.map { it.number })
+        assertEquals("RC1/RC32", cards.first().printedNumber)
+        assertEquals("g1", cards.first().fromSetId)
+        assertEquals(13, cards.count { card -> card.versions.single().kind == "normal" })
+        assertEquals(19, cards.count { card -> card.versions.single().kind == "holo" })
+    }
+
+    @Test
+    fun xyPromosAndMcDonalds() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        val promos = cards("xyp")
+        assertEquals(211, promos.size)
+        assertEquals("XY01", promos.first().printedNumber)
+        assertEquals(listOf("xyp-XY05:holo-cosmos"), promos.single { it.number == "XY05" }.versions.map { it.id })
+        assertEquals(listOf("xyp-XY27:normal"), promos.single { it.number == "XY27" }.versions.map { it.id })
+        // McDonald's 2014's stamp is on every card: it isn't part of the version.
+        val mcdonalds = cards("2014xy")
+        assertEquals("1/12", mcdonalds.first().printedNumber)
+        assertEquals(listOf("2014xy-1:holo"), mcdonalds.first().versions.map { it.id })
+    }
+
+    @Test
     fun heartGoldSoulSilverFixes() {
         fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
         fun versions(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.id }

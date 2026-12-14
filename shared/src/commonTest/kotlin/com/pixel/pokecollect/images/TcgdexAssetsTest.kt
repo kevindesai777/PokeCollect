@@ -71,7 +71,7 @@ class TcgdexAssetsTest {
         assertEquals(
             mapOf(
                 "swsh4.5sv" to 122, "cel25cc" to 25, "swsh9tg" to 30, "swsh10tg" to 30, "swsh11tg" to 30,
-                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3, "rc" to 25,
+                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3, "rc" to 25, "g1-rc" to 32,
             ),
             borrowing,
         )
