@@ -122,4 +122,17 @@ class SetProgressTest {
         assertEquals(1, base(Set, setOf("base1-4:holo+1st-edition")).ticked)
         assertEquals(0, base(Master, setOf("base1-4:holo+1st-edition"), off = setOf("1st-edition")).ticked)
     }
+
+    @Test
+    fun masterAddsReversesOnlyWhereTheyStandBesideTheCard() {
+        assertEquals(SetReverses.BesideTheCard, setReverses(prismatic))
+        assertEquals(SetReverses.None, setReverses(catalogueVersions("base4")))
+        // Southern Islands' six foils are reverse holos and the cards' only print: Master is its 18 cards.
+        val southernIslands = catalogueVersions("si1")
+        assertEquals(SetReverses.OnlyPrint, setReverses(southernIslands))
+        assertEquals(18, setProgress(southernIslands, emptySet(), Set, emptySet()).total)
+        assertEquals(18, setProgress(southernIslands, emptySet(), Master, emptySet()).total)
+        // The Wizards promos' Entei and Pichu are reverse-only.
+        assertEquals(SetReverses.OnlyPrint, setReverses(catalogueVersions("basep")))
+    }
 }

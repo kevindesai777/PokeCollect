@@ -18,6 +18,32 @@ data class SetProgress(
     val byKind: List<KindProgress>,
 )
 
+/** What a set's reverse holos are, which decides what the level step says Master adds. */
+enum class SetReverses {
+    /** No reverse holos (Base Set 2, POP). */
+    None,
+
+    /** Some card has a reverse beside its own print: Master adds them. */
+    BesideTheCard,
+
+    /**
+     * Every reverse is a card's only print (Southern Islands' six foils, the Wizards, Nintendo and BW promos' reverse-only
+     * cards): it is the card, at either level, and Master adds nothing.
+     */
+    OnlyPrint,
+}
+
+/** [SetReverses] for a set's [versions] (its subsets' included). */
+fun setReverses(versions: List<CatalogueVersion>): SetReverses {
+    fun CatalogueVersion.isReverse() = kind.startsWith("reverse")
+    return when {
+        versions.groupBy { it.cardId }.values.any { card -> card.any { it.isReverse() } && card.any { !it.isReverse() } } ->
+            SetReverses.BesideTheCard
+        versions.any { it.isReverse() } -> SetReverses.OnlyPrint
+        else -> SetReverses.None
+    }
+}
+
 /** Base to Neo's editions beside each card's Unlimited print (Kevin, 2026-12-14): a kind each, whatever the finish. */
 val EditionKinds: List<String> = listOf("shadowless", "1st-edition")
 

@@ -267,6 +267,34 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun neoCardsComeInUnlimitedAnd1stEditionAndSouthernIslandsIsOnePrintEach() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun card(setId: String, number: String) = cards(setId).single { it.number == number }
+
+        for ((setId, master) in listOf("neo1" to 222, "neo2" to 150, "neo3" to 132, "neo4" to 226)) {
+            val set = index.sets.single { it.id == setId }
+            assertEquals("neo", set.eraId)
+            assertEquals(master, set.masterCount)
+            assertTrue(cards(setId).all { card -> card.versions.map { it.kind }.last() == "1st-edition" && card.versions.size == 2 })
+        }
+        // Holo rares say so (TCGdex: Rare); the Shining Pokémon are Bulbapedia's Shining Holo, numbered past the set.
+        assertEquals("Holo Rare", card("neo2", "17").rarity)
+        assertEquals("Rare", card("neo2", "18").rarity)
+        assertEquals(listOf("holo", "1st-edition"), card("neo4", "107").versions.map { it.kind })
+        assertEquals("Holo Rare Shining", card("neo4", "107").rarity)
+        assertEquals("107/105", card("neo4", "107").printedNumber)
+        assertEquals("66/64", card("neo3", "66").printedNumber)
+        // Southern Islands: 18 cards, six of them reverse holos (the foil is outside the art), no rarity symbols.
+        val southernIslands = index.sets.single { it.id == "si1" }
+        assertEquals("neo", southernIslands.eraId)
+        assertEquals(18, southernIslands.masterCount)
+        assertEquals(listOf("reverse"), card("si1", "1").versions.map { it.kind })
+        assertEquals(listOf("normal"), card("si1", "2").versions.map { it.kind })
+        assertEquals(null, card("si1", "1").rarity)
+        assertEquals("1/18", card("si1", "1").printedNumber)
+    }
+
+    @Test
     fun legendaryCollectionHasAReverseForEveryCard() {
         val set = index.sets.single { it.id == "lc" }
         val cards = CatalogueFiles.parseSet(set, catalogueFileText("lc.json"))

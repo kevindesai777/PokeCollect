@@ -10,8 +10,10 @@ import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.EditionKinds
+import com.pixel.pokecollect.data.SetReverses
 import com.pixel.pokecollect.data.isMasterSwitch
 import com.pixel.pokecollect.data.setProgress
+import com.pixel.pokecollect.data.setReverses
 import com.pixel.pokecollect.data.subsetTitle
 import com.pixel.pokecollect.data.switchedOffAt
 import com.pixel.pokecollect.data.ticksAsOwnPrint
@@ -37,8 +39,11 @@ sealed interface LevelUiState {
         /** Cards counted at the Set level, and versions at Master, with the switches as they are. */
         val setTotal: Int,
         val masterTotal: Int,
-        /** False for a set printed without reverse holos (30th Celebration): Master can't promise them. */
-        val hasReverses: Boolean,
+        /**
+         * Whether Master adds reverse holos: not for a set printed without them (30th Celebration), nor where a reverse is
+         * a card's only print (Southern Islands).
+         */
+        val reverses: SetReverses,
         /** The set's editions beside Unlimited ("Shadowless", "1st Edition"), whether switched on or not. */
         val editions: List<String> = emptyList(),
         /** The set's pattern reverses ("Master Ball reverses") and editions ("1st Edition"), only while Master is chosen. */
@@ -103,7 +108,7 @@ class LevelViewModel(
             level = level,
             setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, switchedOffAt(ChallengeLevel.Set, off)).total,
             masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, masterOff).total,
-            hasReverses = data.versions.any { it.kind.startsWith("reverse") },
+            reverses = setReverses(data.versions),
             editions = EditionKinds.filter { kind -> data.versions.any { it.kind == kind } }.map { kindLabel(it).long },
             patterns = if (level == ChallengeLevel.Master) patterns(data, off) else emptyList(),
             subsets = subsets(data, off),

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.SetReverses
 import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.CardSize
@@ -77,11 +78,13 @@ fun LevelScreen(
             LevelChoice(
                 "Master",
                 when {
-                    ready.hasReverses -> "Every version from packs: each card and its reverse holo."
+                    ready.reverses == SetReverses.BesideTheCard -> "Every version from packs: each card and its reverse holo."
                     // "Unlimited, Shadowless and 1st Edition"
                     ready.editions.isNotEmpty() -> (listOf("Unlimited") + ready.editions).let { prints ->
                         "Every version from packs: each card's ${prints.dropLast(1).joinToString(", ")} and ${prints.last()} prints."
                     }
+                    // Southern Islands, and promo sets whose reverses are cards of their own: Master is the Set level.
+                    ready.reverses == SetReverses.OnlyPrint -> "Every version from packs. Each card here has just one."
                     else -> "Every version from packs. This set has no reverse holos."
                 },
                 count = "${ready.masterTotal} versions",
