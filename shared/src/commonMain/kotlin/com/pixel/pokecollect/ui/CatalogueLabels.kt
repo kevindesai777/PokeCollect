@@ -54,6 +54,7 @@ private val finishNames = mapOf(
     "pre-release" to ("Prerel." to "Prerelease"),
     "player-rewards-program" to ("Rewards" to "Player Rewards"),
     "asia-2023-24" to ("Asia" to "Asia 2023–24"),
+    "high-plains" to ("Plains" to "High Plains"),  // XY Vivillon's second wing pattern
 )
 
 /**
