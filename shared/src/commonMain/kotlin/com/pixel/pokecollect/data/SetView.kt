@@ -134,6 +134,8 @@ private const val SECRET = "Secret rares"
 /** Numbered past the printed total (205/165), or lettered. */
 private fun CatalogueCard.isSecret(set: CardSet): Boolean {
     if (set.printedTotal <= 0) return false
+    // Printed without a number (Sun & Moon's 2017 basic Energies): TCGdex numbers them after the set's own.
+    if (printedNumber == null && number.all(Char::isDigit)) return false
     val n = number.toIntOrNull() ?: return true
     return n > set.printedTotal
 }

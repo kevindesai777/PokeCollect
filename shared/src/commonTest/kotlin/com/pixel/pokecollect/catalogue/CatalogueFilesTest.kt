@@ -187,6 +187,43 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun sunAndMoonPrintsFromTheEvidence() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun versions(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.id }
+
+        // Rainbow and gold secret rares (Bulbapedia's Rare Rainbow and Rare Secret); Cosmic Eclipse's full-art Pokemon.
+        assertEquals(listOf("sm2-146:holo-rainbow"), versions("sm2", "146"))
+        assertEquals(listOf("sm2-161:holo-gold"), versions("sm2", "161"))
+        assertEquals(listOf("sm12-237:holo"), versions("sm12", "237"))
+        // Sun & Moon's 2017 basic Energies: in every pack, with a reverse, printed without a number.
+        val energy = cards("sm1").single { it.number == "164" }
+        assertEquals(listOf("sm1-164:normal", "sm1-164:reverse"), energy.versions.map { it.id })
+        assertEquals(null, energy.printedNumber)
+        // Burning Shadows: Raichu is a holo rare; Charmander's Water Web holo is a collection's.
+        assertEquals(listOf("sm3-41:holo", "sm3-41:reverse"), versions("sm3", "41"))
+        assertEquals("Holo Rare", cards("sm3").single { it.number == "41" }.rarity)
+        assertEquals(listOf("sm3-18:normal", "sm3-18:reverse"), versions("sm3", "18"))
+        // Yellow A alternates aren't pack prints.
+        assertTrue(cards("sm4").none { it.number == "63a" })
+    }
+
+    @Test
+    fun hiddenFatesShinyVaultAndSunMoonPromos() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        val vault = cards("sma")
+        assertEquals("sm115", index.sets.single { it.id == "sma" }.parentSetId)
+        assertEquals("SV1/SV94", vault.first().printedNumber)
+        assertEquals("sma", vault.first().fromSetId, "names its own image folder")
+        assertEquals(listOf("sma-SV87:holo-gold"), vault.single { it.number == "SV87" }.versions.map { it.id })
+
+        val promos = cards("smp")
+        assertEquals(248, promos.size)
+        assertEquals(listOf("smp-SM04:normal", "smp-SM04:holo-sequin"), promos.single { it.number == "SM04" }.versions.map { it.id })
+        assertEquals(listOf("smp-SM06:holo-cosmos", "smp-SM06:holo-sequin"), promos.single { it.number == "SM06" }.versions.map { it.id })
+        assertEquals(listOf("smp-SM10:holo"), promos.single { it.number == "SM10" }.versions.map { it.id })
+    }
+
+    @Test
     fun generationsRadiantCollectionIsASubset() {
         val rc = index.sets.single { it.id == "g1-rc" }
         assertEquals("g1", rc.parentSetId)

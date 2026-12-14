@@ -112,7 +112,8 @@ object TcgdexAssets {
     /**
      * The set whose TCGdex folder holds [card]'s image, or null if [setsById] doesn't know it.
      * - A card filed from another set is in that set's folder: MEE 009–016 under mee, never 30th
-     *   Celebration's (its own 009 is a different card).
+     *   Celebration's (its own 009 is a different card). Hidden Fates' Shiny Vault names itself, as TCGdex
+     *   keeps its images in sm/sma rather than its parent's folder (the catalogue build's OWN_IMAGE_FOLDERS).
      * - A subset's card is in its parent's folder (Brilliant Stars' TG01 under swsh9), unless the parent
      *   has its own card with that number: 30th Celebration's Classic Collection is numbered 001–030
      *   too, and me/30th/001 is Exeggcute, not the Classic Collection's Charizard. Those keep their own

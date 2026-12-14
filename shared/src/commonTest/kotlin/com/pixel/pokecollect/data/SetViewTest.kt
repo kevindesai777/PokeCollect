@@ -37,6 +37,14 @@ class SetViewTest {
     ) = setSections(set, subsets, names, cards, ticks, level, off, view, keep, query)
 
     @Test
+    fun unnumberedEnergiesAreNotSecretRares() {
+        // Sun & Moon's 2017 basic Energies: TCGdex numbers them 164-172, past the 149 printed.
+        val sunMoon = sections(set("sm1"), cards("sm1")).associate { it.title to it.cards }
+        assertEquals((150..163).map { "$it" }, sunMoon.getValue("Secret rares").map { it.number }.sortedBy { it.toInt() })
+        assertTrue(sunMoon.getValue("Main set").any { it.number == "164" })
+    }
+
+    @Test
     fun theMainSetSecretRaresAndSubsetsAreSections() {
         val bySection = sections(brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg"))).associate { it.title to it.cards.size }
         assertEquals(mapOf<String?, Int>("Main set" to 172, "Secret rares" to 14, "Trainer Gallery" to 30), bySection)
