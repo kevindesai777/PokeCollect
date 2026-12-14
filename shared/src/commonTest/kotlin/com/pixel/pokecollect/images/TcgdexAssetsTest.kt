@@ -62,6 +62,13 @@ class TcgdexAssetsTest {
     }
 
     @Test
+    fun hiddenFatesShinyVaultKeepsItsOwnFolder() {
+        // TCGdex keeps these in sm/sma, not sm/sm115 (OWN_IMAGE_FOLDERS in the catalogue build).
+        val sv1 = cards.getValue("sma").first()
+        assertEquals("sma", folder(sv1)?.id)
+    }
+
+    @Test
     fun whichSubsetsBorrowTheirParentsFolder() {
         val borrowing = subsets.associate { subset ->
             subset.id to cards.getValue(subset.id).count { folder(it)?.id == subset.parentSetId }
@@ -71,7 +78,7 @@ class TcgdexAssetsTest {
         assertEquals(
             mapOf(
                 "swsh4.5sv" to 122, "cel25cc" to 25, "swsh9tg" to 30, "swsh10tg" to 30, "swsh11tg" to 30,
-                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3, "rc" to 25, "g1-rc" to 32,
+                "swsh12tg" to 30, "swsh12.5gg" to 70, "30th-c" to 0, "30th-rgb" to 3, "rc" to 25, "g1-rc" to 32, "sma" to 0,
             ),
             borrowing,
         )
