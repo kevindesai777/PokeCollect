@@ -64,6 +64,8 @@ dashboard.
   reverses and subsets it now leaves out;
 - in a set, the list or binder view was switched, or a card's page was opened (from the list or
   the binder, never which card), with the set code and level;
+- a set was previewed before tracking it: its set code, how many cards' pages were opened (never
+  which cards), and whether it was put in rarity order;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was

@@ -65,6 +65,15 @@ sealed interface AnalyticsEvent {
     }
 
     /**
+     * A set's preview, closed: before tracking it, from the Set or Master step. How many card pages
+     * were opened, and whether it was ever put in rarity order. Never which cards.
+     */
+    data class SetPreviewed(val setId: String, val cardsOpened: Int, val sortedByRarity: Boolean) : AnalyticsEvent {
+        override val name = "set_previewed"
+        override val properties = mapOf("set_id" to setId, "cards_opened" to cardsOpened, "sorted_by_rarity" to sortedByRarity)
+    }
+
+    /**
      * Cards ticked: one event per tap or per "Mark N caught". [changed] and [dropped] are the heard
      * names the person picked another card for, or unticked, before marking (typed and voice only).
      */

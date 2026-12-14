@@ -83,6 +83,9 @@ fun CatalogueCard.has(ticks: Set<String>, level: ChallengeLevel, switchedOff: Se
  * A set's cards for its screen, in sections. [keep] holds cards ticked or unticked on screen since
  * the view last changed: they stay put, so a card ticked under Missing doesn't vanish under the
  * finger. A [query] searches every counted card by name or number and ignores the view.
+ *
+ * [groupByRarity] (the set preview): a rarity order groups the whole set by rarity instead of by
+ * section, so the secret rares and subsets' chase cards come first, not after the main set.
  */
 fun setSections(
     set: CardSet,
@@ -95,6 +98,7 @@ fun setSections(
     view: SetViewOptions,
     keep: Set<String> = emptySet(),
     query: String = "",
+    groupByRarity: Boolean = false,
 ): List<SetSection> {
     val counted = cards.filter { it.countedVersions(switchedOff).isNotEmpty() }
     if (query.isNotBlank()) {
@@ -108,6 +112,11 @@ fun setSections(
             SetShow.Have -> has
             SetShow.Missing -> !has
         }
+    }
+    if (groupByRarity && (view.order == SetOrder.RarestFirst || view.order == SetOrder.CommonestFirst)) {
+        // groupBy keeps each rarity where it first appears: the rarity order.
+        val byRarity = shown.ordered(view.order).groupBy { it.rarity ?: NO_RARITY }.map { (rarity, members) -> SetSection(rarity, members) }
+        return if (byRarity.size == 1) listOf(byRarity.single().copy(title = null)) else byRarity
     }
     val groups = linkedMapOf<String?, MutableList<CatalogueCard>>()
     fun add(title: String?, card: CatalogueCard) = groups.getOrPut(title) { mutableListOf() }.add(card)
@@ -130,6 +139,7 @@ fun setSections(
 
 private const val MAIN = "Main set"
 private const val SECRET = "Secret rares"
+private const val NO_RARITY = "No rarity"
 
 /** Numbered past the printed total (205/165), or lettered. */
 private fun CatalogueCard.isSecret(set: CardSet): Boolean {

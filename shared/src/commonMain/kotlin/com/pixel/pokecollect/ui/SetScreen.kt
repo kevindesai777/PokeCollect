@@ -272,7 +272,7 @@ fun SetScreen(
 }
 
 /** A full-width block, dealt as number [order] when the screen opens from home, and as [onSwitch] says when the layout switches. */
-private fun LazyGridScope.full(order: Int, onSwitch: OnSwitch = OnSwitch.Deals, content: @Composable () -> Unit) {
+internal fun LazyGridScope.full(order: Int, onSwitch: OnSwitch = OnSwitch.Deals, content: @Composable () -> Unit) {
     item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.arrival(order, onSwitch)) { content() } }
 }
 
@@ -348,7 +348,7 @@ private fun SetViewChips(
     }
 }
 
-private val SetOrder.short: String
+internal val SetOrder.short: String
     get() = when (this) {
         SetOrder.NumberUp -> "1–9"
         SetOrder.NumberDown -> "9–1"
@@ -358,7 +358,7 @@ private val SetOrder.short: String
         SetOrder.RarestFirst -> "Rare ↑"
     }
 
-private val SetOrder.long: String
+internal val SetOrder.long: String
     get() = when (this) {
         SetOrder.NumberUp -> "Number, 1–9"
         SetOrder.NumberDown -> "Number, 9–1"

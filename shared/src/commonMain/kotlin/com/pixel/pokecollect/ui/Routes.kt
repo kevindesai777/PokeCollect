@@ -39,6 +39,10 @@ data class EraSets(val eraId: String) : Route
 @Serializable
 data class ChooseLevel(val setId: String) : Route
 
+/** A set's cards as a binder page, before tracking it: opened from [ChooseLevel]. */
+@Serializable
+data class PreviewSet(val setId: String) : Route
+
 @Serializable
 data class SetChallenge(val challengeId: Long) : Route
 
@@ -54,6 +58,7 @@ internal val RouteSaving = SavedStateConfiguration {
             subclass(PickSet::class, PickSet.serializer())
             subclass(EraSets::class, EraSets.serializer())
             subclass(ChooseLevel::class, ChooseLevel.serializer())
+            subclass(PreviewSet::class, PreviewSet.serializer())
             subclass(SetChallenge::class, SetChallenge.serializer())
         }
     }

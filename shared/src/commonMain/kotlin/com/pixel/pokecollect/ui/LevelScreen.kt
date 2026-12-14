@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.designsystem.components.ButtonSize
+import com.pixel.pokecollect.designsystem.components.ButtonStyle
 import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.PokeCollectButton
@@ -38,12 +41,15 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
  * reverses while Master is chosen, and its subsets at either level. The level decides reverse holos,
  * so there's no reverse switch, and nothing is folded away. Most sets have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
+ * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).
  */
 @Composable
 fun LevelScreen(
     state: LevelUiState,
     onLevelChange: (ChallengeLevel) -> Unit,
     onSwitchChange: (key: String, on: Boolean) -> Unit,
+    /** The set's cards as a binder page, before tracking it. */
+    onPreview: () -> Unit,
     onConfirm: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -103,11 +109,24 @@ fun LevelScreen(
                 )
             }
         }
+        // A tracked set's own screen already shows its cards.
+        if (!ready.tracked) {
+            item {
+                PokeCollectButton(
+                    "Preview the set",
+                    onPreview,
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ButtonSize.Large,
+                    ButtonStyle.Secondary,
+                    icon = Icons.Outlined.GridView,
+                )
+            }
+        }
         item {
             PokeCollectButton(
                 if (ready.tracked) "Save" else "Start tracking",
                 onConfirm,
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                Modifier.fillMaxWidth().padding(top = if (ready.tracked) 8.dp else 0.dp),
                 ButtonSize.Large,
             )
         }
