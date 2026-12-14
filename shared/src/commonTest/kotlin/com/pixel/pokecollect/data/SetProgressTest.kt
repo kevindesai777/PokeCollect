@@ -106,4 +106,20 @@ class SetProgressTest {
         val masterBallOnly = setOf("sv08.5-001:reverse-masterball")
         assertEquals(1, prismatic(Set, masterBallOnly, off = switchedOffAt(Set, setOf("reverse-masterball"))).ticked)
     }
+
+    @Test
+    fun baseSetsEditionsAreMasterSwitchesAndAnyEditionIsTheCard() {
+        // Base Set: every card's Unlimited, Shadowless and 1st Edition prints; Machamp's starter-deck holo is one.
+        val baseSet = catalogueVersions("base1")
+        fun base(level: ChallengeLevel, ticks: kotlin.collections.Set<String> = emptySet(), off: kotlin.collections.Set<String> = emptySet()) =
+            setProgress(baseSet, ticks, level, switchedOffAt(level, off))
+        assertEquals(102, base(Set).total)
+        assertEquals(304, base(Master).total)
+        assertEquals(203, base(Master, off = setOf("1st-edition")).total, "without the 1st Editions")
+        assertEquals(102, base(Master, off = setOf("1st-edition", "shadowless")).total, "Unlimited only, which is the Set level")
+        assertEquals(102, base(Set, off = setOf("1st-edition", "shadowless")).total, "the Set level ignores edition switches")
+        // A 1st Edition Charizard is Charizard at the Set level.
+        assertEquals(1, base(Set, setOf("base1-4:holo+1st-edition")).ticked)
+        assertEquals(0, base(Master, setOf("base1-4:holo+1st-edition"), off = setOf("1st-edition")).ticked)
+    }
 }

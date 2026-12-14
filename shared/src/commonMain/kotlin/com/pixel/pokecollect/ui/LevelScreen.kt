@@ -76,10 +76,13 @@ fun LevelScreen(
         item {
             LevelChoice(
                 "Master",
-                if (ready.hasReverses) {
-                    "Every version from packs: each card and its reverse holo."
-                } else {
-                    "Every version from packs. This set has no reverse holos."
+                when {
+                    ready.hasReverses -> "Every version from packs: each card and its reverse holo."
+                    // "Unlimited, Shadowless and 1st Edition"
+                    ready.editions.isNotEmpty() -> (listOf("Unlimited") + ready.editions).let { prints ->
+                        "Every version from packs: each card's ${prints.dropLast(1).joinToString(", ")} and ${prints.last()} prints."
+                    }
+                    else -> "Every version from packs. This set has no reverse holos."
                 },
                 count = "${ready.masterTotal} versions",
                 chosen = ready.level == ChallengeLevel.Master,

@@ -140,7 +140,8 @@ class VersionTick(val label: String, val foil: SleeveFoil, val ticked: Boolean, 
  * button named by the row's text, then each sleeve as a checkbox.
  *
  * Four versions, the most any card has (Prismatic Evolutions), fit on one line from a 360 dp
- * screen up; more would wrap.
+ * screen up; more would wrap. The sleeves' labels are one size and sit on one baseline; a longer
+ * label ("Shadowless") widens its sleeve's column.
  *
  * The thumbnail stands where the Dex row has its circle, and is as wide: a [PokeCollectCardImage]
  * of [image], or the placeholder in [type]'s colour without one. It's dimmed until a version is

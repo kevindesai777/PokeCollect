@@ -19,6 +19,7 @@ import com.pixel.pokecollect.catalogue.CatalogueVersion
 import com.pixel.pokecollect.catalogue.SetKind
 import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.EditionKinds
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.SetOrder
 import com.pixel.pokecollect.data.SetProgress
@@ -170,7 +171,7 @@ class SetViewModel(
         val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
         val progress = progress(data, challenge, ticks)
         val kinds = if (level == ChallengeLevel.Set) emptyList() else counted.flatMap { it.countedVersions(off) }.map { it.kind }.distinct()
-            .sortedBy { listOf("normal", "holo", "reverse", "reverse-pokeball", "reverse-masterball").indexOf(it).let { i -> if (i < 0) 99 else i } }
+            .sortedBy { (listOf("normal", "holo") + EditionKinds + listOf("reverse", "reverse-pokeball", "reverse-masterball")).indexOf(it).let { i -> if (i < 0) 99 else i } }
         // A kind that's now switched off can't stay chosen.
         val effectiveView = if (view.kind != null && view.kind !in kinds) view.copy(kind = null) else view
         val has = counted.mapNotNull { it.has(ticks, level, off, effectiveView.kind) }

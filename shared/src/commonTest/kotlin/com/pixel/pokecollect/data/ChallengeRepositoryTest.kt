@@ -195,7 +195,7 @@ abstract class ChallengeRepositoryTest {
                 AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Dex),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex),
                 AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = true),
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Set, returning = false),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Set, returning = false, editionsOff = 0),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Dex),
             ),
             analytics.events,
@@ -211,7 +211,7 @@ abstract class ChallengeRepositoryTest {
 
         assertEquals(
             listOf(
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Master, returning = false),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Master, returning = false, editionsOff = 0),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Set, "me03", ChallengeLevel.Master),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Set, "me03", ChallengeLevel.Master),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Set, "me03", ChallengeLevel.Master),
@@ -230,7 +230,7 @@ abstract class ChallengeRepositoryTest {
 
         assertEquals(
             listOf(
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false, editionsOff = 0),
                 AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1),
                 AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Master, ChallengeLevel.Set, patternsOff = 0, subsetsOff = 1),
             ),

@@ -46,9 +46,22 @@ class AnalyticsEventTest {
         val event = AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1)
         assertEquals("challenge_changed", event.name)
         assertEquals(
-            mapOf("kind" to "set", "set_id" to "swsh12.5", "level_before" to "set", "level" to "master", "patterns_off" to 1, "subsets_off" to 1),
+            mapOf(
+                "kind" to "set", "set_id" to "swsh12.5", "level_before" to "set", "level" to "master", "patterns_off" to 1,
+                "subsets_off" to 1, "editions_off" to 0,
+            ),
             event.properties,
         )
+    }
+
+    @Test
+    fun aSetSaysHowManyEditionsItLeavesOut() {
+        // Base Set at Master without its 1st Editions; the Dex Challenge has none to say.
+        val started = AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "base1", ChallengeLevel.Master, returning = false, editionsOff = 1)
+        assertEquals(mapOf("kind" to "set", "set_id" to "base1", "level" to "master", "returning" to false, "editions_off" to 1), started.properties)
+        assertEquals(false, "editions_off" in AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = false).properties)
+        val changed = AnalyticsEvent.ChallengeChanged("base1", ChallengeLevel.Master, ChallengeLevel.Master, patternsOff = 0, subsetsOff = 0, editionsOff = 2)
+        assertEquals(2, changed.properties["editions_off"])
     }
 
     @Test

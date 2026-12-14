@@ -1,6 +1,6 @@
 # PokeCollect privacy policy
 
-*Last updated: 13 December 2026*
+*Last updated: 14 December 2026*
 
 PokeCollect is a free app for keeping track of a Pokémon card collection. I'm Kevin Desai, and I
 made it. This policy covers the PokeCollect app for Android, as distributed on Google Play, and
@@ -59,9 +59,10 @@ dashboard.
 
 - the app was installed, updated, opened or put in the background;
 - a challenge was started or completed: the Dex Challenge or a set (by its set code, like
-  `sv08.5`), and at which level;
+  `sv08.5`), and at which level; for a set that was started, how many editions (1st Edition,
+  Shadowless) it leaves out;
 - a set's level or switches were changed: the level before and after, and how many pattern
-  reverses and subsets it now leaves out;
+  reverses, editions and subsets it now leaves out;
 - in a set, the list or binder view was switched, or a card's page was opened (from the list or
   the binder, never which card), with the set code and level;
 - a set was previewed before tracking it: its set code, how many cards' pages were opened (never

@@ -232,6 +232,21 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun baseEraCardsHaveTheirEditions() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun versions(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.id.substringAfter(':') to it.kind }
+
+        // Base Set: Unlimited, Shadowless and 1st Edition; Machamp came only in the starter set, one print.
+        assertEquals(listOf("holo" to "holo", "holo+shadowless" to "shadowless", "holo+1st-edition" to "1st-edition"), versions("base1", "4"))
+        assertEquals(listOf("holo" to "holo"), versions("base1", "8"))
+        // Jungle's Rhydon is a non-holo in both editions (TCGdex has a reverse); Base Set 2 has no 1st Edition.
+        assertEquals(listOf("normal" to "normal", "normal+1st-edition" to "1st-edition"), versions("base2", "45"))
+        assertTrue(cards("base4").all { card -> card.versions.size == 1 })
+        // Wizards promos: the First Movie stamp is the print.
+        assertEquals(listOf("normal+1st-movie" to "normal"), versions("basep", "2"))
+    }
+
+    @Test
     fun legendaryCollectionHasAReverseForEveryCard() {
         val set = index.sets.single { it.id == "lc" }
         val cards = CatalogueFiles.parseSet(set, catalogueFileText("lc.json"))
