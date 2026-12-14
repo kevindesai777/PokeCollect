@@ -232,6 +232,37 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun popPacksHadOnlyNonHolos() {
+        // Every POP Series holo came in a blister, value pack, tin or collection (Bulbapedia).
+        for (n in 1..9) {
+            val set = index.sets.single { it.id == "pop$n" }
+            val cards = CatalogueFiles.parseSet(set, catalogueFileText("pop$n.json"))
+            assertEquals("pop", set.eraId)
+            assertEquals(17, cards.size)
+            assertTrue(cards.all { card -> card.versions.map { it.kind } == listOf("normal") }, "pop$n")
+        }
+        val pop5 = CatalogueFiles.parseSet(index.sets.single { it.id == "pop5" }, catalogueFileText("pop5.json"))
+        assertEquals("Umbreon ☆", pop5.single { it.number == "17" }.name)
+        assertEquals("Rare", pop5.single { it.number == "17" }.rarity, "POP's Gold Stars are non-holo")
+    }
+
+    @Test
+    fun nintendoPromosAreExPromosWithTheirCosmosHolos() {
+        val set = index.sets.single { it.id == "np" }
+        val cards = CatalogueFiles.parseSet(set, catalogueFileText("np.json"))
+        fun versions(number: String) = cards.single { it.number == number }.versions.map { it.id.substringAfter(':') }
+
+        assertEquals("ex", set.eraId)
+        assertEquals(40, cards.size)
+        assertEquals("001", cards.single { it.number == "1" }.printedNumber)
+        assertEquals(listOf("normal", "holo-cosmos"), versions("16"))
+        assertEquals(listOf("holo-cosmos"), versions("12"), "every holo Nintendo promo is Cosmos")
+        assertEquals(listOf("reverse"), versions("3"))
+        assertEquals(listOf("normal+winner"), versions("4"), "a promo that only came stamped keeps its stamp")
+        assertEquals(listOf("normal+worlds-2006"), versions("36"))
+    }
+
+    @Test
     fun unseenForcesUnownAreASubset() {
         val unown = index.sets.single { it.id == "exu" }
         val cards = CatalogueFiles.parseSet(unown, catalogueFileText("exu.json"))
