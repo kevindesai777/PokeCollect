@@ -62,8 +62,8 @@ class VersionLabelTest {
 
     @Test
     fun everyCardInTheCatalogueGetsDistinctLabels() {
-        // Every card with two versions of a kind: 19 on 2026-12-13 (SV and SWSH promos with a Cosmos print, BW13,
-        // BW25, BW34, BW80, SVP 101).
+        // Every card with two versions of a kind: 21 on 2026-12-13 (SV and SWSH promos with a Cosmos print, BW13,
+        // BW25, BW34, BW80, SVP 101, and HGSS10-11 Latias and Latios, Cosmos and Cracked Ice).
         val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
         val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
         val twins = cards.filter { card -> card.versions.groupBy { it.kind }.any { it.value.size > 1 } }
@@ -72,6 +72,6 @@ class VersionLabelTest {
             assertEquals(shown.size, shown.map { it.short }.toSet().size, "${card.id}'s sleeves: ${shown.map { it.short }}")
             assertEquals(shown.size, shown.map { it.long }.toSet().size, "${card.id}'s rows: ${shown.map { it.long }}")
         }
-        assertEquals(19, twins.size)
+        assertEquals(21, twins.size)
     }
 }

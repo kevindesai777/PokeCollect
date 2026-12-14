@@ -183,8 +183,8 @@ private fun List<CatalogueCard>.ordered(order: SetOrder): List<CatalogueCard> = 
 
 /** Commonest first. A rarity not in the list goes after the ones that are. */
 private val rarities = listOf(
-    "Common", "Uncommon", "Rare", "Holo Rare", "Promo", "Classic Collection", "Double Rare", "Holo Rare V",
-    "Holo Rare VMAX", "Holo Rare VSTAR", "ACE SPEC Rare", "Radiant Rare", "Amazing Rare", "Shiny Rare", "Shiny Rare V",
+    "Common", "Uncommon", "Rare", "Holo Rare", "Promo", "Classic Collection", "Holo Rare LV.X", "Holo Rare Prime",
+    "Holo Rare LEGEND", "Double Rare", "Holo Rare V", "Holo Rare VMAX", "Holo Rare VSTAR", "ACE SPEC Rare", "Radiant Rare", "Amazing Rare", "Shiny Rare", "Shiny Rare V",
     "Shiny Rare VMAX", "Ultra Rare", "Full Art Trainer", "Illustration Rare", "Shiny Ultra Rare", "Pikachu Rare",
     "Special Illustration Rare", "Black White Rare", "Futuristic Rare", "Mega Attack Rare", "Secret Rare", "Hyper Rare",
     "Mega Hyper Rare", "RGB Rare",

@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.catalogue
 
+import com.pixel.pokecollect.data.rarityRank
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,6 +23,14 @@ class CatalogueFilesTest {
             val kinds = versions.filter { it.setId == set.id }.groupingBy { it.kind }.eachCount()
             assertEquals(set.totals, kinds, "${set.id}'s totals by kind")
         }
+    }
+
+    @Test
+    fun everyRarityHasARank() {
+        // The set screen's rarity orders put a rarity they don't know last, so a new one needs a place.
+        val unranked = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+            .mapNotNull { it.rarity }.toSet().filter { rarityRank(it) == rarityRank(null) }
+        assertEquals(emptyList(), unranked)
     }
 
     @Test
@@ -133,6 +142,45 @@ class CatalogueFilesTest {
         assertTrue(lettered.all { card -> card.versions.map { it.kind } == listOf("holo") && card.rarity == "Holo Rare" })
         // Supreme Victors 15 Arcanine G: its pack reverse, not TCGdex's League foil.
         assertEquals(listOf("pl3-15:normal", "pl3-15:reverse"), cards("pl3").single { it.number == "15" }.versions.map { it.id })
+    }
+
+    @Test
+    fun heartGoldSoulSilversLetteredAndWordNumbers() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+
+        assertEquals("1/123", cards("hgss1").first().printedNumber)
+        assertEquals("HGSS01", cards("hgssp").first().printedNumber)
+        // The Alph Lithographs: after the numbered cards, printed as a word, one holo each, a secret rare.
+        val lithographs = listOf("hgss1" to "ONE", "hgss2" to "TWO", "hgss3" to "THREE", "hgss4" to "FOUR").map { (setId, word) ->
+            cards(setId).last().also { assertEquals(word, it.number) }
+        }
+        assertTrue(lithographs.all { it.printedNumber == it.number && it.rarity == "Secret Rare" })
+        assertTrue(lithographs.all { card -> card.versions.map { it.kind } == listOf("holo") })
+        // Call of Legends: SL1-SL11 after 95, printed as they are.
+        val legends = cards("col1")
+        assertEquals(listOf("95") + (1..11).map { "SL$it" }, legends.takeLast(12).map { it.number })
+        assertEquals("SL1", legends.single { it.number == "SL1" }.printedNumber)
+    }
+
+    @Test
+    fun heartGoldSoulSilverFixes() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun versions(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.id }
+
+        // Arcanine: holo from packs, its non-holo from the Ember Spark theme deck (Bulbapedia).
+        assertEquals(listOf("hgss1-1:holo", "hgss1-1:reverse"), versions("hgss1", "1"))
+        // Pokémon Circulator and Ruins of Alph: the pack reverses TCGdex is missing.
+        assertEquals(listOf("hgss2-81:normal", "hgss2-81:reverse"), versions("hgss2", "81"))
+        assertEquals(listOf("hgss3-76:normal", "hgss3-76:reverse"), versions("hgss3", "76"))
+        // Primes and LEGENDs: one holo, no reverse.
+        val triumphant = cards("hgss4")
+        assertEquals(listOf("hgss4-96:holo"), versions("hgss4", "96"))
+        assertEquals("Holo Rare Prime", triumphant.single { it.number == "96" }.rarity)
+        assertEquals("Holo Rare LEGEND", triumphant.single { it.number == "99" }.rarity)
+        // Call of Legends' misspelled Phanpy is an error print: only the corrected card counts.
+        assertEquals(listOf("col1-66:normal", "col1-66:reverse"), versions("col1", "66"))
+        // Latias and Latios promos: a cosmos and a cracked ice print each.
+        assertEquals(listOf("hgssp-HGSS10:holo-cosmos", "hgssp-HGSS10:holo-cracked-ice"), versions("hgssp", "HGSS10").sorted())
     }
 
     @Test
