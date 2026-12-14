@@ -46,6 +46,24 @@ class SetViewTest {
     }
 
     @Test
+    fun aquapolisLetteredAndHoloNumbersAreInTheMainSet() {
+        // 50a/147 and H1/H32 print within a total; 148-150/147 are the secret rares (Bulbapedia).
+        val aquapolis = sections(set("ecard2"), cards("ecard2")).associate { it.title to it.cards }
+        assertEquals(listOf("148", "149", "150"), aquapolis.getValue("Secret rares").map { it.number })
+        val main = aquapolis.getValue("Main set").map { it.number }
+        assertEquals(183, main.size)
+        assertTrue("50a" in main && "H01" in main)
+        assertEquals(listOf("49", "50a", "50b", "51"), main.subList(main.indexOf("49"), main.indexOf("49") + 4))
+        assertEquals("H01", main[main.indexOf("147") + 1], "the H holos come after the numbered cards")
+
+        fun find(query: String) = sections(set("ecard2"), cards("ecard2"), query = query).single().cards.map { it.number }
+        assertEquals(listOf("50a", "50b"), find("50"))
+        assertEquals(listOf("50a"), find("50a"))
+        assertEquals(listOf("H01") + (10..19).map { "H$it" }, find("h1"), "as TG1 finds TG01 and TG10-TG19 while typed")
+        assertEquals(listOf("H01"), find("h01"))
+    }
+
+    @Test
     fun theMainSetSecretRaresAndSubsetsAreSections() {
         val bySection = sections(brilliantStars, brilliantStarsCards, subsets = listOf(set("swsh9tg"))).associate { it.title to it.cards.size }
         assertEquals(mapOf<String?, Int>("Main set" to 172, "Secret rares" to 14, "Trainer Gallery" to 30), bySection)

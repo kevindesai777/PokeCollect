@@ -146,6 +146,15 @@ private fun CatalogueCard.isSecret(set: CardSet): Boolean {
     if (set.printedTotal <= 0) return false
     // Printed without a number (Sun & Moon's 2017 basic Energies): TCGdex numbers them after the set's own.
     if (printedNumber == null && number.all(Char::isDigit)) return false
+    // Printed against a total of its own kind: Aquapolis's 50a/147 and holo H1/H32 are in the set, 150/147 isn't.
+    val printed = printedNumber?.split('/')
+    if (printed?.size == 2) {
+        val (n, total) = printed
+        val prefix = n.takeWhile { !it.isDigit() }
+        val digits = n.drop(prefix.length).takeWhile(Char::isDigit).toIntOrNull()
+        val totalDigits = total.removePrefix(prefix).toIntOrNull()
+        if (digits != null && totalDigits != null) return digits > totalDigits
+    }
     val n = number.toIntOrNull() ?: return true
     return n > set.printedTotal
 }
@@ -158,7 +167,9 @@ private fun CatalogueCard.matches(query: String): Boolean {
     val trimmed = query.trim()
     val digits = trimmed.trimStart('0')
     if (trimmed.isNotEmpty() && trimmed.all { it.isDigit() }) {
-        return number.trimStart('0') == digits.ifEmpty { "0" } || number.dropWhile { !it.isDigit() }.trimStart('0') == digits
+        // "50" finds Aquapolis's 50a and 50b as well as TG50: the digits, without a letter on either side.
+        return number.trimStart('0') == digits.ifEmpty { "0" } ||
+            number.dropWhile { !it.isDigit() }.dropLastWhile { it.isLetter() }.trimStart('0') == digits
     }
     if (matchesLetteredNumber(trimmed)) return true
     val words = searchWords(trimmed)
