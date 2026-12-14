@@ -247,6 +247,26 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun gymCardsComeInUnlimitedAnd1stEdition() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun kinds(setId: String, number: String) = cards(setId).single { it.number == number }.versions.map { it.kind }
+
+        for (setId in listOf("gym1", "gym2")) {
+            val set = index.sets.single { it.id == setId }
+            assertEquals("gym", set.eraId)
+            assertEquals(264, set.masterCount)
+            assertTrue(cards(setId).all { card -> card.versions.map { it.kind }.last() == "1st-edition" && card.versions.size == 2 })
+        }
+        // Gym Heroes' holos are 1-19, Gym Challenge's 1-20.
+        assertEquals(listOf("holo", "1st-edition"), kinds("gym1", "19"))
+        assertEquals(listOf("normal", "1st-edition"), kinds("gym1", "20"))
+        assertEquals(listOf("holo", "1st-edition"), kinds("gym2", "20"))
+        // Giovanni's Nidoran: TCGdex lists its 1st Edition without the stamp.
+        assertEquals(listOf("normal", "1st-edition"), kinds("gym2", "75"))
+        assertEquals("75/132", cards("gym2").single { it.number == "75" }.printedNumber)
+    }
+
+    @Test
     fun legendaryCollectionHasAReverseForEveryCard() {
         val set = index.sets.single { it.id == "lc" }
         val cards = CatalogueFiles.parseSet(set, catalogueFileText("lc.json"))
