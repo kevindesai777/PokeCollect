@@ -120,6 +120,22 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun platinumsLetteredCardsAreOneHoloEach() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+
+        // Arceus: the numbered cards, then AR1-AR9, then SH10-SH12, each printed as it is.
+        val arceus = cards("pl4")
+        assertEquals(listOf("99") + (1..9).map { "AR$it" } + (10..12).map { "SH$it" }, arceus.takeLast(13).map { it.number })
+        assertEquals("AR1", arceus.single { it.number == "AR1" }.printedNumber)
+        // The shinies and Rising Rivals' Rotom cards: one holo each, not TCGdex's reverse (older-eras.md, section 9).
+        val lettered = listOf("pl1", "pl2", "pl3", "pl4").flatMap { cards(it) }.filter { it.number.first().isLetter() }
+        assertEquals(24, lettered.size)
+        assertTrue(lettered.all { card -> card.versions.map { it.kind } == listOf("holo") && card.rarity == "Holo Rare" })
+        // Supreme Victors 15 Arcanine G: its pack reverse, not TCGdex's League foil.
+        assertEquals(listOf("pl3-15:normal", "pl3-15:reverse"), cards("pl3").single { it.number == "15" }.versions.map { it.id })
+    }
+
+    @Test
     fun theRadiantCollectionIsOneHoloEach() {
         // Moved out of Legendary Treasures into TCGdex's own `rc` set, with the IDs TCGdex will give them; TCGdex's
         // reverses for 11 of them aren't real (older-eras.md, section 7).
