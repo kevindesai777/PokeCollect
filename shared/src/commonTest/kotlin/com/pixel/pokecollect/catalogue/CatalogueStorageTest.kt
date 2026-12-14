@@ -64,7 +64,7 @@ abstract class CatalogueStorageTest {
     fun theRepositoryReadsSetsCardsAndVersions() = runTest {
         val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
 
-        assertEquals(listOf("ex", "dp", "pl", "hgss", "bw", "xy", "sm", "swsh", "sv", "me"), repository.eras().map { it.id })
+        assertEquals(listOf("ex", "pop", "dp", "pl", "hgss", "bw", "xy", "sm", "swsh", "sv", "me"), repository.eras().map { it.id })
         assertEquals(index.sets.size, repository.sets().size)
         assertEquals(
             mapOf("normal" to 79, "holo" to 101, "reverse" to 100, "reverse-pokeball" to 100, "reverse-masterball" to 67),
