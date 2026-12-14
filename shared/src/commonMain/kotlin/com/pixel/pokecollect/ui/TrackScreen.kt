@@ -84,7 +84,7 @@ fun PickSetScreen(
                         Column(Modifier.weight(1f)) {
                             Text(era.era.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "${era.years} · ${era.sets.size} sets",
+                                "${era.years} · ${era.sets.size} ${if (era.sets.size == 1) "set" else "sets"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LocalMutedContentColor.current,
                             )
