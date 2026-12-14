@@ -295,7 +295,7 @@ class CatalogueFilesTest {
         assertEquals(listOf("holo-cosmos", "holo-cracked-ice"), versions("BW13"))
         assertEquals(listOf("normal", "holo-cosmos"), versions("BW33"))
         assertEquals(listOf("reverse"), versions("BW39"))
-        assertEquals(listOf("holo+pre-release"), versions("BW40"))
+        assertEquals(listOf("holo"), versions("BW40"), "a prerelease-only promo is plain holo")
         assertEquals(listOf("holo-mirror"), versions("BW100"))
     }
 
