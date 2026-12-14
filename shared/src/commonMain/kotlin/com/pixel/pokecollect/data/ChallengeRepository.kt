@@ -43,7 +43,8 @@ class ChallengeRepository(
         val before = dao.forSet(setId)
         val id = dao.setChallenge(setId, level, switchedOff, createdAt = now())
         if (before == null || before.removedFromHomeAt != null) {
-            analytics.track(AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, setId, level, returning = before != null))
+            val editionsOff = switchedOffAt(level, switchedOff).count { it in EditionKinds }
+            analytics.track(AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, setId, level, returning = before != null, editionsOff = editionsOff))
         }
         return id
     }
@@ -82,8 +83,13 @@ class ChallengeRepository(
         val setId = before.setId ?: return
         val levelBefore = before.level ?: ChallengeLevel.Set
         if (levelBefore != level || before.countedOff != after.countedOff) {
-            val (patterns, subsets) = after.countedOff.partition { it.startsWith("reverse-") }
-            analytics.track(AnalyticsEvent.ChallengeChanged(setId, levelBefore, level, patternsOff = patterns.size, subsetsOff = subsets.size))
+            val (editions, rest) = after.countedOff.partition { it in EditionKinds }
+            val (patterns, subsets) = rest.partition { it.startsWith("reverse-") }
+            analytics.track(
+                AnalyticsEvent.ChallengeChanged(
+                    setId, levelBefore, level, patternsOff = patterns.size, subsetsOff = subsets.size, editionsOff = editions.size,
+                ),
+            )
         }
     }
 

@@ -7,10 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixel.pokecollect.designsystem.theme.PokeColors
@@ -89,11 +89,17 @@ enum class SleeveFoil {
 
     /** Peelable Ditto: waves. */
     Ditto,
+
+    /** 1st Edition (Base to Neo): rings with a stroke in each, like the edition's stamp. */
+    FirstEdition,
+
+    /** Shadowless (Base Set): rows of dashes, offset row by row. */
+    Shadowless,
 }
 
 /** How big a [PokeCollectVersionSleeve] is. */
 enum class SleeveSize {
-    /** 28 × 39 dp with its label under it, in a 46 dp column: a set's card row. */
+    /** 28 × 39 dp with its label under it, in a column 46 dp wide or as wide as the label: a set's card row. */
     Medium,
 
     /** 14 × 20 dp, no label: a binder tile's marks, under the card. */
@@ -102,7 +108,9 @@ enum class SleeveSize {
 
 /**
  * One version of a card as a small card sleeve: its [foil]'s pattern, and its [label] under it in
- * mono ("Normal", "Reverse", "Poké"). The label is shown as given, shrunk to fit its column.
+ * mono ("Normal", "Reverse", "Shadowless"). Every label is one size ([SleeveLabelSize]), so the
+ * labels in a row share a baseline; a label wider than the sleeve's column widens the column
+ * rather than shrinking, with the sleeve centred over it.
  *
  * - [ticked]: filled with the tick box's green, the pattern in ink over it, an ink border, a small
  *   offset shadow and a check.
@@ -136,7 +144,7 @@ fun PokeCollectVersionSleeve(
     }
     val unlabelled = if (spec.showsLabel) Modifier else Modifier.semantics { contentDescription = label }
     Column(
-        modifier.then(behaviour).then(unlabelled).width(spec.column),
+        modifier.then(behaviour).then(unlabelled).widthIn(min = spec.column),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -153,13 +161,14 @@ fun PokeCollectVersionSleeve(
                 label,
                 style = TextStyle(
                     fontFamily = monoFontFamily(),
+                    fontSize = SleeveLabelSize,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     color = if (ticked) PokeColors.OnSurface else PokeColors.OnSurfaceVariant,
                     shadow = LocalRowTextShadow.current,
                 ),
+                softWrap = false,
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
             )
         }
     }
@@ -184,6 +193,12 @@ internal val SleeveSize.spec: SleeveSpec
         // Too small for a check: green is the tick.
         SleeveSize.Small -> SleeveSpec(14.dp, 20.dp, 14.dp, 1.5.dp, 2.5.dp, 1.5.dp, 3.5.dp, showsLabel = false, showsCheck = false)
     }
+
+/**
+ * The size of every sleeve's label. One size, never shrunk to fit: labels shrunk one by one sat
+ * at different sizes and heights in a row ("Unlim." at 11 sp beside "No shadow" at 8).
+ */
+internal val SleeveLabelSize: TextUnit = 11.sp
 
 /** The gap between sleeves in a row. */
 internal val SleeveGap = 6.dp
@@ -301,6 +316,18 @@ internal fun foilMarks(foil: SleeveFoil, size: Size, step: Float): List<FoilMark
         }
         SleeveFoil.Ditto -> along(h).map { y ->
             FoilMark.Trace((0..(w / 1f).toInt() + 1).map { x -> Offset(x.toFloat(), y + sin(x / step * PI.toFloat()) * step * 0.22f) })
+        }
+        SleeveFoil.FirstEdition -> along(h).flatMapIndexed { row, y ->
+            // Every other row shifts by half a step, so the stamps don't line up into columns.
+            along(w + step).flatMap { x ->
+                val c = Offset(x - if (row % 2 == 1) step / 2 else 0f, y)
+                val half = step * 0.15f
+                listOf(FoilMark.Ring(c), FoilMark.Trace(listOf(Offset(c.x, c.y - half), Offset(c.x, c.y + half))))
+            }
+        }
+        SleeveFoil.Shadowless -> along(h).flatMapIndexed { row, y ->
+            val shift = if (row % 2 == 1) step / 2 else 0f
+            along(w + step).map { x -> FoilMark.Trace(listOf(Offset(x - shift - step * 0.25f, y), Offset(x - shift + step * 0.25f, y))) }
         }
     }
 }

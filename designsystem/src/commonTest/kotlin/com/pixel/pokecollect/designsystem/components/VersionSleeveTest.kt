@@ -25,6 +25,20 @@ class VersionSleeveTest {
     }
 
     @Test
+    fun theLongestLabelsWidenTheirColumnsAndStillFitOnOneLineOnA360DpPhone() {
+        // JetBrains Mono: every character is 0.6 em wide. A label wider than the 46 dp column widens it.
+        fun row(vararg labels: String) =
+            labels.sumOf { maxOf(medium.column.value, it.length * 0.6f * SleeveLabelSize.value).toDouble() }.toFloat() +
+                (labels.size - 1) * SleeveGap.value
+        val textColumn = 228f
+        // Prismatic Evolutions, the most versions on a card.
+        assertTrue(row("Normal", "Reverse", "Poké", "Master") <= textColumn)
+        // Base Set: the card's own print and both editions.
+        assertEquals(66f, "Shadowless".length * 0.6f * SleeveLabelSize.value, absoluteTolerance = 0.01f)
+        assertTrue(row("Unlim.", "Shadowless", "1st Ed") <= textColumn)
+    }
+
+    @Test
     fun sleevesAreCardShaped() {
         for (size in SleeveSize.entries) {
             val spec = size.spec

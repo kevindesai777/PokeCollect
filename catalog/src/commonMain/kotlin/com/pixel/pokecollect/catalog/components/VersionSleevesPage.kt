@@ -46,6 +46,8 @@ private val foils = listOf(
     Triple(SleeveFoil.QuickBall, "Quick", "reverse-quickball"),
     Triple(SleeveFoil.TeamRocket, "Rocket", "reverse-team-rocket"),
     Triple(SleeveFoil.Ditto, "Ditto", "reverse-peelable-ditto"),
+    Triple(SleeveFoil.FirstEdition, "1st Ed", "1st-edition"),
+    Triple(SleeveFoil.Shadowless, "Shadowless", "shadowless"),
 )
 
 @Composable
@@ -103,6 +105,26 @@ internal fun VersionSleevesPage() {
                 number = "001/131",
                 rarity = "Common",
                 type = "grass",
+                versions = labels.indices.map { i -> VersionTick(labels[i], kinds[i], ticked[i]) { ticked[i] = it } },
+                onClick = {},
+            )
+        }
+    }
+    Section(
+        "A longer label",
+        "Labels are one size, 11 sp, never shrunk, so a row's labels share a baseline. A label wider than " +
+            "46 dp widens its column, with the sleeve centred over it: Shadowless takes 66 dp. Base Set's " +
+            "three versions, at the same 328 dp.",
+    ) {
+        val ticked = remember { mutableStateListOf(true, true, false) }
+        val labels = listOf("Unlim.", "Shadowless", "1st Ed")
+        val kinds = listOf(SleeveFoil.Holo, SleeveFoil.Shadowless, SleeveFoil.FirstEdition)
+        Box(Modifier.width(328.dp)) {
+            PokeCollectCardRow(
+                name = "Alakazam",
+                number = "1/102",
+                rarity = "Holo Rare",
+                type = "psychic",
                 versions = labels.indices.map { i -> VersionTick(labels[i], kinds[i], ticked[i]) { ticked[i] = it } },
                 onClick = {},
             )

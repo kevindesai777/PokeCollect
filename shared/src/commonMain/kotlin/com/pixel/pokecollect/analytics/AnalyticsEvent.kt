@@ -11,14 +11,24 @@ sealed interface AnalyticsEvent {
     val name: String
     val properties: Map<String, Any>
 
-    /** A challenge goes on home: created, or [returning] after Remove from home. */
-    data class ChallengeStarted(val kind: ChallengeKind, val setId: String?, val level: ChallengeLevel?, val returning: Boolean) : AnalyticsEvent {
+    /**
+     * A challenge goes on home: created, or [returning] after Remove from home. A set's [editionsOff] counts the
+     * editions (1st Edition, Shadowless) it leaves out at its level; null for the Dex Challenge.
+     */
+    data class ChallengeStarted(
+        val kind: ChallengeKind,
+        val setId: String?,
+        val level: ChallengeLevel?,
+        val returning: Boolean,
+        val editionsOff: Int? = null,
+    ) : AnalyticsEvent {
         override val name = "challenge_started"
         override val properties = buildMap {
             put("kind", kind.value())
             setId?.let { put("set_id", it) }
             level?.let { put("level", it.value()) }
             put("returning", returning)
+            editionsOff?.let { put("editions_off", it) }
         }
     }
 
@@ -37,10 +47,16 @@ sealed interface AnalyticsEvent {
 
     /**
      * A tracked set's level step saved with a change: the level it had and has, and how many pattern
-     * reverses and subsets it now leaves out (counts only, as they count at [level]).
+     * reverses, editions and subsets it now leaves out (counts only, as they count at [level]).
      */
-    data class ChallengeChanged(val setId: String, val levelBefore: ChallengeLevel, val level: ChallengeLevel, val patternsOff: Int, val subsetsOff: Int) :
-        AnalyticsEvent {
+    data class ChallengeChanged(
+        val setId: String,
+        val levelBefore: ChallengeLevel,
+        val level: ChallengeLevel,
+        val patternsOff: Int,
+        val subsetsOff: Int,
+        val editionsOff: Int = 0,
+    ) : AnalyticsEvent {
         override val name = "challenge_changed"
         override val properties = mapOf(
             "kind" to ChallengeKind.Set.value(),
@@ -49,6 +65,7 @@ sealed interface AnalyticsEvent {
             "level" to level.value(),
             "patterns_off" to patternsOff,
             "subsets_off" to subsetsOff,
+            "editions_off" to editionsOff,
         )
     }
 

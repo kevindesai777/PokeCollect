@@ -18,24 +18,31 @@ data class SetProgress(
     val byKind: List<KindProgress>,
 )
 
+/** Base to Neo's editions beside each card's Unlimited print (Kevin, 2026-12-14): a kind each, whatever the finish. */
+val EditionKinds: List<String> = listOf("shadowless", "1st-edition")
+
+/** A version kind switched at Master only: a pattern reverse ("reverse-masterball") or an edition ("1st-edition"). */
+fun isMasterSwitch(key: String): Boolean = key.startsWith("reverse-") || key in EditionKinds
+
 /**
  * What [level] leaves out of the counts, from what the person switched off (Kevin, 2026-12-10):
  * - The level decides reverse holos: Set has none, Master has them. A stored "reverse" (the switch
  *   before 2026-12-10) is ignored.
- * - Pattern reverses ("reverse-masterball") are switched at Master only; the Set level ignores them,
- *   and keeps them stored in case the person moves to Master.
+ * - Pattern reverses ("reverse-masterball") and editions ("1st-edition") are switched at Master only; the
+ *   Set level ignores them (any edition is the card there), and keeps them stored in case the person moves
+ *   to Master.
  * - Subsets ("swsh9tg") are switched at both levels.
  */
 fun switchedOffAt(level: ChallengeLevel, switchedOff: Set<String>): Set<String> =
     switchedOff.filterTo(HashSet()) { key ->
-        key != "reverse" && !(level == ChallengeLevel.Set && key.startsWith("reverse-"))
+        key != "reverse" && !(level == ChallengeLevel.Set && isMasterSwitch(key))
     }
 
 /** [switchedOffAt] for this set challenge's level. */
 val ChallengeEntity.countedOff: Set<String>
     get() = switchedOffAt(level ?: ChallengeLevel.Set, switchedOff)
 
-private val kindOrder = listOf("normal", "holo", "reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
+private val kindOrder = listOf("normal", "holo") + EditionKinds + listOf("reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
 
 /**
  * Counts [ticks] (version IDs) against a set's [versions] (its subsets' included).

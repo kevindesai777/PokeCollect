@@ -3,6 +3,7 @@ package com.pixel.pokecollect.ui
 import com.pixel.pokecollect.catalogue.CardCategory
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueVersion
+import com.pixel.pokecollect.data.EditionKinds
 import com.pixel.pokecollect.designsystem.components.SleeveFoil
 
 /** How a version kind ("reverse-pokeball") shows up: its sleeve, the sleeve's label, and its name in menus. */
@@ -21,6 +22,8 @@ internal fun kindLabel(kind: String): KindLabel = when (kind) {
     "reverse-quickball" -> KindLabel(SleeveFoil.QuickBall, "Quick", "Quick Ball reverse")
     "reverse-team-rocket" -> KindLabel(SleeveFoil.TeamRocket, "Rocket", "Team Rocket reverse")
     "reverse-peelable-ditto" -> KindLabel(SleeveFoil.Ditto, "Ditto", "Peelable Ditto reverse")
+    "1st-edition" -> KindLabel(SleeveFoil.FirstEdition, "1st Ed", "1st Edition")
+    "shadowless" -> KindLabel(SleeveFoil.Shadowless, "Shadowless", "Shadowless")
     else -> KindLabel(SleeveFoil.Plain, kind.replaceFirstChar { it.uppercase() }, kind)
 }
 
@@ -28,10 +31,14 @@ internal fun kindLabel(kind: String): KindLabel = when (kind) {
  * A version's labels on its card: its kind's, unless [onCard] (the card's versions shown) has another of the same
  * kind. Then the foil or stamp in its ID tells them apart: BW13 Minccino's two holos are "Cosmos" and "Cracked"
  * on their sleeves, "Cosmos holo" and "Cracked Ice holo" on the card page. A promo's plain holo beside its Cosmos
- * holo stays "Holo". The sleeve's pattern stays the kind's.
+ * holo stays "Holo". The sleeve's pattern stays the kind's. Beside a 1st Edition or Shadowless print, the card's
+ * own print is its "Unlimited" one.
  */
 internal fun versionLabel(version: CatalogueVersion, onCard: List<CatalogueVersion>): KindLabel {
     val label = kindLabel(version.kind)
+    if (version.kind in setOf("normal", "holo") && onCard.any { it.kind in EditionKinds }) {
+        return KindLabel(label.foil, "Unlim.", if (version.kind == "normal") "Unlimited" else "Unlimited holo")
+    }
     if (onCard.count { it.kind == version.kind } < 2) return label
     val extra = version.id.substringAfter(':').removePrefix(version.kind).trimStart('-', '+')
     if (extra.isEmpty()) return label

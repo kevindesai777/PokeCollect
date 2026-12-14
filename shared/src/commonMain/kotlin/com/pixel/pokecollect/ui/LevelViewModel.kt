@@ -9,6 +9,8 @@ import com.pixel.pokecollect.catalogue.CatalogueVersion
 import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
+import com.pixel.pokecollect.data.EditionKinds
+import com.pixel.pokecollect.data.isMasterSwitch
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.data.subsetTitle
 import com.pixel.pokecollect.data.switchedOffAt
@@ -37,7 +39,9 @@ sealed interface LevelUiState {
         val masterTotal: Int,
         /** False for a set printed without reverse holos (30th Celebration): Master can't promise them. */
         val hasReverses: Boolean,
-        /** The set's pattern reverses ("Master Ball reverses"), only while Master is chosen. */
+        /** The set's editions beside Unlimited ("Shadowless", "1st Edition"), whether switched on or not. */
+        val editions: List<String> = emptyList(),
+        /** The set's pattern reverses ("Master Ball reverses") and editions ("1st Edition"), only while Master is chosen. */
         val patterns: List<SwitchOption>,
         /** The set's subsets ("Trainer Gallery"), at either level. */
         val subsets: List<SwitchOption>,
@@ -100,6 +104,7 @@ class LevelViewModel(
             setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, switchedOffAt(ChallengeLevel.Set, off)).total,
             masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, masterOff).total,
             hasReverses = data.versions.any { it.kind.startsWith("reverse") },
+            editions = EditionKinds.filter { kind -> data.versions.any { it.kind == kind } }.map { kindLabel(it).long },
             patterns = if (level == ChallengeLevel.Master) patterns(data, off) else emptyList(),
             subsets = subsets(data, off),
             tracked = data.existing != null,
@@ -107,12 +112,18 @@ class LevelViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LevelUiState.Loading)
 
-    /** Every reverse kind but the plain one: Poké Ball, Master Ball, Energy… Counted over switched-on subsets. */
+    /**
+     * Every kind switched at Master: the editions (Shadowless, 1st Edition), then every reverse kind but the plain one
+     * (Poké Ball, Master Ball, Energy…). Counted over switched-on subsets.
+     */
     private fun patterns(data: Loaded, off: Set<String>): List<SwitchOption> {
-        val kinds = data.versions.filter { it.kind.startsWith("reverse-") && it.setId !in off }.groupingBy { it.kind }.eachCount()
-        val order = listOf("reverse-pokeball", "reverse-masterball", "reverse-energy")
+        val kinds = data.versions.filter { isMasterSwitch(it.kind) && it.setId !in off }.groupingBy { it.kind }.eachCount()
+        val order = EditionKinds + listOf("reverse-pokeball", "reverse-masterball", "reverse-energy")
         return kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
-            .map { kind -> SwitchOption(kind, kindLabel(kind).long + "s", "${kinds.getValue(kind)} versions", kind !in off) }
+            .map { kind ->
+                val label = kindLabel(kind).long.let { if (kind in EditionKinds) it else it + "s" }
+                SwitchOption(kind, label, "${kinds.getValue(kind)} versions", kind !in off)
+            }
     }
 
     private fun subsets(data: Loaded, off: Set<String>): List<SwitchOption> = data.subsets.map { subset ->
