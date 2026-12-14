@@ -208,6 +208,41 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun exReversesAreOnePerCardWhateverTcgdexCallsThem() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun card(setId: String, number: String) = cards(setId).single { it.number == number }
+        fun versions(setId: String, number: String) = card(setId, number).versions.map { it.id }
+
+        // Hidden Legends' Energy-pattern reverses and Team Rocket Returns' to Power Keepers' logo-stamped ones are the
+        // set's reverse, however TCGdex keys them.
+        assertEquals(listOf("ex5-49:normal", "ex5-49:reverse"), versions("ex5", "49"))
+        assertEquals(listOf("ex5-1:holo", "ex5-1:reverse"), versions("ex5", "1"))
+        assertEquals(listOf("ex7-15:normal", "ex7-15:reverse"), versions("ex7", "15"))
+        assertEquals(listOf("ex11-1:holo", "ex11-1:reverse"), versions("ex11", "1"))
+        assertEquals(listOf("ex11-19:normal", "ex11-19:reverse"), versions("ex11", "19"))
+        // Theme deck prints stay out: Team Rocket Returns 1's non-holo, Holon Phantoms 21's holo.
+        assertEquals(listOf("ex7-1:holo", "ex7-1:reverse"), versions("ex7", "1"))
+        assertEquals(listOf("ex13-21:normal", "ex13-21:reverse"), versions("ex13", "21"))
+        // Bulbapedia's rarities: Pokémon-ex, Gold Stars (one spelling) and secret rares.
+        assertEquals("Holo Rare ex", card("ex7", "96").rarity)
+        assertEquals("Groudon ☆", card("ex11", "111").name)
+        assertEquals("Holo Rare Star", card("ex11", "111").rarity)
+        assertEquals("Secret Rare", card("ex7", "110").rarity)
+        assertEquals("Holo Rare", card("ex13", "7").rarity, "Holon Phantoms' Flygon δ is a holo rare")
+    }
+
+    @Test
+    fun unseenForcesUnownAreASubset() {
+        val unown = index.sets.single { it.id == "exu" }
+        val cards = CatalogueFiles.parseSet(unown, catalogueFileText("exu.json"))
+
+        assertEquals("ex10", unown.parentSetId)
+        assertEquals(28, cards.size)
+        assertEquals(listOf("A/28", "Z/28", "!/28", "?/28"), listOf(0, 25, 26, 27).map { cards.sortedBy { it.sortKey }[it].printedNumber })
+        assertTrue(cards.all { card -> card.versions.map { it.kind } == listOf("holo") })
+    }
+
+    @Test
     fun hiddenFatesShinyVaultAndSunMoonPromos() {
         fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
         val vault = cards("sma")

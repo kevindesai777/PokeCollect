@@ -87,6 +87,7 @@ internal fun subtypeLabel(card: CatalogueCard): String? = when (card.subtype) {
     "tool" -> "Pokémon Tool"
     "stadium" -> "Stadium"
     "technical-machine" -> "Technical Machine"
+    "rockets-secret-machine" -> "Rocket's Secret Machine"
     "basic" -> "Basic Energy"
     "special" -> "Special Energy"
     else -> card.subtype.replaceFirstChar { it.uppercase() }
