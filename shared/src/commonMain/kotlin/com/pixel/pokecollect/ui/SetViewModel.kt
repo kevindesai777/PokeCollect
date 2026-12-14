@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CardList
 import com.pixel.pokecollect.analytics.CatchSource
 import com.pixel.pokecollect.analytics.SetLayout
 import com.pixel.pokecollect.data.ChallengeKind
@@ -291,6 +292,12 @@ class SetViewModel(
     fun cardOpened(fromBinder: Boolean) {
         val ready = uiState.value as? SetUiState.Ready ?: return
         analytics.track(AnalyticsEvent.CardPageOpened(layout(fromBinder), ready.setId, ready.level))
+    }
+
+    /** The back-to-top button, in the list or the binder. */
+    fun backToTop(binder: Boolean) {
+        val ready = uiState.value as? SetUiState.Ready ?: return
+        analytics.track(AnalyticsEvent.BackToTopUsed(if (binder) CardList.SetBinder else CardList.SetList, ready.setId))
     }
 
     private fun layout(binder: Boolean) = if (binder) SetLayout.Binder else SetLayout.List

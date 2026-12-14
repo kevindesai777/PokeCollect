@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CardList
 import com.pixel.pokecollect.analytics.CatchSource
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.CardOrder
@@ -103,6 +104,10 @@ class CollectionViewModel(private val repository: CollectionRepository, private 
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + pokemonId) }
         viewModelScope.launch { repository.setCaught(pokemonId, caught) }
         if (caught) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Dex, CatchSource.List, count = 1))
+    }
+
+    fun backToTop() {
+        analytics.track(AnalyticsEvent.BackToTopUsed(CardList.Dex))
     }
 
     private fun changeView(change: (CardView) -> CardView) {

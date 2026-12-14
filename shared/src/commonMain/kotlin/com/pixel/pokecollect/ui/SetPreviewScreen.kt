@@ -49,6 +49,8 @@ fun SetPreviewScreen(
     onOrderChange: (SetOrder) -> Unit,
     /** A card's page opened. For analytics. */
     onCardOpen: () -> Unit,
+    /** The back-to-top button was tapped. For analytics. */
+    onBackToTop: () -> Unit,
     onBack: () -> Unit,
 ) {
     var openCard by rememberSaveable { mutableStateOf<String?>(null) }
@@ -78,7 +80,7 @@ fun SetPreviewScreen(
                     columns = GridCells.Fixed(3),
                     modifier = Modifier.fillMaxSize(),
                     state = grid,
-                    contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = BackToTopRoom),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -116,6 +118,7 @@ fun SetPreviewScreen(
                 }
             }
         }
+        BackToTop(grid, binder = true, onUsed = onBackToTop, modifier = Modifier.align(Alignment.BottomCenter), listShown = shownCard == null)
     }
 }
 

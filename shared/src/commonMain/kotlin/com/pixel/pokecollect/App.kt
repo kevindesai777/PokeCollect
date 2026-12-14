@@ -324,6 +324,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onBack = if (nav.isRoot(key)) null else nav::back,
                 rootActions = nav.rootActions(key),
                 onMicShownChange = { dexMicShown = it },
+                onBackToTop = viewModel::backToTop,
             )
         }
         entry<Ask> { key ->
@@ -413,6 +414,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onQueryChange = viewModel::search,
                 onOrderChange = viewModel::setOrder,
                 onCardOpen = viewModel::cardOpened,
+                onBackToTop = viewModel::backToTop,
                 onBack = nav::back,
             )
         }
@@ -432,6 +434,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onCardTick = viewModel::setCardTicked,
                 onLayoutSwitch = viewModel::layoutSwitched,
                 onCardOpen = viewModel::cardOpened,
+                onBackToTop = viewModel::backToTop,
                 onLevel = { (state as? SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
                 onStartFresh = viewModel::startFresh,

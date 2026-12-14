@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.CardList
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -118,6 +119,10 @@ class SetPreviewViewModel(
 
     fun cardOpened() {
         cardsOpened++
+    }
+
+    fun backToTop() {
+        analytics.track(AnalyticsEvent.BackToTopUsed(CardList.SetPreview, setId))
     }
 
     /** The preview closed (Back to the Set or Master step): one event per visit. */
