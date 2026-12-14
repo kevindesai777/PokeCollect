@@ -232,6 +232,24 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun eCardPrintsFromTheEvidence() {
+        fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
+        fun card(setId: String, number: String) = cards(setId).single { it.number == number }
+
+        // Expedition's basic Energies have no reverse (TCG Collector, TCGplayer, PriceCharting); its holo rares do.
+        assertEquals(listOf("normal"), card("ecard1", "160").versions.map { it.kind })
+        assertEquals(listOf("holo", "reverse"), card("ecard1", "1").versions.map { it.kind })
+        // Aquapolis's a/b cards are two pack cards each; the H holos print their own total and have no reverse.
+        assertEquals("50a/147", card("ecard2", "50a").printedNumber)
+        assertEquals(listOf("normal", "reverse"), card("ecard2", "50b").versions.map { it.kind })
+        assertEquals("H1/H32", card("ecard2", "H01").printedNumber)
+        assertEquals(listOf("holo"), card("ecard3", "H01").versions.map { it.kind })
+        // Skyridge's secret rares: holo and reverse, Bulbapedia's Rare Holo.
+        assertEquals(listOf("holo", "reverse"), card("ecard3", "146").versions.map { it.kind })
+        assertEquals("Holo Rare", card("ecard3", "146").rarity)
+    }
+
+    @Test
     fun popPacksHadOnlyNonHolos() {
         // Every POP Series holo came in a blister, value pack, tin or collection (Bulbapedia).
         for (n in 1..9) {
