@@ -232,6 +232,20 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun legendaryCollectionHasAReverseForEveryCard() {
+        val set = index.sets.single { it.id == "lc" }
+        val cards = CatalogueFiles.parseSet(set, catalogueFileText("lc.json"))
+        fun kinds(number: String) = cards.single { it.number == number }.versions.map { it.kind }
+
+        assertEquals("lc", set.eraId)
+        assertEquals(220, set.masterCount)
+        // Charizard's non-holo is the Lava theme deck's; Exeggcute's misprint stays out.
+        assertEquals(listOf("holo", "reverse"), kinds("3"))
+        assertEquals(listOf("normal", "reverse"), kinds("75"))
+        assertEquals("1/110", cards.single { it.number == "1" }.printedNumber)
+    }
+
+    @Test
     fun eCardPrintsFromTheEvidence() {
         fun cards(setId: String) = CatalogueFiles.parseSet(index.sets.single { it.id == setId }, catalogueFileText("$setId.json"))
         fun card(setId: String, number: String) = cards(setId).single { it.number == number }
