@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.catalogue
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,6 +33,14 @@ class CatalogueLoader(
                 card.versions.mapIndexed { position, v -> VersionEntity(v.id, v.cardId, v.setId, v.kind, position) }
             },
         )
+        // Housekeeping: gives back the disk space the swap left in the WAL. A failure costs only that space, so it
+        // never fails the load.
+        try {
+            dao.truncateWal()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
         return true
     }
 }
