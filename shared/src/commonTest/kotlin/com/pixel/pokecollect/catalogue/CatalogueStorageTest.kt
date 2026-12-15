@@ -21,8 +21,16 @@ abstract class CatalogueStorageTest {
     /** A fresh catalogue.db on disk, built the way the app builds it. */
     protected abstract fun openCatalogueDatabase(): CatalogueDatabase
 
+    /** The size of catalogue.db-wal on disk (0 when there's none). */
+    protected abstract fun walBytes(): Long
+
     private val files = CatalogueSource { catalogueFileText(it) }
     private val index = CatalogueFiles.parseIndex(catalogueFileText("index.json"))
+
+    /** The same catalogue under another version, as an app update with new card data brings it. */
+    private val nextVersion = CatalogueSource { name ->
+        files.read(name).let { if (name == "index.json") it.replaceFirst(Regex("\"version\":\"[^\"]+\""), "\"version\":\"next\"") else it }
+    }
 
     private val db by lazy { openCatalogueDatabase() }
     private val dao by lazy { db.catalogueDao() }
@@ -50,14 +58,21 @@ abstract class CatalogueStorageTest {
     @Test
     fun aNewVersionReplacesEverything() = runTest {
         CatalogueLoader(dao, files).loadIfNeeded()
-        val updated = CatalogueSource { name ->
-            files.read(name).let { if (name == "index.json") it.replaceFirst(Regex("\"version\":\"[^\"]+\""), "\"version\":\"next\"") else it }
-        }
 
-        assertTrue(CatalogueLoader(dao, updated).loadIfNeeded())
+        assertTrue(CatalogueLoader(dao, nextVersion).loadIfNeeded())
         assertEquals("next", dao.version())
         assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount(), "replaced, not added")
         assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
+    }
+
+    /** A load swaps the whole catalogue through the WAL; the loader truncates it after, so the space isn't kept. */
+    @Test
+    fun aLoadLeavesTheWalEmpty() = runTest {
+        assertTrue(CatalogueLoader(dao, files).loadIfNeeded())
+        assertEquals(0L, walBytes(), "catalogue.db-wal after the first load")
+        assertTrue(CatalogueLoader(dao, nextVersion).loadIfNeeded())
+        assertEquals(0L, walBytes(), "catalogue.db-wal after an update")
+        assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount())
     }
 
     @Test
