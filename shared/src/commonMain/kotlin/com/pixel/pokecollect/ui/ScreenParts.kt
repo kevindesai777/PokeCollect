@@ -3,27 +3,42 @@ package com.pixel.pokecollect.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pixel.pokecollect.designsystem.components.CardSize
+import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.motion.SharedKey
 import com.pixel.pokecollect.designsystem.motion.sharedText
@@ -31,7 +46,11 @@ import androidx.compose.ui.graphics.takeOrElse
 import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
+import com.pixel.pokecollect.images.ImageTrouble
+import com.pixel.pokecollect.images.LocalCardImages
 import com.pixel.pokecollect.images.rememberRemoteImage
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A screen's title row. With [onBack], a back arrow first; [actions] sit at the end. A challenge that
@@ -93,6 +112,62 @@ internal fun SetLogo(url: String?, code: String?, modifier: Modifier) {
                 color = LocalMutedContentColor.current.takeOrElse { PokeColors.OnSurfaceVariant },
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/**
+ * Why card pictures aren't loading ([CardImages.trouble]), or null while they are or images are off. Drawn by
+ * [ImageTroubleNote]; the screen asks again with [RetryImagesWhileFailing]. Only once one of this screen's own
+ * pictures has failed: a set whose pictures are all on the phone says nothing, even offline (Kevin, 2026-12-16).
+ */
+@Composable
+internal fun imageTrouble(): ImageTrouble? {
+    val images = LocalCardImages.current ?: return null
+    val trouble by images.trouble.collectAsState()
+    val failures by images.failures.collectAsState()
+    val before = remember(images) { images.failures.value }
+    return trouble?.takeIf { failures > before }
+}
+
+/**
+ * While pictures fail, asks for one again every 30 s, so they come back by themselves once the server or the
+ * connection does: a placeholder already on screen asks nothing on its own. Once per screen.
+ */
+@Composable
+internal fun RetryImagesWhileFailing() {
+    val images = LocalCardImages.current ?: return
+    if (imageTrouble() == null) return
+    LaunchedEffect(images) {
+        while (true) {
+            delay(30.seconds)
+            images.retry()
+        }
+    }
+}
+
+/** The note over a set's cards while their pictures can't load (Kevin, 2026-12-16): the image server is down, or the phone is offline. */
+@Composable
+internal fun ImageTroubleNote(trouble: ImageTrouble, modifier: Modifier = Modifier) {
+    val (icon, title, body) = when (trouble) {
+        ImageTrouble.ServerDown -> Triple(Icons.Outlined.CloudOff, "The image server is down", "Card pictures load by themselves once it's back.")
+        ImageTrouble.Offline -> Triple(
+            Icons.Outlined.WifiOff,
+            "You're offline",
+            "Pictures you've seen before still show. The rest load when you're back online.",
+        )
+    }
+    PokeCollectCard(modifier, style = CardStyle.Caution, size = CardSize.Small) {
+        Row(
+            // One node, read out when it appears.
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                Text(body, style = MaterialTheme.typography.bodySmall, color = LocalMutedContentColor.current)
+            }
         }
     }
 }

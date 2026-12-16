@@ -29,7 +29,7 @@ import org.koin.dsl.module
 actual val platformModule: Module = module {
     single { buildDatabase(databaseBuilder()) }
     single { buildCatalogueDatabase(catalogueDatabaseBuilder()) }
-    single { CardImages.build(cardImagesEnabled(), PlatformContext.INSTANCE, cardImageCacheDirectory()) }
+    single { CardImages.build(cardImagesEnabled(), PlatformContext.INSTANCE, cardImageCacheDirectory(), get()) }
     single<ModelDelivery> { NothingToDeliver }
     single<SettingsStore> { UserDefaultsSettingsStore() }
     // PostHogToken and PostHogHost come from Info.plist (Config.xcconfig; the key is in the gitignored

@@ -27,7 +27,7 @@ actual val platformModule: Module = module {
     single { buildDatabase(databaseBuilder(androidContext())) }
     single { buildCatalogueDatabase(catalogueDatabaseBuilder(androidContext())) }
     // The app passes its build's switch as the "cardImages" property (off in the benchmark build).
-    single { CardImages.build(getProperty("cardImages", true), androidContext(), cardImageCacheDirectory(androidContext())) }
+    single { CardImages.build(getProperty("cardImages", true), androidContext(), cardImageCacheDirectory(androidContext()), get()) }
     single { AiPackModelDelivery(androidContext()) }
     single<ModelDelivery> { get<AiPackModelDelivery>() }
     single<LocalModel> { LiteRtLmModel(androidContext(), modelFile = get<AiPackModelDelivery>()::modelFile) }

@@ -112,6 +112,8 @@ fun SetScreen(
     var travelling by rememberSaveable { mutableStateOf<String?>(null) }
     // Opening a card from a search takes the keyboard down: it would cover the card page's versions.
     val focus = LocalFocusManager.current
+    RetryImagesWhileFailing()
+    val imageTrouble = imageTrouble()
     // Whether the list and the binder are switching (SharedSwitch's switching). A card opened meanwhile
     // opens once they're done: its keys would change while things are in flight, and the two changes
     // would cross (2026-12-09).
@@ -185,6 +187,7 @@ fun SetScreen(
         val top: LazyGridScope.(shared: Boolean) -> Unit = { shared ->
             full(0, OnSwitch.Stays) { title(shared) }
             full(1, OnSwitch.Stays) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+            if (imageTrouble != null) full(2, OnSwitch.Stays) { ImageTroubleNote(imageTrouble) }
             if (ready?.searching != true) {
                 full(2, OnSwitch.Stays) { ProgressCard(header, challenge, shared) }
                 if (ready != null) full(3, OnSwitch.Stays) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }

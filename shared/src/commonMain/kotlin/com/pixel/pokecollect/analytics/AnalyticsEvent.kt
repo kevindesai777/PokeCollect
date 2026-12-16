@@ -2,6 +2,7 @@ package com.pixel.pokecollect.analytics
 
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.images.ImageTrouble
 
 /**
  * The events the app sends (Kevin, 2026-12-11). Properties are enum values, counts and catalogue set
@@ -163,6 +164,24 @@ sealed interface AnalyticsEvent {
         }
     }
 
+    /**
+     * Card pictures stopped loading, so the screens showed their note: the image servers answered with errors
+     * (`server_down`), or none could be reached (`offline`). Once a session for each. Never which cards or sets.
+     */
+    data class CardImagesUnavailable(val reason: ImageTrouble) : AnalyticsEvent {
+        override val name = "card_images_unavailable"
+        override val properties = mapOf("reason" to reason.value())
+    }
+
+    /**
+     * TCGdex's main image server failed a picture and a backup server sent it: once a session. [mainServer]: how the
+     * main one failed, with an HTTP error or no answer at all.
+     */
+    data class ImageBackupUsed(val mainServer: MainServerFailure) : AnalyticsEvent {
+        override val name = "image_backup_used"
+        override val properties = mapOf("main_server" to mainServer.value())
+    }
+
     /** The About screen's appearance and catch-effects controls. */
     data class SettingChanged(val setting: Setting, val value: String) : AnalyticsEvent {
         override val name = "setting_changed"
@@ -184,6 +203,9 @@ enum class Setting { Theme, CatchEffects }
 
 /** How a set's cards are shown: rows, or a binder page. */
 enum class SetLayout { List, Binder }
+
+/** How TCGdex's main image server failed a picture a backup then sent. */
+enum class MainServerFailure { Error, Unreachable }
 
 /** The lists of cards with a back-to-top button. */
 enum class CardList { Dex, SetList, SetBinder, SetPreview }
