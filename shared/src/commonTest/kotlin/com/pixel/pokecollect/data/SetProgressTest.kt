@@ -228,4 +228,18 @@ class SetProgressTest {
         )
         assertEquals(245 - 12, setProgress(paldeanFates, emptySet(), Set, setOf(raritySwitch("shiny-ex"))).total)
     }
+
+    @Test
+    fun switchingAGroupOffAndOnAgainBringsItsTicksBack() {
+        // Someone tracking Evolving Skies ticks a secret rare, leaves the secret rares out, then wants them again.
+        val evolvingSkies = catalogueVersions("swsh7")
+        val ticks = setOf("swsh7-1:normal", "swsh7-215:holo")
+        val before = setProgress(evolvingSkies, ticks, Master, emptySet())
+        val off = setProgress(evolvingSkies, ticks, Master, setOf(raritySwitch("secret")))
+        assertEquals(2, before.ticked)
+        assertEquals(1, off.ticked)
+        assertEquals(before, setProgress(evolvingSkies, ticks, Master, emptySet()), "the ticks never changed, only what's counted")
+        // A switch for a group the set doesn't have changes nothing.
+        assertEquals(before, setProgress(evolvingSkies, ticks, Master, setOf(raritySwitch("gold-star"))))
+    }
 }

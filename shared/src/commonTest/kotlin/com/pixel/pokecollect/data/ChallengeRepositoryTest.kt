@@ -221,6 +221,26 @@ abstract class ChallengeRepositoryTest {
     }
 
     @Test
+    fun aSetTrackedBeforeRarityGroupsKeepsItsSwitchesAndTicks() = runTest {
+        // As 1.6 stored it: a pattern off and the old "reverse" switch, with a tick.
+        val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Master, setOf("reverse", "reverse-masterball"))
+        repository.setTicked(id, exeggcutePokeBall, ticked = true)
+
+        // The level step now adds a rarity switch beside them...
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball", raritySwitch("special-illustration")))
+        var challenge = repository.observeChallenges().first().single()
+        assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.switchedOff)
+        assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.countedOff)
+        assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
+
+        // ...and takes it off again: back to what it was.
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball"))
+        challenge = repository.observeChallenges().first().single()
+        assertEquals(setOf("reverse-masterball"), challenge.switchedOff)
+        assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
+    }
+
+    @Test
     fun switchedOffRarityGroupsAreReportedAtEitherLevel() = runTest {
         val secret = raritySwitch("secret")
         val id = repository.addSetChallenge("swsh12.5", ChallengeLevel.Set, setOf(secret))

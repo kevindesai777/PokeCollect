@@ -235,4 +235,19 @@ class SetViewTest {
         // Search doesn't find a card that isn't counted.
         assertEquals(0, sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")), query = "215").single().cards.size)
     }
+
+    @Test
+    fun tickingAtTheSetLevelNeverTouchesASwitchedOffGroup() {
+        val umbreonVmaxAlt = cards("swsh7").single { it.number == "215" }
+        val off = setOf(raritySwitch("secret"))
+        val ticked = setOf("swsh7-215:holo")
+        assertEquals(0, umbreonVmaxAlt.countedVersions(off).size)
+        assertEquals(null, umbreonVmaxAlt.ownPrint(off))
+        // The card isn't on screen while its group is off; nothing can tick or untick it.
+        assertEquals(0, umbreonVmaxAlt.setLevelTick(ticked, off, ticked = false).size)
+        assertEquals(0, umbreonVmaxAlt.setLevelTick(emptySet(), off, ticked = true).size)
+        assertEquals(null, umbreonVmaxAlt.has(ticked, ChallengeLevel.Set, off, kind = null))
+        // With the group on, it behaves like any card.
+        assertEquals(listOf("swsh7-215:holo"), umbreonVmaxAlt.setLevelTick(ticked, emptySet(), ticked = false).map { it.version.id })
+    }
 }
