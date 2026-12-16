@@ -38,9 +38,10 @@ import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 /**
- * Set or Master, each with its count, then the set's own switches (Kevin, 2026-12-10): its pattern
- * reverses while Master is chosen, and its subsets at either level. The level decides reverse holos,
- * so there's no reverse switch, and nothing is folded away. Most sets have no switches at all. Before
+ * Set or Master, each with its count, then the set's own switches (Kevin, 2026-12-10): "Set includes", its
+ * rarity groups above the regular cards, at either level (Kevin, 2026-12-16); its pattern reverses while
+ * Master is chosen; and its subsets at either level. The level decides reverse holos, so there's no
+ * reverse switch, and nothing is folded away. Older sets often have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
  * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).
  */
@@ -95,6 +96,11 @@ fun LevelScreen(
         if (ready.ownPrintTicks > 0) {
             item { OwnPrintNote(ready.ownPrintTicks) }
         }
+        if (ready.rarities.isNotEmpty()) {
+            item(key = "rarities") {
+                SwitchSection("Set includes", ready.rarities, onSwitchChange)
+            }
+        }
         if (ready.patterns.isNotEmpty()) {
             item(key = "patterns") {
                 SwitchSection("Master includes", ready.patterns, onSwitchChange)
@@ -105,7 +111,7 @@ fun LevelScreen(
                 SwitchSection("Also collect", ready.subsets, onSwitchChange)
             }
         }
-        if (ready.tracked && (ready.patterns.isNotEmpty() || ready.subsets.isNotEmpty())) {
+        if (ready.tracked && (ready.rarities.isNotEmpty() || ready.patterns.isNotEmpty() || ready.subsets.isNotEmpty())) {
             item {
                 Text(
                     "Switching something off keeps your ticks; they just aren't counted.",
@@ -139,7 +145,7 @@ fun LevelScreen(
     }
 }
 
-/** A titled group of switches: the set's patterns, or its subsets. */
+/** A titled group of switches: the set's rarity groups, its patterns, or its subsets. */
 @Composable
 private fun SwitchSection(title: String, options: List<SwitchOption>, onSwitchChange: (key: String, on: Boolean) -> Unit) {
     PokeCollectSection(title) {

@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.catalogue
 
+import com.pixel.pokecollect.data.RarityGroups
 import com.pixel.pokecollect.data.rarityRank
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +32,16 @@ class CatalogueFilesTest {
         val unranked = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
             .mapNotNull { it.rarity }.toSet().filter { rarityRank(it) == rarityRank(null) }
         assertEquals(emptyList(), unranked)
+    }
+
+    @Test
+    fun everyRarityGroupIsOneTheAppKnows() {
+        // "Set includes" lists a set's groups in RarityGroups' order, each with its own label.
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        assertEquals(RarityGroups.toSet(), cards.flatMap { it.versions }.mapNotNull { it.rarityGroup }.toSet())
+        assertTrue(cards.all { card -> card.versions.map { it.rarityGroup }.toSet().size == 1 }, "a card's versions share its group")
+        val subsets = index.sets.filter { it.kind == SetKind.Subset }.map { it.id }.toSet()
+        assertTrue(cards.filter { it.setId in subsets }.all { it.versions.first().rarityGroup == null }, "a subset is one switch already")
     }
 
     @Test

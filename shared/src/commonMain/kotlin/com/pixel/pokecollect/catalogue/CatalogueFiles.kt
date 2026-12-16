@@ -45,7 +45,7 @@ object CatalogueFiles {
                 id = cardId, setId = set.id, fromSetId = c.from, number = c.number, sortKey = c.sort, printedNumber = c.printed, name = c.name,
                 suffix = c.suffix, rarity = c.rarity, category = CardCategory.of(c.category), types = c.types,
                 subtype = c.subtype, dexIds = c.dex, illustrator = c.illustrator,
-                versions = c.versions.map { (key, kind) -> CatalogueVersion("$cardId:$key", cardId, set.id, kind) },
+                versions = c.versions.map { (key, kind) -> CatalogueVersion("$cardId:$key", cardId, set.id, kind, c.group) },
             )
         }
         check(cards.size == set.cardCount) { "${set.id}: ${cards.size} cards, the index says ${set.cardCount}" }
@@ -93,6 +93,8 @@ private class CardLine(
     val name: String,
     val suffix: String? = null,
     val rarity: String? = null,
+    /** The card's "Set includes" group; none for a regular card. */
+    val group: String? = null,
     val category: String,
     val types: List<String> = emptyList(),
     val subtype: String? = null,

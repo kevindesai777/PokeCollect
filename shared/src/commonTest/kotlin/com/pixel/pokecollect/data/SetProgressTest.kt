@@ -135,4 +135,63 @@ class SetProgressTest {
         // The Wizards promos' Entei and Pichu are reverse-only.
         assertEquals(SetReverses.OnlyPrint, setReverses(catalogueVersions("basep")))
     }
+
+    @Test
+    fun ascendedHeroesWithoutItsSpecialIllustrationRares() {
+        // "Set includes": the 217 regular cards always count; the five groups above them are switches.
+        val ascended = catalogueVersions("me02.5")
+        assertEquals(
+            listOf("illustration" to 33, "full-art" to 14, "mega-attack" to 7, "special-illustration" to 22, "secret" to 2),
+            rarityGroups(ascended),
+        )
+        fun total(level: ChallengeLevel, vararg groups: String) =
+            setProgress(ascended, emptySet(), level, switchedOffAt(level, groups.map { raritySwitch(it) }.toSet())).total
+        assertEquals(295, total(Set))
+        assertEquals(613, total(Master))
+        assertEquals(273, total(Set, "special-illustration"), "a rarity group is switched at the Set level")
+        assertEquals(591, total(Master, "special-illustration"), "and at Master: its cards have one print each")
+        assertEquals(217, total(Set, *RarityGroups.toTypedArray()), "the set as numbered, /217")
+    }
+
+    @Test
+    fun aTickInASwitchedOffRarityGroupIsKeptButNotCounted() {
+        val evolvingSkies = catalogueVersions("swsh7")
+        val umbreonVmaxAlt = setOf("swsh7-215:holo")
+        assertEquals(listOf("full-art" to 38, "secret" to 34), rarityGroups(evolvingSkies))
+        assertEquals(1, setProgress(evolvingSkies, umbreonVmaxAlt, Master, emptySet()).ticked)
+        val withoutSecrets = setProgress(evolvingSkies, umbreonVmaxAlt, Master, setOf(raritySwitch("secret")))
+        assertEquals(0, withoutSecrets.ticked)
+        assertEquals(335, withoutSecrets.total)
+        assertEquals(203, withoutSecrets.cards, "the set as numbered, /203")
+    }
+
+    @Test
+    fun rarityGroupsWhereTcgdexsRarityDoesntSayIt() {
+        fun groups(setId: String) = rarityGroups(catalogueVersions(setId))
+        fun group(setId: String, number: String) = catalogueVersions(setId).first { it.cardId == "$setId-$number" }.rarityGroup
+        // XY and Sun & Moon: "Ultra Rare" is the regular EX and GX cards too; the full arts are the block at the end.
+        assertEquals(listOf("full-art" to 12, "secret" to 5), groups("xy7"), "Ancient Origins: 84-95, then 96-100")
+        assertEquals(null, group("xy7", "7"), "the regular Sceptile-EX")
+        assertEquals("full-art", group("xy7", "84"), "its full art")
+        assertEquals(listOf("full-art" to 27, "secret" to 35), groups("sm12"))
+        assertEquals(emptyList<Pair<String, Int>>(), groups("g1"), "Generations' full arts are its Radiant Collection, a subset")
+        // A number past the set's own is a secret rare, whatever the rarity.
+        assertEquals("secret", group("base5", "83"), "Team Rocket's Dark Raichu")
+        assertEquals(listOf("shiny" to 3, "secret" to 3), groups("dp7"), "Stormfront's SH1-SH3 and its Charizard line")
+        assertEquals(listOf("secret" to 6), groups("ecard3"), "Skyridge's Crystal Pokémon, not its H holos")
+        // Older sets with nothing above their regular cards have no switch.
+        assertEquals(emptyList<Pair<String, Int>>(), groups("base1"))
+        assertEquals(listOf("shining" to 8), groups("neo4"))
+        assertEquals(listOf("gold-star" to 2), groups("ex15"))
+    }
+
+    @Test
+    fun aSubsetIsOneSwitchWithNoGroupsOfItsOwn() {
+        // Crown Zenith's Galarian Gallery has Ultra and Secret Rares; its one switch is the subset's.
+        val crownZenith = catalogueVersions("swsh12.5", "swsh12.5gg")
+        assertEquals(listOf("full-art" to 14, "secret" to 1), rarityGroups(crownZenith))
+        assertEquals(true, crownZenith.filter { it.setId == "swsh12.5gg" }.all { it.rarityGroup == null })
+        val off = setOf(raritySwitch("full-art"), raritySwitch("secret"))
+        assertEquals(230 - 15, setProgress(crownZenith, emptySet(), Set, off).total, "the gallery's 70 cards still count")
+    }
 }

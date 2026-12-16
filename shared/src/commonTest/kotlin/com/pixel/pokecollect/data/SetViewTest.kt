@@ -222,4 +222,17 @@ class SetViewTest {
         val tracked = sections(brilliantStars, brilliantStarsCards, subsets = gallery, view = SetViewOptions(order = SetOrder.RarestFirst))
         assertEquals(listOf("Main set", "Secret rares", "Trainer Gallery"), tracked.map { it.title })
     }
+
+    @Test
+    fun aSwitchedOffRarityGroupLeavesTheSetsScreen() {
+        val evolvingSkies = set("swsh7")
+        val all = sections(evolvingSkies, cards("swsh7")).associate { it.title to it.cards.size }
+        assertEquals(mapOf<String?, Int>("Main set" to 203, "Secret rares" to 34), all)
+        val withoutSecrets = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")))
+        assertEquals(203, withoutSecrets.single().cards.size, "one section, so no title")
+        val regularOnly = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret"), raritySwitch("full-art")))
+        assertEquals((1..165).map { "$it" }, regularOnly.single().cards.map { it.number })
+        // Search doesn't find a card that isn't counted.
+        assertEquals(0, sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")), query = "215").single().cards.size)
+    }
 }

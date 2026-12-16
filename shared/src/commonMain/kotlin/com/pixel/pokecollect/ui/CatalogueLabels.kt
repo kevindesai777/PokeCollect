@@ -27,6 +27,21 @@ internal fun kindLabel(kind: String): KindLabel = when (kind) {
     else -> KindLabel(SleeveFoil.Plain, kind.replaceFirstChar { it.uppercase() }, kind)
 }
 
+/** A rarity group's switch on the level step ("Set includes"). */
+internal fun rarityGroupLabel(group: String): String = when (group) {
+    "shining" -> "Shining Pokémon"
+    "gold-star" -> "Gold Stars"
+    "shiny" -> "Shiny Pokémon"
+    "pikachu" -> "Pikachu rares"
+    "illustration" -> "Illustration rares"
+    "full-art" -> "Full arts"
+    "mega-attack" -> "Mega Attack rares"
+    "special-illustration" -> "Special illustration rares"
+    "futuristic" -> "Futuristic rares"
+    "secret" -> "Secret rares"
+    else -> group.replace('-', ' ').replaceFirstChar { it.uppercase() }
+}
+
 /**
  * A version's labels on its card: its kind's, unless [onCard] (the card's versions shown) has another of the same
  * kind. Then the foil or stamp in its ID tells them apart: BW13 Minccino's two holos are "Cosmos" and "Cracked"

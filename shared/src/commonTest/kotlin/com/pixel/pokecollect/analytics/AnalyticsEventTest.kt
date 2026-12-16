@@ -49,10 +49,30 @@ class AnalyticsEventTest {
         assertEquals(
             mapOf(
                 "kind" to "set", "set_id" to "swsh12.5", "level_before" to "set", "level" to "master", "patterns_off" to 1,
-                "subsets_off" to 1, "editions_off" to 0,
+                "subsets_off" to 1, "editions_off" to 0, "rarities_off" to 0,
             ),
             event.properties,
         )
+    }
+
+    @Test
+    fun aSetSaysWhichRarityGroupsItLeavesOut() {
+        // Ascended Heroes without its special illustration and secret rares; the Dex Challenge has none to say.
+        val started = AnalyticsEvent.ChallengeStarted(
+            ChallengeKind.Set, "me02.5", ChallengeLevel.Set, returning = false, editionsOff = 0,
+            raritiesOff = listOf("special-illustration", "secret"),
+        )
+        assertEquals(2, started.properties["rarities_off"])
+        assertEquals("secret,special-illustration", started.properties["rarity_groups_off"])
+        val none = AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me02.5", ChallengeLevel.Set, returning = false, editionsOff = 0, raritiesOff = emptyList())
+        assertEquals(0, none.properties["rarities_off"])
+        assertEquals(false, "rarity_groups_off" in none.properties)
+        assertEquals(false, "rarities_off" in AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = false).properties)
+        val changed = AnalyticsEvent.ChallengeChanged(
+            "me02.5", ChallengeLevel.Set, ChallengeLevel.Set, patternsOff = 0, subsetsOff = 0, raritiesOff = listOf("secret"),
+        )
+        assertEquals(1, changed.properties["rarities_off"])
+        assertEquals("secret", changed.properties["rarity_groups_off"])
     }
 
     @Test

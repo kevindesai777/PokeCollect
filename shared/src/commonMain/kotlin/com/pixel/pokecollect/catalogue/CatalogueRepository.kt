@@ -103,7 +103,7 @@ class CatalogueRepository(
 
     /** Just the versions of [cards]: what counting needs, without the cards. */
     suspend fun versions(setId: String): List<CatalogueVersion> =
-        dao.versions(challengeSetIds(setId)).map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind) }
+        dao.versions(challengeSetIds(setId)).map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind, it.rarityGroup) }
 
     private suspend fun challengeSetIds(setId: String): List<String> = listOf(setId) + subsets(setId).map { it.id }
 }
@@ -118,7 +118,7 @@ private fun CardEntity.toCard(versions: List<VersionEntity>) = CatalogueCard(
     id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
     suffix = suffix, rarity = rarity, category = CardCategory.of(category), types = types, subtype = subtype,
     dexIds = dexIds, illustrator = illustrator,
-    versions = versions.map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind) },
+    versions = versions.map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind, it.rarityGroup) },
 )
 
 private val accents = mapOf(

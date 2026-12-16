@@ -30,7 +30,7 @@ class CatalogueLoader(
             totals = index.sets.flatMap { set -> set.totals.map { (kind, total) -> SetTotalEntity(set.id, kind, total) } },
             cards = cards.map { it.toEntity() },
             versions = cards.flatMap { card ->
-                card.versions.mapIndexed { position, v -> VersionEntity(v.id, v.cardId, v.setId, v.kind, position) }
+                card.versions.mapIndexed { position, v -> VersionEntity(v.id, v.cardId, v.setId, v.kind, position, v.rarityGroup) }
             },
         )
         // Housekeeping: gives back the disk space the swap left in the WAL. A failure costs only that space, so it
