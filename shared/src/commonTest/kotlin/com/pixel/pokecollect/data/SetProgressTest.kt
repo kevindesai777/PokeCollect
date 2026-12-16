@@ -189,9 +189,9 @@ class SetProgressTest {
     fun aSubsetIsOneSwitchWithNoGroupsOfItsOwn() {
         // Crown Zenith's Galarian Gallery has Ultra and Secret Rares; its one switch is the subset's.
         val crownZenith = catalogueVersions("swsh12.5", "swsh12.5gg")
-        assertEquals(listOf("full-art" to 14, "secret" to 1), rarityGroups(crownZenith))
+        assertEquals(listOf("full-art" to 13, "secret" to 1), rarityGroups(crownZenith), "not its second Rayquaza VMAX, 102")
         assertEquals(true, crownZenith.filter { it.setId == "swsh12.5gg" }.all { it.rarityGroup == null })
         val off = setOf(raritySwitch("full-art"), raritySwitch("secret"))
-        assertEquals(230 - 15, setProgress(crownZenith, emptySet(), Set, off).total, "the gallery's 70 cards still count")
+        assertEquals(230 - 14, setProgress(crownZenith, emptySet(), Set, off).total, "the gallery's 70 cards still count")
     }
 }
