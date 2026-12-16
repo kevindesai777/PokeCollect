@@ -1,6 +1,4 @@
-- Each challenge has a ⋯ menu: remove it from home (your progress stays, with an Undo) or start it fresh.
-- Look around the Dex Challenge first: it starts with your first card.
-- A simpler level step: the level decides whether reverse holos count.
-- 30th Celebration's RGB Mews can be switched off, like the Classic Collection.
-- Sort a set rarest first.
-- Anonymous usage stats help me improve the app. Switch them off in About.
+- Sets from every era: 165 of them, from Base Set to Mega Evolution, Black Star Promos and McDonald's collections included.
+- Base, Gym and Neo sets count 1st Edition and Shadowless prints at Master. Switch them off if you don't collect them.
+- Preview a set before you track it, rarest cards first if you like.
+- A back-to-top button on a set's list and binder pages.
