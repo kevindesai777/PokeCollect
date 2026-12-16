@@ -38,10 +38,11 @@ import com.pixel.pokecollect.designsystem.theme.LocalMutedContentColor
 import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 /**
- * Set or Master, each with its count, then the set's own switches (Kevin, 2026-12-10): "Set includes", its
- * rarity groups above the regular cards, at either level (Kevin, 2026-12-16); its pattern reverses while
- * Master is chosen; and its subsets at either level. The level decides reverse holos, so there's no
- * reverse switch, and nothing is folded away. Older sets often have no switches at all. Before
+ * Set or Master, each with its count, and the set's own switches (Kevin, 2026-12-10). Under the Set card,
+ * "Set includes": its rarity groups above the regular cards, counted at either level (Kevin, 2026-12-16).
+ * Under the Master card, its pattern reverses while Master is chosen, then its subsets at either level. The
+ * level decides reverse holos, so there's no reverse switch, and nothing is folded away. Older sets often
+ * have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
  * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).
  */
@@ -75,6 +76,13 @@ fun LevelScreen(
                 onClick = { onLevelChange(ChallengeLevel.Set) },
             )
         }
+        // Under the Set card, not after Master (Kevin, 2026-12-16): these decide which cards are the set, and
+        // Master's own switches come under Master.
+        if (ready.rarities.isNotEmpty()) {
+            item(key = "rarities") {
+                SwitchSection("Set includes", ready.rarities, onSwitchChange)
+            }
+        }
         item {
             LevelChoice(
                 "Master",
@@ -95,11 +103,6 @@ fun LevelScreen(
         }
         if (ready.ownPrintTicks > 0) {
             item { OwnPrintNote(ready.ownPrintTicks) }
-        }
-        if (ready.rarities.isNotEmpty()) {
-            item(key = "rarities") {
-                SwitchSection("Set includes", ready.rarities, onSwitchChange)
-            }
         }
         if (ready.patterns.isNotEmpty()) {
             item(key = "patterns") {
