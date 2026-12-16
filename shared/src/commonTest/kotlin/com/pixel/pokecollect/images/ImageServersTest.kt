@@ -30,19 +30,13 @@ class ImageServersTest {
 
     @Test
     fun afterTheMainServerFailsTheBackupsComeFirstForFiveMinutes() {
-        servers.loaded(fromNetwork = true, mainFailed = true)
+        servers.answered(mainFailed = true)
         assertEquals("https://assets.eu-west.tcgdex.net/en/base/base1/4/low.webp", servers.sources(url).first())
         assertEquals(url, servers.sources(url).last())
         // A backup asked first doesn't keep the main server out: it gets another go after five minutes.
         time += ImageServers.BACKUPS_FIRST_MS - 1
-        servers.loaded(fromNetwork = true, mainFailed = false)
+        servers.answered(mainFailed = false)
         time += 1
-        assertEquals(url, servers.sources(url).first())
-    }
-
-    @Test
-    fun aPictureFromTheCacheDoesntCountAsTheServerWorking() {
-        servers.loaded(fromNetwork = false, mainFailed = true)
         assertEquals(url, servers.sources(url).first())
     }
 
@@ -63,33 +57,25 @@ class ImageServersTest {
     }
 
     @Test
-    fun cachedPicturesNeitherClearNorCount() {
-        repeat(3) { servers.failed(url, ImageFailure.Unreachable) }
-        servers.loaded(fromNetwork = false, mainFailed = false)
-        assertEquals(ImageTrouble.Offline, servers.trouble)
-        assertEquals(0, servers.reloads)
-    }
-
-    @Test
-    fun aPictureFromTheNetworkClearsTroubleAndReloadsThePlaceholders() {
+    fun anAnswerClearsTroubleAndReloadsThePlaceholders() {
         repeat(3) { servers.failed(url, ImageFailure.ServerError) }
-        servers.loaded(fromNetwork = true, mainFailed = false)
+        servers.answered(mainFailed = false)
         assertNull(servers.trouble)
         assertNull(servers.lastFailed)
         assertEquals(1, servers.reloads)
         // Placeholders reload after any failure, even one too few for the note.
         servers.failed(url, ImageFailure.ServerError)
-        servers.loaded(fromNetwork = true, mainFailed = false)
+        servers.answered(mainFailed = false)
         assertEquals(2, servers.reloads)
         // Nothing failed: nothing to reload.
-        servers.loaded(fromNetwork = true, mainFailed = false)
+        servers.answered(mainFailed = false)
         assertEquals(2, servers.reloads)
     }
 
     @Test
     fun aSuccessInBetweenStartsTheCountAgain() {
         repeat(2) { servers.failed(url, ImageFailure.ServerError) }
-        servers.loaded(fromNetwork = true, mainFailed = false)
+        servers.answered(mainFailed = false)
         repeat(2) { servers.failed(url, ImageFailure.ServerError) }
         assertNull(servers.trouble)
     }

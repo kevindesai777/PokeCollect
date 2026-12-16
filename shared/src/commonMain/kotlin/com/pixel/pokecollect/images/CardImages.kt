@@ -26,6 +26,7 @@ import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.SetKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.Path
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Card images and set logos, fetched from TCGdex and cached on the phone (128 MB on disk, Kevin
@@ -41,12 +43,15 @@ import kotlin.time.Clock
  * nothing. Off in the benchmark build, so UI snapshots and store screenshots carry no card art.
  *
  * When TCGdex's image server fails a picture, a backup server is asked for the same one ([ImageServers]). When no server
- * can load them, [trouble] says why, for the screens' note (Kevin, 2026-12-16), until a picture arrives again.
+ * can load them, [trouble] says why, for the screens' note (Kevin, 2026-12-16), and [retryWhileFailing] asks again every
+ * 30 s until a server answers. Coil sits behind [ImageFetch], so the tests can play the servers.
  */
 class CardImages internal constructor(
     val enabled: Boolean,
-    private val context: PlatformContext,
-    private val loader: ImageLoader?,
+    private val fetch: ImageFetch?,
+    private val inMemory: (url: String) -> ImageBitmap?,
+    /** Offline, only the phone's cache can answer: a failure then is the connection's, never the server's. */
+    private val isOnline: () -> Boolean,
     private val analytics: Analytics,
     now: () -> Long,
 ) {
@@ -58,15 +63,9 @@ class CardImages internal constructor(
     private val servers = ImageServers(now)
     private val lock = Mutex()
 
-    /**
-     * Coil's own check (Android's ConnectivityManager; always online elsewhere). Offline, Coil asks only for a cached
-     * copy, and OkHttp answers a 504 when there's none: an HTTP error that isn't the server's (Pixel 8, 2026-12-16).
-     */
-    private val connectivity by lazy { ConnectivityChecker(context) }
-
     private val troubleNow = MutableStateFlow<ImageTrouble?>(null)
 
-    /** Why pictures aren't loading, while they aren't: null once one arrives from the network. */
+    /** Why pictures aren't loading, while they aren't: null once a server answers again. */
     val trouble: StateFlow<ImageTrouble?> = troubleNow.asStateFlow()
 
     private val failuresNow = MutableStateFlow(0)
@@ -76,24 +75,25 @@ class CardImages internal constructor(
 
     private val reloadsNow = MutableStateFlow(0)
 
-    /** Goes up when pictures load again after failing: [rememberRemoteImage]'s placeholders ask once more. */
+    /** Goes up when a server answers after pictures failed: [rememberRemoteImage]'s placeholders ask once more. */
     internal val reloads: StateFlow<Int> = reloadsNow.asStateFlow()
 
     private var backupReported = false
     private val troubleReported = mutableSetOf<ImageTrouble>()
 
     /** Already in memory: shown in the first frame, so a scrolled-back row doesn't flash its placeholder. */
-    fun cached(url: String): ImageBitmap? =
-        loader?.memoryCache?.get(MemoryCache.Key(url))?.image?.toImageBitmap()
+    fun cached(url: String): ImageBitmap? = inMemory(url)
+
+    /** The picture at [url] (always on the main server), or null while there's none. See [picture]. */
+    suspend fun load(url: String): ImageBitmap? = picture(url)?.image?.invoke()
 
     /**
-     * The picture at [url] (always on the main server), from the memory or disk cache, else from the network: the main
-     * server, then the backups (or the other way round, see [ImageServers]). Cached under [url] whichever server sent it.
+     * The picture at [url] from the phone's caches, else from the network: the main server, then the backups (or the
+     * other way round, see [ImageServers]). Offline, only the cache is asked: it's keyed by [url].
      */
-    suspend fun load(url: String): ImageBitmap? {
-        val loader = loader ?: return null
-        // Offline, only the cache can answer, and the main URL is its key: no backups to try.
-        val online = connectivity.isOnline()
+    internal suspend fun picture(url: String): Fetched.Picture? {
+        val fetch = fetch ?: return null
+        val online = isOnline()
         val sources = lock.withLock {
             if (url in missing) return null
             if (online) servers.sources(url) else listOf(url)
@@ -101,32 +101,28 @@ class CardImages internal constructor(
         var mainFailure: ImageFailure? = null
         var worst = ImageFailure.Unreachable
         for (source in sources) {
-            val request = ImageRequest.Builder(context)
-                .data(source)
-                .memoryCacheKey(url)
-                .diskCacheKey(url)
-                .size(Size.ORIGINAL)
-                .build()
-            val result = try {
-                loader.execute(request)
+            val fetched = try {
+                fetch.fetch(source, key = url)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                return null
+                Fetched.Failed(ImageFailure.Unreachable)
             }
-            when (result) {
-                is SuccessResult -> {
+            when (fetched) {
+                is Fetched.Picture -> {
                     // A cached picture says nothing about the servers: no lock while scrolling a set already seen.
-                    if (result.dataSource == DataSource.NETWORK) {
-                        record { loaded(fromNetwork = true, mainFailed = mainFailure != null) }
+                    if (fetched.fromNetwork) {
+                        record { answered(mainFailed = mainFailure != null) }
                         mainFailure?.let { reportBackup(it) }
                     }
-                    return result.image.toImageBitmap()
+                    return fetched
                 }
-                is ErrorResult -> {
-                    val failure = if (online) imageFailure(result.throwable) else ImageFailure.Unreachable
+                is Fetched.Failed -> {
+                    val failure = if (online) fetched.failure else ImageFailure.Unreachable
                     if (failure == ImageFailure.Missing) {
                         lock.withLock { missing += url }
+                        // TCGdex has no such picture, but that's an answer: the server works again.
+                        record { answered(mainFailed = mainFailure != null) }
                         return null
                     }
                     if (servers.isMain(source)) mainFailure = failure
@@ -139,9 +135,21 @@ class CardImages internal constructor(
         return null
     }
 
-    /** Asks again for the last picture no server could load. If it arrives, [trouble] clears and the placeholders reload. */
-    suspend fun retry() {
-        lock.withLock { servers.lastFailed }?.let { load(it) }
+    /** Asks again for the last picture no server could load. If a server answers, [trouble] clears and the placeholders reload. */
+    internal suspend fun retry() {
+        lock.withLock { servers.lastFailed }?.let { picture(it) }
+    }
+
+    /**
+     * While pictures fail, asks again for the last one every [RETRY_EVERY]. Returns once a server answers and [trouble]
+     * clears, by a retry or by any other picture. A screen runs it while it shows the note; leaving the screen stops it.
+     */
+    suspend fun retryWhileFailing() {
+        while (troubleNow.value != null) {
+            delay(RETRY_EVERY)
+            if (troubleNow.value == null) return
+            retry()
+        }
     }
 
     /** Applies [change], then publishes what it did, and reports a new kind of [trouble] once a session. */
@@ -164,16 +172,43 @@ class CardImages internal constructor(
 
     companion object {
         private const val DISK_CACHE_BYTES = 128L * 1024 * 1024
+        internal val RETRY_EVERY = 30.seconds
 
         fun build(enabled: Boolean, context: PlatformContext, cacheDirectory: Path, analytics: Analytics): CardImages {
             val now = { Clock.System.now().toEpochMilliseconds() }
-            if (!enabled) return CardImages(enabled = false, context, loader = null, analytics, now)
+            if (!enabled) return CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics, now)
             val loader = ImageLoader.Builder(context)
                 .components { add(KtorNetworkFetcherFactory()) }
                 .diskCache { DiskCache.Builder().directory(cacheDirectory).maxSizeBytes(DISK_CACHE_BYTES).build() }
                 .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
                 .build()
-            return CardImages(enabled = true, context, loader, analytics, now)
+            // Coil's own check: Android's ConnectivityManager, always online elsewhere. Offline, Coil asks only for a
+            // cached copy, and OkHttp answers a 504 when there's none, which looked like the server (Pixel 8, 2026-12-16).
+            val connectivity = ConnectivityChecker(context)
+            return CardImages(
+                enabled = true,
+                fetch = CoilFetch(context, loader),
+                inMemory = { url -> loader.memoryCache?.get(MemoryCache.Key(url))?.image?.toImageBitmap() },
+                isOnline = connectivity::isOnline,
+                analytics = analytics,
+                now = now,
+            )
+        }
+    }
+}
+
+/** One request through Coil: its memory cache, its disk cache, then [source]. Cached under [key] whichever server sent it. */
+private class CoilFetch(private val context: PlatformContext, private val loader: ImageLoader) : ImageFetch {
+    override suspend fun fetch(source: String, key: String): Fetched {
+        val request = ImageRequest.Builder(context)
+            .data(source)
+            .memoryCacheKey(key)
+            .diskCacheKey(key)
+            .size(Size.ORIGINAL)
+            .build()
+        return when (val result = loader.execute(request)) {
+            is SuccessResult -> Fetched.Picture(fromNetwork = result.dataSource == DataSource.NETWORK) { result.image.toImageBitmap() }
+            is ErrorResult -> Fetched.Failed(imageFailure(result.throwable))
         }
     }
 }

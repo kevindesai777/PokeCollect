@@ -49,8 +49,6 @@ import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.images.ImageTrouble
 import com.pixel.pokecollect.images.LocalCardImages
 import com.pixel.pokecollect.images.rememberRemoteImage
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * A screen's title row. With [onBack], a back arrow first; [actions] sit at the end. A challenge that
@@ -131,19 +129,15 @@ internal fun imageTrouble(): ImageTrouble? {
 }
 
 /**
- * While pictures fail, asks for one again every 30 s, so they come back by themselves once the server or the
- * connection does: a placeholder already on screen asks nothing on its own. Once per screen.
+ * While this screen's pictures fail, [CardImages.retryWhileFailing]: a picture every 30 s, so they come back by
+ * themselves once the server or the connection does (a placeholder on screen asks nothing on its own). It stops when
+ * a server answers, and when the screen goes. Once per screen.
  */
 @Composable
 internal fun RetryImagesWhileFailing() {
     val images = LocalCardImages.current ?: return
-    if (imageTrouble() == null) return
-    LaunchedEffect(images) {
-        while (true) {
-            delay(30.seconds)
-            images.retry()
-        }
-    }
+    val failing = imageTrouble() != null
+    LaunchedEffect(images, failing) { if (failing) images.retryWhileFailing() }
 }
 
 /** The note over a set's cards while their pictures can't load (Kevin, 2026-12-16): the image server is down, or the phone is offline. */

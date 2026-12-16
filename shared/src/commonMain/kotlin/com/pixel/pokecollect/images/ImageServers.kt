@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.images
 
+import androidx.compose.ui.graphics.ImageBitmap
 import coil3.network.HttpException
 
 /**
@@ -35,6 +36,19 @@ internal enum class ImageFailure {
     Unreachable,
 }
 
+/** Asks one server for one picture, cached under [key] (its main-server URL). Coil in the app; a fake server in tests. */
+internal fun interface ImageFetch {
+    suspend fun fetch(source: String, key: String): Fetched
+}
+
+/** What one server gave for one picture. */
+internal sealed interface Fetched {
+    /** The picture, [fromNetwork] or from the phone's caches. [image] makes the bitmap a screen draws. */
+    class Picture(val fromNetwork: Boolean, val image: () -> ImageBitmap) : Fetched
+
+    class Failed(val failure: ImageFailure) : Fetched
+}
+
 internal fun imageFailure(error: Throwable): ImageFailure = when {
     error is HttpException && error.response.code == 404 -> ImageFailure.Missing
     error is HttpException -> ImageFailure.ServerError
@@ -46,8 +60,8 @@ internal fun imageFailure(error: Throwable): ImageFailure = when {
  * loading of its own, so the tests drive it directly.
  * - The main server first. After it fails a picture that a backup then serves, the backups come first for
  *   [BACKUPS_FIRST_MS], so every picture doesn't wait for the main server to fail; then the main one gets another go.
- * - [trouble] after [TROUBLE_AFTER] pictures no server could load, with no picture from the network in between.
- *   Pictures from the phone's cache don't count either way: they load offline too, and prove nothing.
+ * - [trouble] after [TROUBLE_AFTER] pictures no server could load, with no answer from a server in between: a picture
+ *   from the network, or a 404. Pictures from the phone's cache don't count either way: they load offline too.
  */
 internal class ImageServers(
     private val now: () -> Long,
@@ -64,7 +78,7 @@ internal class ImageServers(
     var lastFailed: String? = null
         private set
 
-    /** Goes up when a picture arrives after others failed: the placeholders ask again. */
+    /** Goes up when a server answers after pictures failed: the placeholders ask again. */
     var reloads = 0
         private set
 
@@ -78,9 +92,11 @@ internal class ImageServers(
 
     fun isMain(source: String): Boolean = source.startsWith("$main/")
 
-    /** A picture arrived, [fromNetwork] or from the cache. [mainFailed]: the main server failed it before a backup served it. */
-    fun loaded(fromNetwork: Boolean, mainFailed: Boolean) {
-        if (!fromNetwork) return
+    /**
+     * A server answered from the network: a picture, or a 404 (no such picture, but the server works). [mainFailed]:
+     * the main server failed it before a backup answered.
+     */
+    fun answered(mainFailed: Boolean) {
         if (mainFailed) backupsFirstUntil = now() + BACKUPS_FIRST_MS
         if (failures > 0 || trouble != null) reloads++
         failures = 0
