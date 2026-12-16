@@ -56,8 +56,10 @@ fun isMasterSwitch(key: String): Boolean = key.startsWith("reverse-") || key in 
  * RARITY_GROUPS); the IDs are stored with a person's switches, so they never change.
  */
 val RarityGroups: List<String> = listOf(
-    "shining", "gold-star", "shiny", "pikachu", "illustration", "full-art", "mega-attack", "special-illustration",
-    "futuristic", "secret",
+    // The older eras' top regular cards (Kevin, 2026-12-16): vintage holo rares, Pokémon-ex, LV.X, Primes, LEGENDs.
+    "holo", "pokemon-ex", "lv-x", "prime", "legend",
+    "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art", "mega-attack",
+    "special-illustration", "futuristic", "secret",
 )
 
 private const val RARITY_SWITCH = "rarity:"

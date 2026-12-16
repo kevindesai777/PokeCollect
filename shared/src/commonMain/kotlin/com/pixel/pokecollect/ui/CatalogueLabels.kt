@@ -29,9 +29,15 @@ internal fun kindLabel(kind: String): KindLabel = when (kind) {
 
 /** A rarity group's switch on the level step ("Set includes"). */
 internal fun rarityGroupLabel(group: String): String = when (group) {
+    "holo" -> "Holo rares"
+    "pokemon-ex" -> "Pokémon-ex"
+    "lv-x" -> "Pokémon LV.X"
+    "prime" -> "Pokémon Prime"
+    "legend" -> "Pokémon LEGEND"
     "shining" -> "Shining Pokémon"
     "gold-star" -> "Gold Stars"
     "shiny" -> "Shiny Pokémon"
+    "shiny-ex" -> "Shiny Pokémon ex"
     "pikachu" -> "Pikachu rares"
     "illustration" -> "Illustration rares"
     "full-art" -> "Full arts"
