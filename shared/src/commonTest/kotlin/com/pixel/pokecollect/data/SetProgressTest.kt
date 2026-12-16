@@ -138,10 +138,10 @@ class SetProgressTest {
 
     @Test
     fun ascendedHeroesWithoutItsSpecialIllustrationRares() {
-        // "Set includes": the 217 regular cards always count; the five groups above them are switches.
+        // "Set includes": the regular cards always count; the groups above them are switches.
         val ascended = catalogueVersions("me02.5")
         assertEquals(
-            listOf("illustration" to 33, "full-art" to 14, "mega-attack" to 7, "special-illustration" to 22, "secret" to 2),
+            listOf("double-rare" to 39, "illustration" to 33, "full-art" to 14, "mega-attack" to 7, "special-illustration" to 22, "secret" to 2),
             rarityGroups(ascended),
         )
         fun total(level: ChallengeLevel, vararg groups: String) =
@@ -150,14 +150,15 @@ class SetProgressTest {
         assertEquals(613, total(Master))
         assertEquals(273, total(Set, "special-illustration"), "a rarity group is switched at the Set level")
         assertEquals(591, total(Master, "special-illustration"), "and at Master: its cards have one print each")
-        assertEquals(217, total(Set, *RarityGroups.toTypedArray()), "the set as numbered, /217")
+        assertEquals(217, total(Set, "illustration", "full-art", "mega-attack", "special-illustration", "secret"), "the set as numbered, /217")
+        assertEquals(178, total(Set, *RarityGroups.toTypedArray()), "and without its Double Rares: Common to Rare")
     }
 
     @Test
     fun aTickInASwitchedOffRarityGroupIsKeptButNotCounted() {
         val evolvingSkies = catalogueVersions("swsh7")
         val umbreonVmaxAlt = setOf("swsh7-215:holo")
-        assertEquals(listOf("full-art" to 38, "secret" to 34), rarityGroups(evolvingSkies))
+        assertEquals(listOf("pokemon-v" to 33, "full-art" to 38, "secret" to 34), rarityGroups(evolvingSkies))
         assertEquals(1, setProgress(evolvingSkies, umbreonVmaxAlt, Master, emptySet()).ticked)
         val withoutSecrets = setProgress(evolvingSkies, umbreonVmaxAlt, Master, setOf(raritySwitch("secret")))
         assertEquals(0, withoutSecrets.ticked)
@@ -170,20 +171,23 @@ class SetProgressTest {
         fun groups(setId: String) = rarityGroups(catalogueVersions(setId))
         fun group(setId: String, number: String) = catalogueVersions(setId).first { it.cardId == "$setId-$number" }.rarityGroup
         // XY and Sun & Moon: "Ultra Rare" is the regular EX and GX cards too; the full arts are the block at the end.
-        assertEquals(listOf("full-art" to 12, "secret" to 5), groups("xy7"), "Ancient Origins: 84-95, then 96-100")
-        assertEquals(null, group("xy7", "7"), "the regular Sceptile-EX")
+        assertEquals(listOf("pokemon-ex-caps" to 11, "full-art" to 12, "secret" to 5), groups("xy7"), "Ancient Origins: 84-95, then 96-100")
+        assertEquals("pokemon-ex-caps", group("xy7", "7"), "the regular Sceptile-EX")
         assertEquals("full-art", group("xy7", "84"), "its full art")
-        assertEquals(listOf("full-art" to 27, "secret" to 35), groups("sm12"))
-        assertEquals(emptyList<Pair<String, Int>>(), groups("g1"), "Generations' full arts are its Radiant Collection, a subset")
+        assertEquals(listOf("pokemon-ex-caps" to 8, "break" to 6, "full-art" to 10, "secret" to 2), groups("xy8"), "BREAKthrough")
+        assertEquals(listOf("pokemon-gx" to 16, "full-art" to 27, "secret" to 35), groups("sm12"))
+        assertEquals(listOf("pokemon-gx" to 4), groups("det1"), "Detective Pikachu's GX, whose names don't say GX")
+        assertEquals(listOf("pokemon-ex-caps" to 12), groups("g1"), "Generations' full arts are its Radiant Collection, a subset")
         // A number past the set's own is a secret rare, whatever the rarity.
         assertEquals("secret", group("base5", "83"), "Team Rocket's Dark Raichu")
         assertEquals(listOf("lv-x" to 5, "shiny" to 3, "secret" to 3), groups("dp7"), "Stormfront's SH1-SH3 and its Charizard line")
         assertEquals(listOf("holo" to 32, "secret" to 6), groups("ecard3"), "Skyridge's H holos, and its Crystal Pokémon past /144")
         assertEquals(emptyList<Pair<String, Int>>(), groups("si1"), "Southern Islands has no rarities")
         // Set by hand, where TCGdex's rarity doesn't say it (Kevin, 2026-12-16).
-        assertEquals(listOf("shining" to 6, "full-art" to 3, "secret" to 5), groups("sm3.5"), "Shining Legends' Shining Pokémon")
+        assertEquals(listOf("pokemon-gx" to 4, "shining" to 6, "full-art" to 3, "secret" to 5), groups("sm3.5"), "Shining Legends' Shining Pokémon")
         assertEquals("shining", group("sm3.5", "40"), "Shining Mew")
-        assertEquals(null, group("sm3.5", "39"), "the regular Mewtwo-GX beside it")
+        assertEquals("pokemon-gx", group("sm3.5", "39"), "the regular Mewtwo-GX beside it")
+        assertEquals("pokemon-gx", group("sm3.5", "10"), "Entei-GX, a Holo Rare in TCGdex")
         assertEquals(listOf("gold-star" to 2), groups("pop5"), "POP Series 5's Espeon and Umbreon")
     }
 
@@ -191,7 +195,7 @@ class SetProgressTest {
     fun aSubsetIsOneSwitchWithNoGroupsOfItsOwn() {
         // Crown Zenith's Galarian Gallery has Ultra and Secret Rares; its one switch is the subset's.
         val crownZenith = catalogueVersions("swsh12.5", "swsh12.5gg")
-        assertEquals(listOf("full-art" to 13, "secret" to 1), rarityGroups(crownZenith), "not its second Rayquaza VMAX, 102")
+        assertEquals(listOf("pokemon-v" to 30, "full-art" to 13, "secret" to 1), rarityGroups(crownZenith), "its second Rayquaza VMAX, 102, is a regular one")
         assertEquals(true, crownZenith.filter { it.setId == "swsh12.5gg" }.all { it.rarityGroup == null })
         val off = setOf(raritySwitch("full-art"), raritySwitch("secret"))
         assertEquals(230 - 14, setProgress(crownZenith, emptySet(), Set, off).total, "the gallery's 70 cards still count")
@@ -199,7 +203,7 @@ class SetProgressTest {
 
     @Test
     fun olderErasTopRegularCardsAreASwitch() {
-        // Kevin, 2026-12-16: each older era's top pull can be left out. From Black & White on they stay regular.
+        // Kevin, 2026-12-16: each era's top pull can be left out.
         fun groups(setId: String) = rarityGroups(catalogueVersions(setId))
         assertEquals(listOf("holo" to 16), groups("base1"))
         assertEquals(listOf("holo" to 17, "secret" to 1), groups("base5"), "Dark Raichu is a holo, and the secret rare")
@@ -207,7 +211,7 @@ class SetProgressTest {
         assertEquals(listOf("pokemon-ex" to 10, "gold-star" to 2), groups("ex15"))
         assertEquals(listOf("pokemon-ex" to 2), groups("pop1"), "POP's ex cards, set by hand")
         assertEquals(listOf("prime" to 6, "legend" to 6, "secret" to 1), groups("hgss2"))
-        assertEquals(listOf("full-art" to 8, "secret" to 6), groups("bw9"), "Plasma Freeze's Pokémon-EX are regular")
+        assertEquals(listOf("pokemon-ex-caps" to 6, "full-art" to 8, "secret" to 6), groups("bw9"), "Plasma Freeze's Pokémon-EX, \"Rare\" in TCGdex")
         // Base Set without its holos, at each level: a holo's Unlimited, Shadowless and 1st Edition prints go together.
         val baseSet = catalogueVersions("base1")
         val nonHolo = setOf(raritySwitch("holo"))
@@ -219,7 +223,7 @@ class SetProgressTest {
     fun paldeanFatesShinyPokemonExAreTheirOwnSwitch() {
         val paldeanFates = catalogueVersions("sv04.5")
         assertEquals(
-            listOf("shiny" to 120, "shiny-ex" to 12, "illustration" to 3, "full-art" to 5, "special-illustration" to 8, "secret" to 6),
+            listOf("double-rare" to 10, "shiny" to 120, "shiny-ex" to 12, "illustration" to 3, "full-art" to 5, "special-illustration" to 8, "secret" to 6),
             rarityGroups(paldeanFates),
         )
         assertEquals(245 - 12, setProgress(paldeanFates, emptySet(), Set, setOf(raritySwitch("shiny-ex"))).total)

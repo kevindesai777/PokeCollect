@@ -16,6 +16,10 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -39,7 +43,8 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 /**
  * Set or Master, each with its count, and the set's own switches (Kevin, 2026-12-10). Under the Set card,
- * "Set includes": its rarity groups above the regular cards, counted at either level (Kevin, 2026-12-16).
+ * "Set includes": its rarity groups above the regular cards, counted at either level (Kevin, 2026-12-16). It
+ * starts closed, with a line saying what's left out, so the step reads as a choice of two.
  * Under the Master card, its pattern reverses while Master is chosen, then its subsets at either level. The
  * level decides reverse holos, so there's no reverse switch, and nothing is folded away. Older sets often
  * have no switches at all. Before
@@ -77,10 +82,14 @@ fun LevelScreen(
             )
         }
         // Under the Set card, not after Master (Kevin, 2026-12-16): these decide which cards are the set, and
-        // Master's own switches come under Master.
+        // Master's own switches come under Master. Closed until opened, so the step stays a choice of two; its
+        // summary says what's left out.
         if (ready.rarities.isNotEmpty()) {
             item(key = "rarities") {
-                SwitchSection("Set includes", ready.rarities, onSwitchChange)
+                var open by rememberSaveable { mutableStateOf(false) }
+                PokeCollectSection("Set includes", ready.raritySummary, expanded = open, onExpandedChange = { open = it }) {
+                    ready.rarities.forEach { option -> SwitchRow(option, onChange = { onSwitchChange(option.key, it) }) }
+                }
             }
         }
         item {
@@ -148,7 +157,7 @@ fun LevelScreen(
     }
 }
 
-/** A titled group of switches: the set's rarity groups, its patterns, or its subsets. */
+/** A titled group of switches: the set's patterns, or its subsets. */
 @Composable
 private fun SwitchSection(title: String, options: List<SwitchOption>, onSwitchChange: (key: String, on: Boolean) -> Unit) {
     PokeCollectSection(title) {

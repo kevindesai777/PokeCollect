@@ -32,6 +32,20 @@ import kotlinx.coroutines.launch
 /** A switch on the level step: a rarity group, a pattern reverse or a subset this person may not want to count. */
 data class SwitchOption(val key: String, val label: String, val count: String, val on: Boolean)
 
+/**
+ * What a set's rarity switches are set to, shown on "Set includes" while it's closed (Kevin, 2026-12-16), so a
+ * switched-off group is never hidden: "Every card", "Left out: Secret rares", "Left out: Full arts, Secret
+ * rares", then "Left out: 3 of 5 groups".
+ */
+internal fun raritySummary(rarities: List<SwitchOption>): String {
+    val off = rarities.filter { !it.on }
+    return when {
+        off.isEmpty() -> "Every card"
+        off.size <= 2 -> "Left out: " + off.joinToString(", ") { it.label }
+        else -> "Left out: ${off.size} of ${rarities.size} groups"
+    }
+}
+
 sealed interface LevelUiState {
     data object Loading : LevelUiState
 
@@ -50,6 +64,8 @@ sealed interface LevelUiState {
         val editions: List<String> = emptyList(),
         /** The set's rarity groups above its regular cards ("Special illustration rares"), at either level. */
         val rarities: List<SwitchOption> = emptyList(),
+        /** What [rarities] are set to, for "Set includes" while it's closed: "Every card", "Left out: Secret rares". */
+        val raritySummary: String = "",
         /** The set's pattern reverses ("Master Ball reverses") and editions ("1st Edition"), only while Master is chosen. */
         val patterns: List<SwitchOption>,
         /** The set's subsets ("Trainer Gallery"), at either level. */
@@ -108,6 +124,7 @@ class LevelViewModel(
         val (level, off) = chosen ?: ((data.existing?.level ?: ChallengeLevel.Set) to (data.existing?.switchedOff ?: emptySet()))
             .also { choice.compareAndSet(null, it) }
         val masterOff = switchedOffAt(ChallengeLevel.Master, off)
+        val rarities = rarities(data, off)
         LevelUiState.Ready(
             set = data.set,
             level = level,
@@ -115,7 +132,8 @@ class LevelViewModel(
             masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, masterOff).total,
             reverses = setReverses(data.versions),
             editions = EditionKinds.filter { kind -> data.versions.any { it.kind == kind } }.map { kindLabel(it).long },
-            rarities = rarities(data, off),
+            rarities = rarities,
+            raritySummary = raritySummary(rarities),
             patterns = if (level == ChallengeLevel.Master) patterns(data, off) else emptyList(),
             subsets = subsets(data, off),
             tracked = data.existing != null,

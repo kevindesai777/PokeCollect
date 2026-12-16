@@ -92,6 +92,17 @@ internal fun CardsPage() {
                 Text("Catch animations: an effect for the card's type when you catch it.", style = MaterialTheme.typography.bodyMedium)
             }
         }
+        var open by remember { mutableStateOf(false) }
+        Specimen(
+            "Folding",
+            "title · summary · expanded",
+            "Options most people leave alone: a set's rarity switches. Closed, the summary says what they're set to. Tap the header.",
+        ) {
+            PokeCollectSection("Set includes", "Left out: Secret rares", expanded = open, onExpandedChange = { open = it }) {
+                Text("Illustration rares · 33 cards", style = MaterialTheme.typography.bodyMedium)
+                Text("Secret rares · 2 cards", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
     Section("Tappable", "With onClick, a card sinks into its shadow like a button. Tap this one.") {
         var raw by remember { mutableStateOf(false) }
