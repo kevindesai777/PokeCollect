@@ -12,7 +12,7 @@
 # (Play's limit is 500 characters). They are Play's release notes and the App Store's What's New.
 # Keys and paths come from fastlane/.env (see .env.example).
 #
-# Order: checks, one build number for both stores, tests, both builds, then both uploads, then the
+# Order: checks (the backup image servers too), one build number for both stores, tests, both builds, then both uploads, then the
 # version bump and notes are committed, tagged v<version>-<build> and pushed, then (submit:true) the
 # App Store submission, which first waits for Apple to process the build. A failure before any
 # upload puts the version files back.
@@ -43,6 +43,8 @@ lane :release do |options|
   UI.user_error!("only: takes android or ios") unless stores
 
   preflight(stores) if upload
+  # The backup image servers the app falls back on: undocumented names, so a rename is caught here, not in an outage.
+  sh(File.join(ROOT, "scripts/check_image_servers.sh"))
   originals = [GRADLE_FILE, XCCONFIG].to_h { |file| [file, File.read(file)] }
   build = (local_build_numbers + store_build_numbers(stores)).max + 1
   set_versions(version, build, stores)

@@ -2,6 +2,7 @@ package com.pixel.pokecollect.analytics
 
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.images.ImageTrouble
 import com.posthog.kmp.PostHogEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,6 +90,22 @@ class AnalyticsEventTest {
         val event = AnalyticsEvent.SetPreviewed("sv08.5", cardsOpened = 3, sortedByRarity = true)
         assertEquals("set_previewed", event.name)
         assertEquals(mapOf("set_id" to "sv08.5", "cards_opened" to 3, "sorted_by_rarity" to true), event.properties)
+    }
+
+    @Test
+    fun imageTroubleSaysOnlyWhy() {
+        val down = AnalyticsEvent.CardImagesUnavailable(ImageTrouble.ServerDown)
+        assertEquals("card_images_unavailable", down.name)
+        assertEquals(mapOf("reason" to "server_down"), down.properties)
+        assertEquals(mapOf("reason" to "offline"), AnalyticsEvent.CardImagesUnavailable(ImageTrouble.Offline).properties)
+    }
+
+    @Test
+    fun theBackupSaysHowTheMainServerFailed() {
+        val event = AnalyticsEvent.ImageBackupUsed(MainServerFailure.Error)
+        assertEquals("image_backup_used", event.name)
+        assertEquals(mapOf("main_server" to "error"), event.properties)
+        assertEquals(mapOf("main_server" to "unreachable"), AnalyticsEvent.ImageBackupUsed(MainServerFailure.Unreachable).properties)
     }
 
     @Test

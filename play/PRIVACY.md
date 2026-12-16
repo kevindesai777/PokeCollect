@@ -36,8 +36,9 @@ from the app.
 ## Card images
 
 When you open a set or a card, PokeCollect downloads the pictures of those cards from TCGdex's image
-server (`assets.tcgdex.net`). TCGdex is an open-source database of Pokémon cards; the app's card
-lists come from it too.
+server (`assets.tcgdex.net`). When that server fails, the app asks one of TCGdex's regional image
+servers for the same picture (`assets.eu-west.tcgdex.net`, then `assets.as-south.tcgdex.net`).
+TCGdex is an open-source database of Pokémon cards; the app's card lists come from it too.
 
 - Each picture is an ordinary web request, over HTTPS, for one image file. The request names the
   card picture it wants and nothing else: not your collection, not whether you have the card, not
@@ -69,6 +70,8 @@ dashboard.
   which cards), and whether it was put in rarity order;
 - the back-to-top button was tapped: in the Dex Challenge, a set's list or binder, or a set's
   preview (with the set code);
+- card pictures couldn't load: because the image server was down or the phone was offline (never
+  which cards or sets), or a backup image server sent them instead, and how the main one failed;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was

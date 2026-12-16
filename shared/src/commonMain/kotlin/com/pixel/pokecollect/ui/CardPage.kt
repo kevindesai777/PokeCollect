@@ -96,6 +96,7 @@ internal fun CardPage(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                imageTrouble()?.let { ImageTroubleNote(it, Modifier.padding(start = 16.dp, end = 20.dp, top = 8.dp)) }
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { cards[it].id }) { page ->
                     // Only the page on screen has the shared image: its neighbours are composed too.
                     CardDetails(cards[page], shared = page == pager.currentPage, onTick = onTick, onZoom = { zoomed = cards[page].id })

@@ -58,6 +58,8 @@ fun SetPreviewScreen(
     var travelling by rememberSaveable { mutableStateOf<String?>(null) }
     // Opening a card from a search takes the keyboard down, as on a set's screen.
     val focus = LocalFocusManager.current
+    RetryImagesWhileFailing()
+    val imageTrouble = imageTrouble()
     val ready = state as? SetPreviewUiState.Ready
     val cards = ready?.cards.orEmpty()
     val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
@@ -87,6 +89,7 @@ fun SetPreviewScreen(
                     full(0) { ScreenTitle(ready?.title ?: "", onBack = onBack) }
                     if (ready == null) return@LazyVerticalGrid
                     full(1) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+                    if (imageTrouble != null) full(2) { ImageTroubleNote(imageTrouble) }
                     if (!ready.searching) full(2) { PreviewHeader(ready, onOrderChange) }
                     if (cards.isEmpty()) full(3) { NoMatch(query) }
                     var order = 3
