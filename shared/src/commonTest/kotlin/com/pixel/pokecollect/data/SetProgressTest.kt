@@ -183,6 +183,11 @@ class SetProgressTest {
         assertEquals(emptyList<Pair<String, Int>>(), groups("base1"))
         assertEquals(listOf("shining" to 8), groups("neo4"))
         assertEquals(listOf("gold-star" to 2), groups("ex15"))
+        // Set by hand, where TCGdex's rarity doesn't say it (Kevin, 2026-12-16).
+        assertEquals(listOf("shining" to 6, "full-art" to 3, "secret" to 5), groups("sm3.5"), "Shining Legends' Shining Pokémon")
+        assertEquals("shining", group("sm3.5", "40"), "Shining Mew")
+        assertEquals(null, group("sm3.5", "39"), "the regular Mewtwo-GX beside it")
+        assertEquals(listOf("gold-star" to 2), groups("pop5"), "POP Series 5's Espeon and Umbreon")
     }
 
     @Test
