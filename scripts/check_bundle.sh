@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks a release bundle before it goes to Play: signed, the model in the on-demand AI pack, the card
-# catalogue, sprites and licence texts in the base, INTERNET (card images) but no AD_ID, no 32-bit libraries.
+# catalogue, sprites and licence texts in the base, the Baseline Profile, INTERNET (card images) but no AD_ID, no
+# 32-bit libraries.
 #
 #   scripts/check_bundle.sh [path/to/app.aab]   (default: the bundleRelease output)
 set -uo pipefail
@@ -53,6 +54,27 @@ done
 # INTERNET is for card images only (TCGdex's image server); AD_ID would mean an ads or analytics SDK slipped in.
 grep -q '"android.permission.INTERNET"' <<<"$manifest" && ok "INTERNET (card images)" || bad "no INTERNET permission: card images can't load"
 grep -qE '"[^"]*permission.AD_ID"' <<<"$manifest" && bad "unexpected AD_ID permission" || ok "no AD_ID permission"
+
+# The Baseline Profile (:baselineprofile generates it), for Play to install with the app: without the app's rules a fresh
+# install runs our code interpreted until the JIT catches up. The libraries' profiles alone also compile to a
+# baseline.prof of about the same size (11.6 KB against 14.3 KB, R8 having renamed our classes), so the bundle can't
+# show whether ours went in. The release build's merged profile, from before R8, can: it's read when this checks the
+# bundleRelease output, which the release lane always does.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+app_rules() { grep -c '^[HSP]*Lcom/pixel/pokecollect/' "$1" 2>/dev/null || true; }
+committed=$(app_rules "$root/androidApp/src/main/generated/baselineProfiles/baseline-prof.txt")
+merged_file="$root/androidApp/build/intermediates/merged_art_profile/release/mergeReleaseArtProfile/baseline-prof.txt"
+if (( ${committed:-0} == 0 )); then
+  bad "no Baseline Profile for the app's code (./gradlew :androidApp:generateBaselineProfile on a phone)"
+elif ! grep -q "BUNDLE-METADATA/com.android.tools.build.profiles/baseline.prof" <<<"$listing"; then
+  bad "no compiled Baseline Profile in the bundle"
+elif ! [[ "$aab" -ef "$root/androidApp/build/outputs/bundle/release/androidApp-release.aab" ]]; then
+  ok "Baseline Profile in the bundle ($committed app rules committed; not checked that this bundle has them)"
+elif merged=$(app_rules "$merged_file") && (( ${merged:-0} == committed )); then
+  ok "Baseline Profile ($merged rules for the app's own code went into this build)"
+else
+  bad "the release build's merged profile has ${merged:-no} of the $committed app rules ($merged_file; check the baselineProfile setup)"
+fi
 
 grep -qE "lib/(armeabi-v7a|x86)/" <<<"$listing" && bad "32-bit libraries in the bundle" || ok "64-bit libraries only"
 grep -q 'android:debuggable="true"' <<<"$manifest" && bad "debuggable" || ok "not debuggable"
