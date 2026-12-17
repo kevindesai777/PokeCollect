@@ -1,5 +1,7 @@
 package com.pixel.pokecollect.ui
 
+import com.pixel.pokecollect.designsystem.components.MenuChoice
+import com.pixel.pokecollect.designsystem.components.PokeCollectMenuChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,15 +35,15 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
 
 private val ListPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp)
 
-/** The two choices behind "Track something", while the Dex Challenge isn't tracked. */
+/** The choices behind "Track something": a set or an illustrator, and the Dex Challenge while it isn't tracked. */
 @Composable
-fun TrackScreen(onBack: () -> Unit, onStartDex: () -> Unit, onPickSet: () -> Unit) {
+fun TrackScreen(dexTracked: Boolean, onBack: () -> Unit, onStartDex: () -> Unit, onPickSet: () -> Unit, onPickIllustrator: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding(),
         contentPadding = ListPadding,
     ) {
         item { ScreenTitle("Track something", onBack = onBack) }
-        item { TrackChoices(dexTracked = false, onStartDex = onStartDex, onPickSet = onPickSet) }
+        item { TrackChoices(dexTracked = dexTracked, onStartDex = onStartDex, onPickSet = onPickSet, onPickIllustrator = onPickIllustrator) }
     }
 }
 
@@ -111,6 +113,66 @@ fun EraSetsScreen(state: TrackUiState, eraId: String, onPickSet: (SetRow) -> Uni
     }
 }
 
+/**
+ * Everyone cards are credited to (Kevin, 2026-12-17): most cards first, or A to Z, and a search that finds a name by
+ * the start of any of its words ("yu" finds Yuka Morii and Mori Yuu). A tracked one says so, and opens it.
+ */
+@Composable
+fun PickIllustratorScreen(
+    state: IllustratorPickUiState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOrderChange: (IllustratorPickOrder) -> Unit,
+    onPick: (IllustratorRow) -> Unit,
+    onBack: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding(),
+        contentPadding = ListPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item { ScreenTitle("Track an illustrator", onBack = onBack) }
+        item { PokeCollectTextField(query, onQueryChange, "Illustrator name", style = TextFieldStyle.Search) }
+        if (state !is IllustratorPickUiState.Ready) return@LazyColumn
+        if (!state.searching) {
+            item {
+                PokeCollectMenuChip(
+                    label = state.order.label,
+                    description = "Order",
+                    choices = IllustratorPickOrder.entries.map { order -> MenuChoice(order.label, order == state.order, { onOrderChange(order) }) },
+                )
+            }
+        } else if (state.rows.isEmpty()) {
+            item {
+                Text(
+                    "No illustrator matches “${query.trim()}”",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 16.dp, start = 4.dp),
+                )
+            }
+        }
+        items(state.rows, key = { it.illustrator.id }) { IllustratorRowCard(it, onClick = { onPick(it) }) }
+    }
+}
+
+/** An illustrator in the picker: name, cards, versions and years. A tracked one says so, and opens their challenge. */
+@Composable
+private fun IllustratorRowCard(row: IllustratorRow, onClick: () -> Unit) {
+    PokeCollectCard(size = CardSize.Small, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(row.illustrator.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.counts, style = MaterialTheme.typography.bodySmall, color = LocalMutedContentColor.current)
+            }
+            if (row.challengeId != null) {
+                PokeCollectTag("Tracking", style = TagStyle.Positive)
+            } else {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        }
+    }
+}
+
 /** A set in the picker: logo, name, code, month and counts. A tracked one says so, and opens it. */
 @Composable
 private fun SetRowCard(row: SetRow, onClick: () -> Unit) {
@@ -132,6 +194,28 @@ private fun SetRowCard(row: SetRow, onClick: () -> Unit) {
             }
             if (row.challengeId != null) PokeCollectTag("Tracking", style = TagStyle.Positive)
         }
+    }
+}
+
+/**
+ * A section of a challenge's cards: "Main set · 88", or an illustrator's set with its year on a second line
+ * ("Neo Discovery", "2001 · 4 cards").
+ */
+@Composable
+internal fun SectionLabel(section: SetSectionUi, modifier: Modifier = Modifier) {
+    val count = section.cards.size
+    val subtitle = section.subtitle
+    if (subtitle == null) {
+        SectionLabel("${section.title} · $count", modifier)
+        return
+    }
+    Column(modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 2.dp)) {
+        Text(section.title.orEmpty(), style = MaterialTheme.typography.titleSmall, color = PokeColors.OnSurfaceVariant)
+        Text(
+            "$subtitle · " + if (count == 1) "1 card" else "$count cards",
+            style = MaterialTheme.typography.bodySmall,
+            color = PokeColors.OnSurfaceVariant,
+        )
     }
 }
 

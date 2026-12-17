@@ -1,6 +1,8 @@
 package com.pixel.pokecollect.data
 
 import androidx.room.useReaderConnection
+import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.analytics.RecordingAnalytics
 import com.pixel.pokecollect.catalogue.CardCategory
 import com.pixel.pokecollect.catalogue.CatalogueCard
@@ -175,7 +177,7 @@ abstract class ChallengeIndependenceTest {
         val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set, setOf("rarity:secret"))
         repository.setTicked(sugimori, duo, ticked = true)
 
-        repository.changeSet(set, ChallengeLevel.Master, setOf("rarity:full-art"))
+        repository.changeLevel(set, ChallengeLevel.Master, setOf("rarity:full-art"))
 
         val illustrator = dao.get(sugimori)!!
         assertEquals(ChallengeLevel.Set to setOf("rarity:secret"), illustrator.level to illustrator.switchedOff)
@@ -234,21 +236,57 @@ abstract class ChallengeIndependenceTest {
         assertEquals(1, setProgress(listOf(duo, duoReverse), ticks(ohmura), ChallengeLevel.Master, emptySet()).ticked)
     }
 
-    /** Until it has a screen: home, the opening screen and the set picker never see one, and nothing is reported. */
+    /** An illustrator's challenge is on home like any other, and its events say which illustrator (Kevin, 2026-12-17). */
     @Test
-    fun anIllustratorChallengeIsNotOnHomeYetAndReportsNothing() = runTest {
+    fun anIllustratorsChallengeIsOnHomeAndReportsWhichIllustrator() = runTest {
         val dex = repository.startDexChallenge()
         val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
-        analytics.events.clear()
-        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master)
+        analytics.clear()
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master, setOf("sets:promo"))
         repository.setTicked(ohmura, duo, ticked = true)
         repository.removeFromHome(ohmura)
         repository.putBackOnHome(ohmura)
         repository.clearTicks(ohmura)
 
-        assertEquals(listOf(dex, set), repository.observeChallenges().first().map { it.id })
+        assertEquals(listOf(dex, set, ohmura), repository.observeChallenges().first().map { it.id })
         assertEquals(listOf(ohmura), repository.observeIllustratorChallenges().first().map { it.id })
-        assertEquals(emptyList(), analytics.events)
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ChallengeStarted(
+                    ChallengeKind.Illustrator, null, ChallengeLevel.Master, returning = false, editionsOff = 0, raritiesOff = emptyList(),
+                    illustratorId = "yusuke-ohmura", setKindsOff = 1,
+                ),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Illustrator, null, ChallengeLevel.Master, "yusuke-ohmura"),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Illustrator, null, ChallengeLevel.Master, "yusuke-ohmura"),
+                AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Illustrator, null, ChallengeLevel.Master, "yusuke-ohmura"),
+            ),
+            analytics.events,
+        )
+    }
+
+    @Test
+    fun anIllustratorsLevelAndSwitchesAreTheirOwn() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master, setOf("rarity:secret"))
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Set)
+        repository.setTicked(set, duo, ticked = true)
+        analytics.clear()
+
+        repository.changeLevel(sugimori, ChallengeLevel.Master, setOf("sets:promo", "reverse-pokeball"))
+
+        val illustrator = dao.get(sugimori)!!
+        assertEquals(ChallengeLevel.Master to setOf("sets:promo", "reverse-pokeball"), illustrator.level to illustrator.switchedOff)
+        assertEquals(ChallengeLevel.Master to setOf("rarity:secret"), dao.get(set)!!.let { it.level to it.switchedOff })
+        assertEquals(ChallengeLevel.Set to emptySet<String>(), dao.get(ohmura)!!.let { it.level to it.switchedOff })
+        assertEquals(setOf(duo.id), ticks(set))
+        assertEquals(
+            listOf<AnalyticsEvent>(
+                AnalyticsEvent.ChallengeChanged(
+                    null, ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1, illustratorId = "ken-sugimori",
+                ),
+            ),
+            analytics.events,
+        )
     }
 
     private suspend fun storedTicks(): List<Pair<Long, String>> = db.useReaderConnection { connection ->

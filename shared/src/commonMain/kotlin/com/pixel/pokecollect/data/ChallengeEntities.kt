@@ -76,7 +76,7 @@ enum class ChallengeKind(val code: String) {
     Dex("dex"),
     Set("set"),
 
-    /** Every card one illustrator is credited for, at the Set or Master level like a set. No screen yet. */
+    /** Every card one illustrator is credited for, at the Set or Master level like a set (Kevin, 2026-12-17). */
     Illustrator("illustrator"),
 }
 

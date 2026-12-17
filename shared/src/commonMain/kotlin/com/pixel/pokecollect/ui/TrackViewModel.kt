@@ -1,5 +1,10 @@
 package com.pixel.pokecollect.ui
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.pixel.pokecollect.catalogue.searchWords
+import com.pixel.pokecollect.catalogue.IllustratorSummary
+import com.pixel.pokecollect.catalogue.Illustrator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,7 +52,71 @@ sealed interface TrackUiState {
     ) : TrackUiState
 }
 
-/** The set picker, an era's sets, and the two-choice question. */
+/** An illustrator in the picker, and their challenge's ID when they're tracked. */
+data class IllustratorRow(val illustrator: Illustrator, val cards: Int, val versions: Int, val years: String, val challengeId: Long?) {
+    /** "211 cards · 409 versions · 2001–2026". */
+    val counts: String
+        get() = listOf(
+            if (cards == 1) "1 card" else "${cards.withThousands()} cards",
+            if (versions == 1) "1 version" else "${versions.withThousands()} versions",
+            years,
+        ).joinToString(" · ")
+}
+
+/** The picker's order (Kevin, 2026-12-17): most cards first, as A to Z opens on "0313" and two Pikachu Projects. */
+enum class IllustratorPickOrder(val label: String) { MostCards("Most cards"), AToZ("A–Z") }
+
+sealed interface IllustratorPickUiState {
+    data object Loading : IllustratorPickUiState
+
+    data class Ready(val rows: List<IllustratorRow>, val order: IllustratorPickOrder, val searching: Boolean) : IllustratorPickUiState
+}
+
+/** The illustrator picker: everyone, most cards first or A to Z, and a search by any word of the name. */
+class IllustratorPickerViewModel(
+    private val catalogue: CatalogueRepository,
+    private val challenges: ChallengeRepository,
+) : ViewModel() {
+
+    /** Compose state: a text field must read back what was typed in the same frame. */
+    var query by mutableStateOf("")
+        private set
+
+    /** Not saved: each visit starts at most cards first. */
+    private val order = MutableStateFlow(IllustratorPickOrder.MostCards)
+
+    private val everyone = flow { emit(catalogue.illustratorSummaries()) }
+
+    val uiState: StateFlow<IllustratorPickUiState> =
+        combine(everyone, challenges.observeChallenges(), order, snapshotFlow { query }) { all, tracked, order, text ->
+            val tracking = tracked.mapNotNull { c -> c.illustratorId?.let { it to c.id } }.toMap()
+            val words = searchWords(text)
+            val rows = all
+                .filter { summary -> words.all { w -> searchWords(summary.illustrator.name).any { it.startsWith(w) } } }
+                .sortedWith(
+                    when (order) {
+                        IllustratorPickOrder.MostCards -> compareByDescending<IllustratorSummary> { it.cards }.thenBy { searchWords(it.illustrator.name).joinToString(" ") }
+                        // A to Z by the letters of the name: "Big Mama" Tagawa under B, Mékayu among the Ms.
+                        IllustratorPickOrder.AToZ -> compareBy<IllustratorSummary> { searchWords(it.illustrator.name).joinToString(" ") }.thenBy { it.illustrator.id }
+                    },
+                )
+                .map { s ->
+                    val years = if (s.firstYear == s.lastYear) s.firstYear else "${s.firstYear}–${s.lastYear}"
+                    IllustratorRow(s.illustrator, s.cards, s.versions, years, tracking[s.illustrator.id])
+                }
+            IllustratorPickUiState.Ready(rows, order, searching = text.isNotBlank())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IllustratorPickUiState.Loading)
+
+    fun search(text: String) {
+        query = text
+    }
+
+    fun setOrder(order: IllustratorPickOrder) {
+        this.order.value = order
+    }
+}
+
+/** The set picker, an era's sets, and the "Track something" question. */
 class TrackViewModel(
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,

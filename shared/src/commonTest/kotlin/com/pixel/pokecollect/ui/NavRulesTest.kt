@@ -33,16 +33,14 @@ class NavRulesTest {
         assertEquals(listOf(SetChallenge(2)), startRoutes(listOf(perfectOrder)))
     }
 
-    /**
-     * An illustrator challenge has no screen yet, and ChallengeRepository.observeChallenges never hands one to these
-     * rules. If one got here all the same, the app opens home: never a set's screen on a row that isn't a set.
-     */
+    /** An illustrator's challenge counts like any other (Kevin, 2026-12-17): alone, the app opens on it. */
     @Test
-    fun anIllustratorChallengeOpensNoScreenYet() {
+    fun anIllustratorsChallengeCountsInTheLaunchRule() {
         val morii = ChallengeEntity(4, ChallengeKind.Illustrator, null, ChallengeLevel.Master, emptySet(), 0, illustratorId = "yuka-morii")
-        assertEquals(Home, morii.route())
-        assertEquals(listOf(Home), startRoutes(listOf(morii)))
+        assertEquals(SetChallenge(4), morii.route())
+        assertEquals(listOf(SetChallenge(4)), startRoutes(listOf(morii)))
         assertEquals(listOf(Home), startRoutes(listOf(perfectOrder, morii)))
+        assertEquals(listOf(Home), startRoutes(listOf(dex, morii)))
     }
 
     @Test

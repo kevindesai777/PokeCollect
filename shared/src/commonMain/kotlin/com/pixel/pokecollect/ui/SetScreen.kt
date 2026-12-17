@@ -186,7 +186,10 @@ fun SetScreen(
         // The header is the same in the list and the binder, so it stays put when they switch.
         val top: LazyGridScope.(shared: Boolean) -> Unit = { shared ->
             full(0, OnSwitch.Stays) { title(shared) }
-            full(1, OnSwitch.Stays) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+            full(1, OnSwitch.Stays) {
+                // An illustrator's search finds a set's cards by the set's name too.
+                PokeCollectTextField(query, onQueryChange, if (ready?.illustratorId != null) "Name or set" else "Name or number", style = TextFieldStyle.Search)
+            }
             if (imageTrouble != null) full(2, OnSwitch.Stays) { ImageTroubleNote(imageTrouble) }
             if (ready?.searching != true) {
                 full(2, OnSwitch.Stays) { ProgressCard(header, challenge, shared) }
@@ -202,7 +205,7 @@ fun SetScreen(
                 // The first label sits under the header in both layouts (or above the screen in both), so it
                 // stays put with it; a later one is somewhere else in each.
                 val onSwitch = if (index == 0) OnSwitch.Stays else OnSwitch.Deals
-                if (section.title != null) full(order++, onSwitch) { SectionLabel("${section.title} · ${section.cards.size}") }
+                if (section.title != null) full(order++, onSwitch) { SectionLabel(section) }
                 val first = order
                 itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card -> Box(Modifier.arrival(first + i)) { cardContent(card) } }
                 order += section.cards.size
@@ -355,7 +358,7 @@ private fun SetViewChips(
         PokeCollectMenuChip(
             label = view.order.short,
             description = "Order",
-            choices = SetOrder.entries.map { order -> MenuChoice(order.long, order == view.order, { onOrderChange(order) }) },
+            choices = state.orders.map { order -> MenuChoice(order.long, order == view.order, { onOrderChange(order) }) },
             alignEnd = true,
         )
     }
@@ -369,6 +372,8 @@ internal val SetOrder.short: String
         SetOrder.NameDown -> "Z–A"
         SetOrder.CommonestFirst -> "Common ↑"
         SetOrder.RarestFirst -> "Rare ↑"
+        SetOrder.OldestFirst -> "Oldest"
+        SetOrder.NewestFirst -> "Newest"
     }
 
 internal val SetOrder.long: String
@@ -379,6 +384,8 @@ internal val SetOrder.long: String
         SetOrder.NameDown -> "Name, Z–A"
         SetOrder.CommonestFirst -> "Rarity, commonest first"
         SetOrder.RarestFirst -> "Rarity, rarest first"
+        SetOrder.OldestFirst -> "Sets, oldest first"
+        SetOrder.NewestFirst -> "Sets, newest first"
     }
 
 /**
@@ -470,7 +477,8 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, sharedKey: Shared
 @Composable
 private fun NothingHere(state: SetUiState.Ready, query: String) {
     val (title, body) = when {
-        state.searching -> "No card matches “${query.trim()}”" to "Search looks at names and numbers."
+        state.searching -> "No card matches “${query.trim()}”" to
+            if (state.illustratorId != null) "Search looks at names, numbers and sets." else "Search looks at names and numbers."
         state.view.show == SetShow.Missing -> "Nothing missing here" to "Every card in this view is ticked."
         state.view.show == SetShow.Have -> "Nothing ticked here yet" to
             if (state.level == ChallengeLevel.Set) "Tick a card to count it." else "Tick a version on a card to count it."

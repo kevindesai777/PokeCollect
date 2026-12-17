@@ -23,6 +23,49 @@ class AnalyticsEventTest {
         assertEquals(mapOf("kind" to "dex", "returning" to true), event.properties)
     }
 
+    /** An illustrator's challenge says which illustrator, as a set's says which set (Kevin, 2026-12-17). */
+    @Test
+    fun anIllustratorsChallengeCarriesItsIllustrator() {
+        assertEquals(
+            mapOf("kind" to "illustrator", "illustrator_id" to "yuka-morii", "level" to "master", "returning" to false, "editions_off" to 0, "set_kinds_off" to 1, "rarities_off" to 0),
+            AnalyticsEvent.ChallengeStarted(
+                ChallengeKind.Illustrator, null, ChallengeLevel.Master, returning = false, editionsOff = 0, raritiesOff = emptyList(),
+                illustratorId = "yuka-morii", setKindsOff = 1,
+            ).properties,
+        )
+        assertEquals(
+            mapOf("kind" to "illustrator", "illustrator_id" to "yuka-morii", "level" to "set"),
+            AnalyticsEvent.ChallengeCompleted(ChallengeKind.Illustrator, null, ChallengeLevel.Set, "yuka-morii").properties,
+        )
+        assertEquals(
+            mapOf("action" to "start_fresh", "kind" to "illustrator", "illustrator_id" to "sui", "level" to "master"),
+            AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Illustrator, null, ChallengeLevel.Master, "sui").properties,
+        )
+        assertEquals(
+            mapOf(
+                "kind" to "illustrator", "illustrator_id" to "sui", "level_before" to "set", "level" to "master", "patterns_off" to 1,
+                "set_kinds_off" to 2, "editions_off" to 0, "rarities_off" to 0,
+            ),
+            AnalyticsEvent.ChallengeChanged(null, ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 2, illustratorId = "sui").properties,
+        )
+        assertEquals(
+            mapOf("layout" to "binder", "illustrator_id" to "sui", "level" to "set"),
+            AnalyticsEvent.LayoutSwitched(SetLayout.Binder, null, ChallengeLevel.Set, "sui").properties,
+        )
+        assertEquals(
+            mapOf("from" to "list", "illustrator_id" to "sui", "level" to "master"),
+            AnalyticsEvent.CardPageOpened(SetLayout.List, null, ChallengeLevel.Master, "sui").properties,
+        )
+        assertEquals(
+            mapOf("list" to "illustrator_binder", "illustrator_id" to "sui"),
+            AnalyticsEvent.BackToTopUsed(CardList.IllustratorBinder, illustratorId = "sui").properties,
+        )
+        val previewed = AnalyticsEvent.IllustratorPreviewed("yuka-morii", cardsOpened = 3, orderChanged = true)
+        assertEquals("illustrator_previewed", previewed.name)
+        assertEquals(mapOf("illustrator_id" to "yuka-morii", "cards_opened" to 3, "order_changed" to true), previewed.properties)
+        assertEquals("illustrator_preview", CardList.IllustratorPreview.let { AnalyticsEvent.BackToTopUsed(it).properties["list"] })
+    }
+
     @Test
     fun aSetsMenuActionCarriesItsSetAndLevel() {
         val event = AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Set, "sv08.5", ChallengeLevel.Master)

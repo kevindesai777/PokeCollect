@@ -59,7 +59,7 @@ abstract class ChallengeRepositoryTest {
         val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Set)
         repository.setTicked(id, exeggcutePokeBall, ticked = true)
 
-        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball", "reverse-pokeball"))
+        repository.changeLevel(id, ChallengeLevel.Master, setOf("reverse-masterball", "reverse-pokeball"))
 
         val challenge = repository.observeChallenges().first().single()
         assertEquals(ChallengeLevel.Master, challenge.level)
@@ -81,7 +81,7 @@ abstract class ChallengeRepositoryTest {
     @Test
     fun theDexChallengeHasNoLevel() = runTest {
         val id = repository.startDexChallenge()
-        assertFailsWith<IllegalArgumentException> { repository.changeSet(id, ChallengeLevel.Master, emptySet()) }
+        assertFailsWith<IllegalArgumentException> { repository.changeLevel(id, ChallengeLevel.Master, emptySet()) }
         assertEquals(null, repository.observeChallenges().first().single().level)
     }
 
@@ -227,14 +227,14 @@ abstract class ChallengeRepositoryTest {
         repository.setTicked(id, exeggcutePokeBall, ticked = true)
 
         // The level step now adds a rarity switch beside them...
-        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball", raritySwitch("special-illustration")))
+        repository.changeLevel(id, ChallengeLevel.Master, setOf("reverse-masterball", raritySwitch("special-illustration")))
         var challenge = repository.observeChallenges().first().single()
         assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.switchedOff)
         assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.countedOff)
         assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
 
         // ...and takes it off again: back to what it was.
-        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball"))
+        repository.changeLevel(id, ChallengeLevel.Master, setOf("reverse-masterball"))
         challenge = repository.observeChallenges().first().single()
         assertEquals(setOf("reverse-masterball"), challenge.switchedOff)
         assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
@@ -244,8 +244,8 @@ abstract class ChallengeRepositoryTest {
     fun switchedOffRarityGroupsAreReportedAtEitherLevel() = runTest {
         val secret = raritySwitch("secret")
         val id = repository.addSetChallenge("swsh12.5", ChallengeLevel.Set, setOf(secret))
-        repository.changeSet(id, ChallengeLevel.Set, setOf(secret, raritySwitch("full-art"), "swsh12.5gg"))
-        repository.changeSet(id, ChallengeLevel.Master, setOf("swsh12.5gg"))
+        repository.changeLevel(id, ChallengeLevel.Set, setOf(secret, raritySwitch("full-art"), "swsh12.5gg"))
+        repository.changeLevel(id, ChallengeLevel.Master, setOf("swsh12.5gg"))
 
         assertEquals(
             listOf(
@@ -264,10 +264,10 @@ abstract class ChallengeRepositoryTest {
     @Test
     fun aChangeToWhatASetCountsIsReported() = runTest {
         val id = repository.addSetChallenge("swsh12.5", ChallengeLevel.Set)
-        repository.changeSet(id, ChallengeLevel.Set, emptySet()) // saved as it was
-        repository.changeSet(id, ChallengeLevel.Set, setOf("reverse-pokeball")) // patterns don't count at the Set level
-        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-pokeball", "swsh12.5gg"))
-        repository.changeSet(id, ChallengeLevel.Set, setOf("reverse-pokeball", "swsh12.5gg"))
+        repository.changeLevel(id, ChallengeLevel.Set, emptySet()) // saved as it was
+        repository.changeLevel(id, ChallengeLevel.Set, setOf("reverse-pokeball")) // patterns don't count at the Set level
+        repository.changeLevel(id, ChallengeLevel.Master, setOf("reverse-pokeball", "swsh12.5gg"))
+        repository.changeLevel(id, ChallengeLevel.Set, setOf("reverse-pokeball", "swsh12.5gg"))
 
         assertEquals(
             listOf(

@@ -88,13 +88,15 @@ fun SetPreviewScreen(
                 ) {
                     full(0) { ScreenTitle(ready?.title ?: "", onBack = onBack) }
                     if (ready == null) return@LazyVerticalGrid
-                    full(1) { PokeCollectTextField(query, onQueryChange, "Name or number", style = TextFieldStyle.Search) }
+                    full(1) {
+                        PokeCollectTextField(query, onQueryChange, if (ready.searchesSets) "Name or set" else "Name or number", style = TextFieldStyle.Search)
+                    }
                     if (imageTrouble != null) full(2) { ImageTroubleNote(imageTrouble) }
                     if (!ready.searching) full(2) { PreviewHeader(ready, onOrderChange) }
-                    if (cards.isEmpty()) full(3) { NoMatch(query) }
+                    if (cards.isEmpty()) full(3) { NoMatch(query, ready.searchesSets) }
                     var order = 3
                     for (section in ready.sections) {
-                        if (section.title != null) full(order++) { SectionLabel("${section.title} · ${section.cards.size}") }
+                        if (section.title != null) full(order++) { SectionLabel(section) }
                         val first = order
                         itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card ->
                             // The 4 dp below make a binder line 14 dp from the next, as on a set's binder page.
@@ -125,7 +127,7 @@ fun SetPreviewScreen(
     }
 }
 
-/** How many cards, and the order: the set screen's choices, number order first. */
+/** How many cards, and the order: the challenge screen's choices, the first the default. */
 @Composable
 private fun PreviewHeader(state: SetPreviewUiState.Ready, onOrderChange: (SetOrder) -> Unit) {
     Row(
@@ -133,23 +135,23 @@ private fun PreviewHeader(state: SetPreviewUiState.Ready, onOrderChange: (SetOrd
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (state.cardCount == 1) "1 card" else "${state.cardCount} cards",
+            if (state.cardCount == 1) "1 card" else "${state.cardCount.withThousands()} cards",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f).padding(start = 4.dp),
         )
         PokeCollectMenuChip(
             label = state.order.short,
             description = "Order",
-            choices = SetOrder.entries.map { order -> MenuChoice(order.long, order == state.order, { onOrderChange(order) }) },
+            choices = state.orders.map { order -> MenuChoice(order.long, order == state.order, { onOrderChange(order) }) },
             alignEnd = true,
         )
     }
 }
 
 @Composable
-private fun NoMatch(query: String) {
+private fun NoMatch(query: String, searchesSets: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, start = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("No card matches “${query.trim()}”", style = MaterialTheme.typography.titleSmall)
-        Text("Search looks at names and numbers.", style = MaterialTheme.typography.bodyMedium, color = PokeColors.OnSurfaceVariant)
+        Text(if (searchesSets) "Search looks at names, numbers and sets." else "Search looks at names and numbers.", style = MaterialTheme.typography.bodyMedium, color = PokeColors.OnSurfaceVariant)
     }
 }

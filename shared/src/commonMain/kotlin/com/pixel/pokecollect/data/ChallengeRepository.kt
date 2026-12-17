@@ -20,14 +20,8 @@ class ChallengeRepository(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
 
-    /**
-     * Every challenge on home, in the order added; re-emits when one is added, changed or removed.
-     *
-     * Not illustrator challenges yet: they have no screen, so home, the opening screen and the set picker never
-     * see one ([observeIllustratorChallenges] has them).
-     */
-    fun observeChallenges(): Flow<List<ChallengeEntity>> =
-        dao.observeAll().map { all -> all.filter { it.kind != ChallengeKind.Illustrator } }
+    /** Every challenge on home, in the order added: the Dex Challenge, sets and illustrators. Re-emits on every change. */
+    fun observeChallenges(): Flow<List<ChallengeEntity>> = dao.observeAll()
 
     /** The illustrator challenges on home, in the order added. */
     fun observeIllustratorChallenges(): Flow<List<ChallengeEntity>> =
@@ -69,11 +63,22 @@ class ChallengeRepository(
      * Starts tracking an illustrator ([illustratorId] from the catalogue, "yuka-morii"), or returns their challenge
      * if it's already tracked (as it was set up then). One removed from home comes back with its ticks, at this
      * [level] and [switchedOff]. Its ticks are its own: see the class comment.
-     *
-     * Nothing is reported yet: no screen calls this, and its events come with the screen that does.
      */
-    suspend fun addIllustratorChallenge(illustratorId: String, level: ChallengeLevel, switchedOff: Set<String> = emptySet()): Long =
-        dao.illustratorChallenge(illustratorId, level, switchedOff, createdAt = now())
+    suspend fun addIllustratorChallenge(illustratorId: String, level: ChallengeLevel, switchedOff: Set<String> = emptySet()): Long {
+        val before = dao.forIllustrator(illustratorId)
+        val id = dao.illustratorChallenge(illustratorId, level, switchedOff, createdAt = now())
+        if (before == null || before.removedFromHomeAt != null) {
+            val off = switchedOffAt(level, switchedOff)
+            analytics.track(
+                AnalyticsEvent.ChallengeStarted(
+                    ChallengeKind.Illustrator, setId = null, level, returning = before != null,
+                    editionsOff = off.count { it in EditionKinds }, raritiesOff = rarityGroupsOff(off), illustratorId = illustratorId,
+                    setKindsOff = AlsoCollectSetKinds.count { setKindSwitch(it) in off },
+                ),
+            )
+        }
+        return id
+    }
 
     /** Takes [challengeId] off home. Its ticks (set ticks, or the Dex Challenge's caught cards) stay. */
     suspend fun removeFromHome(challengeId: Long) {
@@ -95,30 +100,32 @@ class ChallengeRepository(
 
     private suspend fun trackMenu(action: MenuChoice, challengeId: Long) {
         val challenge = dao.get(challengeId) ?: return
-        // An illustrator challenge's events come with its screen (and say which illustrator, like a set's).
-        if (challenge.kind == ChallengeKind.Illustrator) return
-        analytics.track(AnalyticsEvent.ChallengeMenu(action, challenge.kind, challenge.setId, challenge.level))
+        analytics.track(AnalyticsEvent.ChallengeMenu(action, challenge.kind, challenge.setId, challenge.level, challenge.illustratorId))
     }
 
     /**
-     * The level step for a tracked set: its level, and the version kinds and subsets not to count. Changes
-     * what's counted; the ticks stay. Reported when what's counted changed.
+     * The level step for a tracked set or illustrator: its level, and what not to count (version kinds, subsets,
+     * rarity groups, an illustrator's kinds of set). Changes what's counted; the ticks stay. Reported when what's
+     * counted changed.
      */
-    suspend fun changeSet(challengeId: Long, level: ChallengeLevel, switchedOff: Set<String>) {
+    suspend fun changeLevel(challengeId: Long, level: ChallengeLevel, switchedOff: Set<String>) {
         val before = requireNotNull(dao.get(challengeId)) { "no challenge $challengeId" }
-        require(before.kind == ChallengeKind.Set) { "only a set challenge has a level" }
+        require(before.kind != ChallengeKind.Dex) { "the Dex Challenge has no level" }
         val after = before.copy(level = level, switchedOff = switchedOff)
         dao.change(challengeId) { it.copy(level = level, switchedOff = switchedOff) }
-        val setId = before.setId ?: return
+        if (before.setId == null && before.illustratorId == null) return
         val levelBefore = before.level ?: ChallengeLevel.Set
         if (levelBefore != level || before.countedOff != after.countedOff) {
             val rarities = rarityGroupsOff(after.countedOff)
             val (editions, rest) = after.countedOff.filter { rarityGroupOf(it) == null }.partition { it in EditionKinds }
-            val (patterns, subsets) = rest.partition { it.startsWith("reverse-") }
+            val (patterns, others) = rest.partition { it.startsWith("reverse-") }
+            // A set's others are its subsets; an illustrator's, the kinds of set left out ("Also collect").
+            val setKinds = AlsoCollectSetKinds.count { setKindSwitch(it) in others }
             analytics.track(
                 AnalyticsEvent.ChallengeChanged(
-                    setId, levelBefore, level, patternsOff = patterns.size, subsetsOff = subsets.size, editionsOff = editions.size,
-                    raritiesOff = rarities,
+                    before.setId, levelBefore, level, patternsOff = patterns.size,
+                    subsetsOff = if (before.illustratorId != null) setKinds else others.size, editionsOff = editions.size,
+                    raritiesOff = rarities, illustratorId = before.illustratorId,
                 ),
             )
         }

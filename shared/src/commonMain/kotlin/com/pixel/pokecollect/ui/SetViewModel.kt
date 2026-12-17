@@ -21,7 +21,9 @@ import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.EditionKinds
 import com.pixel.pokecollect.data.ChallengeRepository
+import com.pixel.pokecollect.data.IllustratorOrders
 import com.pixel.pokecollect.data.SetOrder
+import com.pixel.pokecollect.data.SetOrders
 import com.pixel.pokecollect.data.SetProgress
 import com.pixel.pokecollect.data.SetShow
 import com.pixel.pokecollect.data.SetViewOptions
@@ -30,7 +32,9 @@ import com.pixel.pokecollect.data.countedVersions
 import com.pixel.pokecollect.data.has
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.data.setLevelTick
+import com.pixel.pokecollect.data.illustratorSections
 import com.pixel.pokecollect.data.setSections
+import com.pixel.pokecollect.data.withSetKinds
 import com.pixel.pokecollect.images.TcgdexAssets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,13 +80,16 @@ data class SetCardUi(
     val tickedCount: Int get() = versions.count { it.ticked }
 }
 
-data class SetSectionUi(val title: String?, val cards: List<SetCardUi>)
+/** A part of the screen: a set's main set, secret rares or subset, or one set of an illustrator's ([subtitle]: its year). */
+data class SetSectionUi(val title: String?, val cards: List<SetCardUi>, val subtitle: String? = null)
 
 sealed interface SetUiState {
     data object Loading : SetUiState
 
     data class Ready(
-        val setId: String,
+        /** The set's ID, or null for an illustrator's challenge ([illustratorId]). */
+        val setId: String?,
+        val illustratorId: String? = null,
         val title: String,
         val code: String?,
         val logoUrl: String?,
@@ -98,13 +105,18 @@ sealed interface SetUiState {
         /** Cards in view with the chosen kind: all, have, missing. For the Show menu. */
         val counts: Triple<Int, Int, Int>,
         val searching: Boolean,
+        /** The orders the menu offers: a set's ([SetOrders]) or an illustrator's ([IllustratorOrders]). */
+        val orders: List<SetOrder> = SetOrders,
     ) : SetUiState {
         /** Every card on screen, in order: what the card page swipes through. */
         val cards: List<SetCardUi> get() = sections.flatMap { it.cards }
     }
 }
 
-/** A set challenge's screen and its card page. One per challenge (Navigation 3 keeps one per entry). */
+/**
+ * A set challenge's screen and its card page, or an illustrator's (Kevin, 2026-12-17): the same screen, an
+ * illustrator's cards in a section per set. One per challenge (Navigation 3 keeps one per entry).
+ */
 class SetViewModel(
     private val challengeId: Long,
     private val catalogue: CatalogueRepository,
@@ -113,12 +125,16 @@ class SetViewModel(
 ) : ViewModel() {
 
     private class SetData(
-        val set: CardSet,
+        /** The set, or null for an illustrator's challenge. */
+        val set: CardSet?,
         val subsets: List<CardSet>,
+        val illustratorId: String?,
+        val title: String,
         val cards: List<CatalogueCard>,
         val setsById: Map<String, CardSet>,
+        val ownNumbers: Map<String, Set<String>>,
     ) {
-        val ownNumbers: Map<String, Set<String>> = ownNumbers(cards)
+        val kind get() = if (illustratorId != null) ChallengeKind.Illustrator else ChallengeKind.Set
     }
 
     /** The view, plus the cards ticked or unticked on screen since it last changed (they stay put). */
@@ -131,15 +147,32 @@ class SetViewModel(
 
     private var data: SetData? = null
 
-    private suspend fun load(setId: String): SetData = data ?: run {
-        val all = catalogue.sets()
-        SetData(
-            set = requireNotNull(all.firstOrNull { it.id == setId }),
-            subsets = catalogue.subsets(setId),
-            cards = catalogue.cards(setId),
-            setsById = all.associateBy { it.id },
-        ).also { data = it }
+    private suspend fun load(challenge: ChallengeEntity): SetData = data ?: run {
+        val setsById = catalogue.sets().associateBy { it.id }
+        val illustratorId = challenge.illustratorId
+        if (illustratorId != null) {
+            val cards = catalogue.illustratorCards(illustratorId)
+            SetData(
+                set = null,
+                subsets = emptyList(),
+                illustratorId = illustratorId,
+                // An illustrator who has left the catalogue keeps their challenge, with their ID for a name.
+                title = catalogue.illustrator(illustratorId)?.name ?: illustratorId,
+                cards = cards,
+                setsById = setsById,
+                // A subset's image may be in its parent's folder: that needs all of the parent's numbers.
+                ownNumbers = catalogue.ownNumbers(cards.mapNotNull { setsById[it.setId]?.parentSetId }),
+            )
+        } else {
+            val setId = requireNotNull(challenge.setId)
+            val set = requireNotNull(setsById[setId])
+            val cards = catalogue.cards(setId)
+            SetData(set, catalogue.subsets(setId), null, set.name, cards, setsById, ownNumbers(cards))
+        }.also { data = it }
     }
+
+    /** What [challenge] counts: its switches at its level, an illustrator's kinds of set as the sets they are. */
+    private fun counted(challenge: ChallengeEntity, data: SetData): Set<String> = withSetKinds(challenge.countedOff, data.setsById.values)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SetUiState> = challenges.observeChallenges()
@@ -148,7 +181,7 @@ class SetViewModel(
         .distinctUntilChanged()
         .flatMapLatest { challenge ->
             flow {
-                val data = load(requireNotNull(challenge.setId))
+                val data = load(challenge)
                 emitAll(
                     combine(challenges.observeTicks(challengeId), shown, snapshotFlow { query }) { ticks, (view, keep), text ->
                         build(challenge, data, ticks, view, keep, text)
@@ -167,46 +200,55 @@ class SetViewModel(
         text: String,
     ): SetUiState.Ready {
         val level = challenge.level ?: ChallengeLevel.Set
-        val off = challenge.countedOff
+        val off = counted(challenge, data)
+        val orders = if (data.set == null) IllustratorOrders else SetOrders
+        // Each visit starts in the first order: number order for a set, oldest set first for an illustrator.
+        val ordered = if (view.order in orders) view else view.copy(order = orders.first())
         val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
         val progress = progress(data, challenge, ticks)
         val kinds = if (level == ChallengeLevel.Set) emptyList() else counted.flatMap { it.countedVersions(off) }.map { it.kind }.distinct()
             .sortedBy { (listOf("normal", "holo") + EditionKinds + listOf("reverse", "reverse-pokeball", "reverse-masterball")).indexOf(it).let { i -> if (i < 0) 99 else i } }
         // A kind that's now switched off can't stay chosen.
-        val effectiveView = if (view.kind != null && view.kind !in kinds) view.copy(kind = null) else view
+        val effectiveView = if (ordered.kind != null && ordered.kind !in kinds) ordered.copy(kind = null) else ordered
         val has = counted.mapNotNull { it.has(ticks, level, off, effectiveView.kind) }
-        val sections = setSections(
-            set = data.set,
-            subsets = data.subsets,
-            fromSetNames = data.setsById.mapValues { it.value.name },
-            cards = data.cards,
-            ticks = ticks,
-            level = level,
-            switchedOff = off,
-            view = effectiveView,
-            keep = keep,
-            query = text,
-        )
+        val sections = if (data.set != null) {
+            setSections(
+                set = data.set,
+                subsets = data.subsets,
+                fromSetNames = data.setsById.mapValues { it.value.name },
+                cards = data.cards,
+                ticks = ticks,
+                level = level,
+                switchedOff = off,
+                view = effectiveView,
+                keep = keep,
+                query = text,
+            )
+        } else {
+            illustratorSections(data.cards, data.setsById, ticks, level, off, effectiveView, keep, text)
+        }
         return SetUiState.Ready(
-            setId = data.set.id,
-            title = data.set.name,
-            code = data.set.code,
-            logoUrl = if (data.set.kind == SetKind.McDonalds) null else TcgdexAssets.logo(data.set),
+            setId = data.set?.id,
+            illustratorId = data.illustratorId,
+            title = data.title,
+            code = data.set?.code,
+            logoUrl = data.set?.let { if (it.kind == SetKind.McDonalds) null else TcgdexAssets.logo(it) },
             level = level,
             ticked = progress.ticked,
             total = progress.total,
             breakdown = progress.breakdown(level),
-            sections = sections.map { section -> SetSectionUi(section.title, section.cards.map { it.toUi(data, ticks, off) }) },
+            sections = sections.map { section -> SetSectionUi(section.title, section.cards.map { it.toUi(data, ticks, off) }, section.subtitle) },
             view = effectiveView,
             kinds = kinds,
             counts = Triple(has.size, has.count { it }, has.count { !it }),
             searching = text.isNotBlank(),
+            orders = orders,
         )
     }
 
     /** What the header counts: the versions (or cards, at the Set level) counted, and how many are ticked. */
     private fun progress(data: SetData, challenge: ChallengeEntity, ticks: Set<String>): SetProgress {
-        val off = challenge.countedOff
+        val off = counted(challenge, data)
         val counted = data.cards.filter { it.countedVersions(off).isNotEmpty() }
         return setProgress(counted.flatMap { it.versions }, ticks, challenge.level ?: ChallengeLevel.Set, off)
     }
@@ -228,7 +270,7 @@ class SetViewModel(
         // Ticked in the list, it stays in the list until the view changes (as on the Dex Challenge).
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + version.cardId) }
         tick(ticked) { challenges.setTicked(challengeId, version, ticked) }
-        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1))
+        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(data?.kind ?: ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
     /** Start fresh: every tick in this set goes (the screen asked first). */
@@ -241,12 +283,13 @@ class SetViewModel(
     fun setCardTicked(cardId: String, ticked: Boolean) {
         if (query.isBlank()) shown.update { it.copy(keep = it.keep + cardId) }
         tick(ticked) {
-            val card = data?.cards?.firstOrNull { it.id == cardId } ?: return@tick
+            val data = data ?: return@tick
+            val card = data.cards.firstOrNull { it.id == cardId } ?: return@tick
             val challenge = current() ?: return@tick
             val ticks = challenges.observeTicks(challengeId).first()
-            challenges.setTicked(challengeId, card.setLevelTick(ticks, challenge.countedOff, ticked))
+            challenges.setTicked(challengeId, card.setLevelTick(ticks, counted(challenge, data), ticked))
         }
-        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(ChallengeKind.Set, CatchSource.List, count = 1))
+        if (ticked) analytics.track(AnalyticsEvent.CardsCaught(data?.kind ?: ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
     private fun changeView(change: (SetViewOptions) -> SetViewOptions) {
@@ -264,9 +307,12 @@ class SetViewModel(
                 write()
                 if (before?.second == false) {
                     val (challenge, complete) = completion() ?: return@withLock
-                    val setId = challenge.setId
-                    if (complete && setId != null) {
-                        analytics.track(AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, setId, challenge.level ?: ChallengeLevel.Set))
+                    if (complete && (challenge.setId != null || challenge.illustratorId != null)) {
+                        analytics.track(
+                            AnalyticsEvent.ChallengeCompleted(
+                                challenge.kind, challenge.setId, challenge.level ?: ChallengeLevel.Set, challenge.illustratorId,
+                            ),
+                        )
                     }
                 }
             }
@@ -286,19 +332,23 @@ class SetViewModel(
     /** The screen's list ↔ binder button. The layout itself is view state, kept by the screen. */
     fun layoutSwitched(binder: Boolean) {
         val ready = uiState.value as? SetUiState.Ready ?: return
-        analytics.track(AnalyticsEvent.LayoutSwitched(layout(binder), ready.setId, ready.level))
+        analytics.track(AnalyticsEvent.LayoutSwitched(layout(binder), ready.setId, ready.level, ready.illustratorId))
     }
 
     /** A card's page opened from the list or the binder. */
     fun cardOpened(fromBinder: Boolean) {
         val ready = uiState.value as? SetUiState.Ready ?: return
-        analytics.track(AnalyticsEvent.CardPageOpened(layout(fromBinder), ready.setId, ready.level))
+        analytics.track(AnalyticsEvent.CardPageOpened(layout(fromBinder), ready.setId, ready.level, ready.illustratorId))
     }
 
     /** The back-to-top button, in the list or the binder. */
     fun backToTop(binder: Boolean) {
         val ready = uiState.value as? SetUiState.Ready ?: return
-        analytics.track(AnalyticsEvent.BackToTopUsed(if (binder) CardList.SetBinder else CardList.SetList, ready.setId))
+        val list = when {
+            ready.illustratorId == null -> if (binder) CardList.SetBinder else CardList.SetList
+            else -> if (binder) CardList.IllustratorBinder else CardList.IllustratorList
+        }
+        analytics.track(AnalyticsEvent.BackToTopUsed(list, ready.setId, ready.illustratorId))
     }
 
     private fun layout(binder: Boolean) = if (binder) SetLayout.Binder else SetLayout.List

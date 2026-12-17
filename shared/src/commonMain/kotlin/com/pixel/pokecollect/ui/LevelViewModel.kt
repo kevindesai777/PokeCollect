@@ -6,6 +6,8 @@ import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
 import com.pixel.pokecollect.catalogue.CatalogueVersion
+import com.pixel.pokecollect.catalogue.SetKind
+import com.pixel.pokecollect.data.AlsoCollectSetKinds
 import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
@@ -19,6 +21,8 @@ import com.pixel.pokecollect.data.setReverses
 import com.pixel.pokecollect.data.subsetTitle
 import com.pixel.pokecollect.data.switchedOffAt
 import com.pixel.pokecollect.data.ticksAsOwnPrint
+import com.pixel.pokecollect.data.setKindSwitch
+import com.pixel.pokecollect.data.withSetKinds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A switch on the level step: a rarity group, a pattern reverse or a subset this person may not want to count. */
+/** A switch on the level step: a rarity group, a pattern reverse, a subset or a kind of set this person may not want to count. */
 data class SwitchOption(val key: String, val label: String, val count: String, val on: Boolean)
 
 /**
@@ -51,7 +55,10 @@ sealed interface LevelUiState {
     data object Loading : LevelUiState
 
     data class Ready(
-        val set: CardSet,
+        /** The set's name, or the illustrator's. */
+        val title: String,
+        /** A set's step, or an illustrator's (whose copy says "them" and "the cards", and says what's covered). */
+        val ofIllustrator: Boolean,
         val level: ChallengeLevel,
         /** Cards counted at the Set level, and versions at Master, with the switches as they are. */
         val setTotal: Int,
@@ -61,20 +68,20 @@ sealed interface LevelUiState {
          * a card's only print (Southern Islands).
          */
         val reverses: SetReverses,
-        /** The set's editions beside Unlimited ("Shadowless", "1st Edition"), whether switched on or not. */
+        /** The editions beside Unlimited ("Shadowless", "1st Edition"), whether switched on or not. */
         val editions: List<String> = emptyList(),
-        /** The set's rarity groups above its regular cards ("Special illustration rares"), at either level. */
+        /** The rarity groups above the regular cards ("Special illustration rares"), at either level. */
         val rarities: List<SwitchOption> = emptyList(),
         /** What [rarities] are set to, for "Set includes" while it's closed: "Every card", "Left out: Secret rares". */
         val raritySummary: String = "",
-        /** The set's pattern reverses ("Master Ball reverses") and editions ("1st Edition"), only while Master is chosen. */
+        /** The pattern reverses ("Master Ball reverses") and editions ("1st Edition"), only while Master is chosen. */
         val patterns: List<SwitchOption>,
-        /** The set's subsets ("Trainer Gallery"), at either level. */
-        val subsets: List<SwitchOption>,
-        /** True when the set is already tracked: this changes its level and switches. */
+        /** "Also collect" at either level: a set's subsets ("Trainer Gallery"), an illustrator's promos and McDonald's. */
+        val alsoCollect: List<SwitchOption>,
+        /** True when it's already tracked: this changes its level and switches. */
         val tracked: Boolean,
         /**
-         * Moving a tracked set from Set to Master: how many cards are ticked only as their own print,
+         * Moving a tracked challenge from Set to Master: how many cards are ticked only as their own print,
          * which the Set level's tick records, so some may really be reverses. 0 otherwise.
          */
         val ownPrintTicks: Int = 0,
@@ -82,39 +89,65 @@ sealed interface LevelUiState {
 }
 
 /**
- * Set or Master, and what to switch off, before tracking [setId] or later from its screen. The level
- * decides reverse holos; the switches are the set's rarity groups ("Set includes", Kevin, 2026-12-16), its
- * pattern reverses (Master only) and its subsets (Kevin, 2026-12-10). Switches change what's counted, never
+ * Set or Master, and what to switch off, before tracking a set or an illustrator ([subject]) or later from its
+ * screen. The level decides reverse holos; the switches are the rarity groups ("Set includes", Kevin, 2026-12-16),
+ * the pattern reverses and editions (Master only), and "Also collect": a set's subsets (Kevin, 2026-12-10), an
+ * illustrator's Black Star Promos and McDonald's cards (Kevin, 2026-12-17). Switches change what's counted, never
  * the ticks.
  */
 class LevelViewModel(
-    private val setId: String,
+    private val subject: ChallengeSubject,
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,
 ) : ViewModel() {
 
     private class Loaded(
-        val set: CardSet,
+        val title: String,
+        val set: CardSet?,
         val subsets: List<CardSet>,
-        val versions: List<CatalogueVersion>,
-        val existing: ChallengeEntity?,
-        /** Only for a set tracked at the Set level: its cards and ticks, for [LevelUiState.Ready.ownPrintTicks]. */
+        /** An illustrator's cards (for "Also collect"), or a tracked challenge's at the Set level (for [ownPrintTicks]). */
         val cards: List<CatalogueCard>,
+        val versions: List<CatalogueVersion>,
+        /** Every set, for the kinds of set an illustrator's switches leave out. */
+        val sets: List<CardSet>,
+        val existing: ChallengeEntity?,
         val ticks: Set<String>,
     )
 
     private val loaded = flow {
-        val existing = challenges.observeChallenges().first().firstOrNull { it.setId == setId }
+        val existing = challenges.observeChallenges().first().firstOrNull { subject.tracks(it) }
         val atSetLevel = existing != null && existing.level == ChallengeLevel.Set
+        val ticks = if (atSetLevel) challenges.observeTicks(existing.id).first() else emptySet()
+        val sets = catalogue.sets()
         emit(
-            Loaded(
-                set = requireNotNull(catalogue.set(setId)),
-                subsets = catalogue.subsets(setId),
-                versions = catalogue.versions(setId),
-                existing = existing,
-                cards = if (atSetLevel) catalogue.cards(setId) else emptyList(),
-                ticks = if (atSetLevel) challenges.observeTicks(existing.id).first() else emptySet(),
-            ),
+            when (subject) {
+                is ChallengeSubject.OfSet -> {
+                    val set = requireNotNull(sets.firstOrNull { it.id == subject.setId })
+                    Loaded(
+                        title = set.name,
+                        set = set,
+                        subsets = catalogue.subsets(set.id),
+                        cards = if (atSetLevel) catalogue.cards(set.id) else emptyList(),
+                        versions = catalogue.versions(set.id),
+                        sets = sets,
+                        existing = existing,
+                        ticks = ticks,
+                    )
+                }
+                is ChallengeSubject.OfIllustrator -> {
+                    val cards = catalogue.illustratorCards(subject.illustratorId)
+                    Loaded(
+                        title = catalogue.illustrator(subject.illustratorId)?.name ?: subject.illustratorId,
+                        set = null,
+                        subsets = emptyList(),
+                        cards = cards,
+                        versions = cards.flatMap { it.versions },
+                        sets = sets,
+                        existing = existing,
+                        ticks = ticks,
+                    )
+                }
+            },
         )
     }
 
@@ -124,27 +157,31 @@ class LevelViewModel(
     val uiState: StateFlow<LevelUiState> = combine(loaded, choice) { data, chosen ->
         val (level, off) = chosen ?: ((data.existing?.level ?: ChallengeLevel.Set) to (data.existing?.switchedOff ?: emptySet()))
             .also { choice.compareAndSet(null, it) }
-        val masterOff = switchedOffAt(ChallengeLevel.Master, off)
+        fun counted(at: ChallengeLevel) = withSetKinds(switchedOffAt(at, off), data.sets)
+        val masterOff = counted(ChallengeLevel.Master)
         val rarities = rarities(data, off)
         LevelUiState.Ready(
-            set = data.set,
+            title = data.title,
+            ofIllustrator = subject is ChallengeSubject.OfIllustrator,
             level = level,
-            setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, switchedOffAt(ChallengeLevel.Set, off)).total,
+            setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, counted(ChallengeLevel.Set)).total,
             masterTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Master, masterOff).total,
             reverses = setReverses(data.versions),
             editions = EditionKinds.filter { kind -> data.versions.any { it.kind == kind } }.map { kindLabel(it).long },
             rarities = rarities,
             raritySummary = raritySummary(rarities),
-            patterns = if (level == ChallengeLevel.Master) patterns(data, off) else emptyList(),
-            subsets = subsets(data, off),
+            patterns = if (level == ChallengeLevel.Master) patterns(data, withSetKinds(off, data.sets)) else emptyList(),
+            alsoCollect = if (data.set != null) subsets(data, data.set, off) else setKinds(data, off),
             tracked = data.existing != null,
-            ownPrintTicks = if (level == ChallengeLevel.Master) ticksAsOwnPrint(data.cards, data.ticks, masterOff) else 0,
+            ownPrintTicks = if (level == ChallengeLevel.Master && data.existing != null) ticksAsOwnPrint(
+                data.cards.takeIf { data.existing.level == ChallengeLevel.Set }.orEmpty(), data.ticks, masterOff,
+            ) else 0,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LevelUiState.Loading)
 
     /**
      * Every kind switched at Master: the editions (Shadowless, 1st Edition), then every reverse kind but the plain one
-     * (Poké Ball, Master Ball, Energy…). Counted over switched-on subsets and rarity groups.
+     * (Poké Ball, Master Ball, Energy…). Counted over switched-on subsets, rarity groups and kinds of set.
      */
     private fun patterns(data: Loaded, off: Set<String>): List<SwitchOption> {
         val kinds = masterSwitchCounts(data.versions, off)
@@ -152,19 +189,35 @@ class LevelViewModel(
         return kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
             .map { kind ->
                 val label = kindLabel(kind).long.let { if (kind in EditionKinds) it else it + "s" }
-                SwitchOption(kind, label, "${kinds.getValue(kind)} versions", kind !in off)
+                val versions = kinds.getValue(kind)
+                SwitchOption(kind, label, if (versions == 1) "1 version" else "$versions versions", kind !in off)
             }
     }
 
-    /** The set's own cards above its regular ones, a switch per group ("Full arts", "38 cards"). */
+    /** The cards above the regular ones, a switch per group ("Full arts", "38 cards"). */
     private fun rarities(data: Loaded, off: Set<String>): List<SwitchOption> = rarityGroups(data.versions).map { (group, cards) ->
         val key = raritySwitch(group)
-        SwitchOption(key, rarityGroupLabel(group), if (cards == 1) "1 card" else "$cards cards", key !in off)
+        SwitchOption(key, rarityGroupLabel(group), cardCount(cards), key !in off)
     }
 
-    private fun subsets(data: Loaded, off: Set<String>): List<SwitchOption> = data.subsets.map { subset ->
-        SwitchOption(subset.id, subsetTitle(subset.name, data.set.name), "${subset.cardCount} cards", subset.id !in off)
+    private fun subsets(data: Loaded, set: CardSet, off: Set<String>): List<SwitchOption> = data.subsets.map { subset ->
+        SwitchOption(subset.id, subsetTitle(subset.name, set.name), "${subset.cardCount} cards", subset.id !in off)
     }
+
+    /** An illustrator's Black Star Promos and McDonald's cards, a switch each where they have any. */
+    private fun setKinds(data: Loaded, off: Set<String>): List<SwitchOption> {
+        val kindOf = data.sets.associate { it.id to it.kind }
+        // Only beside cards from other sets: someone whose every card is a promo has nothing else to collect.
+        if (data.cards.all { kindOf[it.setId] in AlsoCollectSetKinds }) return emptyList()
+        return AlsoCollectSetKinds.mapNotNull { kind ->
+            val cards = data.cards.count { kindOf[it.setId] == kind }
+            if (cards == 0) return@mapNotNull null
+            val key = setKindSwitch(kind)
+            SwitchOption(key, if (kind == SetKind.Promo) "Black Star Promos" else "McDonald's", cardCount(cards), key !in off)
+        }
+    }
+
+    private fun cardCount(cards: Int) = if (cards == 1) "1 card" else "$cards cards"
 
     fun setLevel(level: ChallengeLevel) = choice.update { it?.copy(first = level) }
 
@@ -172,18 +225,31 @@ class LevelViewModel(
         current?.copy(second = if (on) current.second - key else current.second + key)
     }
 
-    /** Starts tracking the set, or saves the change; then [onDone] with its challenge. */
+    /** True from the first confirm until it's done: a second tap mustn't start (or report) the challenge twice. */
+    private var confirming = false
+
+    /** Starts tracking, or saves the change; then [onDone] with its challenge. Not while it would count nothing. */
     fun confirm(onDone: (challengeId: Long, started: Boolean) -> Unit) {
+        val ready = uiState.value as? LevelUiState.Ready ?: return
+        if (confirming || ready.setTotal == 0) return
         val (level, chosenOff) = choice.value ?: return
+        confirming = true
         // The old Reverse holos switch is gone: the level decides reverses now.
         val off = chosenOff - "reverse"
         viewModelScope.launch {
-            val existing = challenges.observeChallenges().first().firstOrNull { it.setId == setId }
+            val existing = challenges.observeChallenges().first().firstOrNull { subject.tracks(it) }
             if (existing != null) {
-                challenges.changeSet(existing.id, level, off)
+                challenges.changeLevel(existing.id, level, off)
+                confirming = false
                 onDone(existing.id, false)
             } else {
-                onDone(challenges.addSetChallenge(setId, level, off), true)
+                onDone(
+                    when (subject) {
+                        is ChallengeSubject.OfSet -> challenges.addSetChallenge(subject.setId, level, off)
+                        is ChallengeSubject.OfIllustrator -> challenges.addIllustratorChallenge(subject.illustratorId, level, off)
+                    },
+                    true,
+                )
             }
         }
     }

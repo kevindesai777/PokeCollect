@@ -50,6 +50,9 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
  * have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
  * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).
+ *
+ * An illustrator's step is the same (Kevin, 2026-12-17): "Includes" under Set, and "Also collect" is their Black Star
+ * Promos and McDonald's cards. (A card saying what's covered was tried and taken out, Kevin 2026-12-17: clutter.)
  */
 @Composable
 fun LevelScreen(
@@ -67,10 +70,10 @@ fun LevelScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenTitle(ready?.set?.name ?: "", onBack = onBack) }
+        item { ScreenTitle(ready?.title ?: "", onBack = onBack) }
         if (ready == null) return@LazyColumn
         item {
-            Text("How do you want to collect it?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+            Text(if (ready.ofIllustrator) "How do you want to collect them?" else "How do you want to collect it?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
         }
         item {
             LevelChoice(
@@ -87,7 +90,7 @@ fun LevelScreen(
         if (ready.rarities.isNotEmpty()) {
             item(key = "rarities") {
                 var open by rememberSaveable { mutableStateOf(false) }
-                PokeCollectSection("Set includes", ready.raritySummary, expanded = open, onExpandedChange = { open = it }) {
+                PokeCollectSection(if (ready.ofIllustrator) "Includes" else "Set includes", ready.raritySummary, expanded = open, onExpandedChange = { open = it }) {
                     ready.rarities.forEach { option -> SwitchRow(option, onChange = { onSwitchChange(option.key, it) }) }
                 }
             }
@@ -96,6 +99,11 @@ fun LevelScreen(
             LevelChoice(
                 "Master",
                 when {
+                    // An illustrator's cards span eras: 1st Editions from Neo and reverses from e-Card on (no set has both).
+                    ready.reverses == SetReverses.BesideTheCard && ready.editions.isNotEmpty() ->
+                        (listOf("Unlimited") + ready.editions).let { prints ->
+                            "Every version from packs: each card's ${prints.dropLast(1).joinToString(", ")} and ${prints.last()} prints and its reverse holo."
+                        }
                     ready.reverses == SetReverses.BesideTheCard -> "Every version from packs: each card and its reverse holo."
                     // "Unlimited, Shadowless and 1st Edition"
                     ready.editions.isNotEmpty() -> (listOf("Unlimited") + ready.editions).let { prints ->
@@ -103,6 +111,7 @@ fun LevelScreen(
                     }
                     // Southern Islands, and promo sets whose reverses are cards of their own: Master is the Set level.
                     ready.reverses == SetReverses.OnlyPrint -> "Every version from packs. Each card here has just one."
+                    ready.ofIllustrator -> "Every version from packs. None of these cards has a reverse holo."
                     else -> "Every version from packs. This set has no reverse holos."
                 },
                 count = "${ready.masterTotal} versions",
@@ -111,19 +120,19 @@ fun LevelScreen(
             )
         }
         if (ready.ownPrintTicks > 0) {
-            item { OwnPrintNote(ready.ownPrintTicks) }
+            item { OwnPrintNote(ready.ownPrintTicks, ready.ofIllustrator) }
         }
         if (ready.patterns.isNotEmpty()) {
             item(key = "patterns") {
                 SwitchSection("Master includes", ready.patterns, onSwitchChange)
             }
         }
-        if (ready.subsets.isNotEmpty()) {
+        if (ready.alsoCollect.isNotEmpty()) {
             item(key = "subsets") {
-                SwitchSection("Also collect", ready.subsets, onSwitchChange)
+                SwitchSection("Also collect", ready.alsoCollect, onSwitchChange)
             }
         }
-        if (ready.tracked && (ready.rarities.isNotEmpty() || ready.patterns.isNotEmpty() || ready.subsets.isNotEmpty())) {
+        if (ready.tracked && (ready.rarities.isNotEmpty() || ready.patterns.isNotEmpty() || ready.alsoCollect.isNotEmpty())) {
             item {
                 Text(
                     "Switching something off keeps your ticks; they just aren't counted.",
@@ -137,12 +146,23 @@ fun LevelScreen(
         if (!ready.tracked) {
             item {
                 PokeCollectButton(
-                    "Preview the set",
+                    if (ready.ofIllustrator) "Preview the cards" else "Preview the set",
                     onPreview,
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     ButtonSize.Large,
                     ButtonStyle.Secondary,
                     icon = Icons.Outlined.GridView,
+                )
+            }
+        }
+        // Everything switched off (an illustrator's only cards are holo rares, say): nothing to collect, nothing to save.
+        if (ready.setTotal == 0) {
+            item {
+                Text(
+                    "Switch something back on: this leaves no card to collect.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PokeColors.OnSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
@@ -152,6 +172,7 @@ fun LevelScreen(
                 onConfirm,
                 Modifier.fillMaxWidth().padding(top = if (ready.tracked) 8.dp else 0.dp),
                 ButtonSize.Large,
+                enabled = ready.setTotal > 0,
             )
         }
     }
@@ -189,11 +210,12 @@ private fun LevelChoice(title: String, description: String, count: String, chose
  * can't know which of them are really reverses (Kevin, 2026-12-03).
  */
 @Composable
-private fun OwnPrintNote(cards: Int) {
+private fun OwnPrintNote(cards: Int, ofIllustrator: Boolean) {
     PokeCollectCard(style = CardStyle.Caution, size = CardSize.Small) {
         Text(
             (if (cards == 1) "1 card is" else "$cards cards are") +
-                " ticked as their regular print. If any of yours are reverses, change them on the set's page.",
+                " ticked as their regular print. If any of yours are reverses, change them on the " +
+                (if (ofIllustrator) "illustrator's" else "set's") + " page.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
