@@ -46,6 +46,9 @@ lane :release do |options|
   # check_bundle.sh would catch that in the Android bundle, but nothing checks the iOS archive: stop here for both.
   catalogue = File.join(ROOT, "shared/src/commonMain/composeResources/files/catalogue/index.json")
   UI.user_error!("No card catalogue (#{catalogue}): it's private, copy it in first") unless File.exist?(catalogue)
+  # Its one current copy is the main checkout's: a worktree keeps whatever catalogue it was made with.
+  in_worktree = git(%w[rev-parse --absolute-git-dir]).strip != git(%w[rev-parse --path-format=absolute --git-common-dir]).strip
+  UI.user_error!("Release from the main checkout, not a worktree: its card catalogue is the current one") if in_worktree
   preflight(stores) if upload
   # The backup image servers the app falls back on: undocumented names, so a rename is caught here, not in an outage.
   sh(File.join(ROOT, "scripts/check_image_servers.sh"))
