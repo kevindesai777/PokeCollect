@@ -14,7 +14,7 @@ class RaritySummaryTest {
     fun aClosedSectionSaysWhatIsLeftOut() {
         assertEquals("Every card", raritySummary(options(true, true, true, true, true)))
         assertEquals("Left out: Special illustration rares", raritySummary(options(true, true, true, false, true)))
-        assertEquals("Left out: Special illustration rares, Secret rares", raritySummary(options(true, true, true, false, false)))
+        assertEquals("Left out: Special illustration rares and Secret rares", raritySummary(options(true, true, true, false, false)))
         assertEquals("Left out: 3 of 5 groups", raritySummary(options(true, true, false, false, false)))
     }
 }

@@ -176,7 +176,7 @@ class SetProgressTest {
         assertEquals("full-art", group("xy7", "84"), "its full art")
         assertEquals(listOf("pokemon-ex-caps" to 8, "break" to 6, "full-art" to 10, "secret" to 2), groups("xy8"), "BREAKthrough")
         assertEquals(listOf("pokemon-gx" to 16, "full-art" to 27, "secret" to 35), groups("sm12"))
-        assertEquals(listOf("pokemon-gx" to 4), groups("det1"), "Detective Pikachu's GX, whose names don't say GX")
+        assertEquals(emptyList<Pair<String, Int>>(), groups("det1"), "Detective Pikachu's four Ultra Rares aren't GX cards")
         assertEquals(listOf("pokemon-ex-caps" to 12), groups("g1"), "Generations' full arts are its Radiant Collection, a subset")
         // A number past the set's own is a secret rare, whatever the rarity.
         assertEquals("secret", group("base5", "83"), "Team Rocket's Dark Raichu")
@@ -241,5 +241,18 @@ class SetProgressTest {
         assertEquals(before, setProgress(evolvingSkies, ticks, Master, emptySet()), "the ticks never changed, only what's counted")
         // A switch for a group the set doesn't have changes nothing.
         assertEquals(before, setProgress(evolvingSkies, ticks, Master, setOf(raritySwitch("gold-star"))))
+    }
+
+    @Test
+    fun aMasterSwitchSaysOnlyTheVersionsItWouldAdd() {
+        // The level step's "1st Edition · 101 versions". With the holo rares left out it's 86: a holo's editions go too.
+        val baseSet = catalogueVersions("base1")
+        assertEquals(mapOf("shadowless" to 101, "1st-edition" to 101), masterSwitchCounts(baseSet, emptySet()))
+        assertEquals(mapOf("shadowless" to 86, "1st-edition" to 86), masterSwitchCounts(baseSet, setOf(raritySwitch("holo"))))
+        // Its own switch being off doesn't empty its count: that's what switching it on would add.
+        assertEquals(mapOf("shadowless" to 86, "1st-edition" to 86), masterSwitchCounts(baseSet, setOf(raritySwitch("holo"), "1st-edition")))
+        assertEquals(258 - 86, setProgress(baseSet, emptySet(), Master, setOf(raritySwitch("holo"), "1st-edition")).total)
+        // A switched-off subset's patterns aren't counted either, as before.
+        assertEquals(mapOf("reverse-pokeball" to 100, "reverse-masterball" to 67), masterSwitchCounts(prismatic, emptySet()))
     }
 }

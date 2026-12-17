@@ -86,6 +86,16 @@ fun rarityGroups(versions: List<CatalogueVersion>): List<Pair<String, Int>> =
         .sortedWith(compareBy({ RarityGroups.indexOf(it.first).let { i -> if (i < 0) RarityGroups.size else i } }, { it.first }))
 
 /**
+ * How many versions each Master switch (a pattern reverse, an edition) stands for, as the level step says beside
+ * it: the ones that would count with that switch on. A switched-off subset's or rarity group's versions aren't
+ * among them, so with Base Set's holo rares off, 1st Edition is 86 versions, not 101.
+ */
+fun masterSwitchCounts(versions: List<CatalogueVersion>, switchedOff: Set<String>): Map<String, Int> {
+    val others = switchedOff.filterNotTo(HashSet()) { isMasterSwitch(it) }
+    return versions.filter { isMasterSwitch(it.kind) && it.countsWith(others) }.groupingBy { it.kind }.eachCount()
+}
+
+/**
  * What [level] leaves out of the counts, from what the person switched off (Kevin, 2026-12-10):
  * - The level decides reverse holos: Set has none, Master has them. A stored "reverse" (the switch
  *   before 2026-12-10) is ignored.

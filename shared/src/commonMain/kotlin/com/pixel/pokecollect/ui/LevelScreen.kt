@@ -46,7 +46,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
  * "Set includes": its rarity groups above the regular cards, counted at either level (Kevin, 2026-12-16). It
  * starts closed, with a line saying what's left out, so the step reads as a choice of two.
  * Under the Master card, its pattern reverses while Master is chosen, then its subsets at either level. The
- * level decides reverse holos, so there's no reverse switch, and nothing is folded away. Older sets often
+ * level decides reverse holos, so there's no reverse switch, and nothing but "Set includes" is folded. A few sets
  * have no switches at all. Before
  * tracking a set, and later from its screen. Switches change what's counted, never the ticks.
  * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).

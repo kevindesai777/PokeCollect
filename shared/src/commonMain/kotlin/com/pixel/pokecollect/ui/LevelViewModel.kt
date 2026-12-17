@@ -11,7 +11,7 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.EditionKinds
 import com.pixel.pokecollect.data.SetReverses
-import com.pixel.pokecollect.data.isMasterSwitch
+import com.pixel.pokecollect.data.masterSwitchCounts
 import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.raritySwitch
 import com.pixel.pokecollect.data.setProgress
@@ -34,14 +34,15 @@ data class SwitchOption(val key: String, val label: String, val count: String, v
 
 /**
  * What a set's rarity switches are set to, shown on "Set includes" while it's closed (Kevin, 2026-12-16), so a
- * switched-off group is never hidden: "Every card", "Left out: Secret rares", "Left out: Full arts, Secret
- * rares", then "Left out: 3 of 5 groups".
+ * switched-off group is never hidden: "Every card", "Left out: Secret rares", "Left out: Full arts and Secret
+ * rares", then "Left out: 3 of 5 groups". Two are joined with "and", as one label has commas of its own
+ * ("Pokémon V, VMAX, VSTAR").
  */
 internal fun raritySummary(rarities: List<SwitchOption>): String {
     val off = rarities.filter { !it.on }
     return when {
         off.isEmpty() -> "Every card"
-        off.size <= 2 -> "Left out: " + off.joinToString(", ") { it.label }
+        off.size <= 2 -> "Left out: " + off.joinToString(" and ") { it.label }
         else -> "Left out: ${off.size} of ${rarities.size} groups"
     }
 }
@@ -143,10 +144,10 @@ class LevelViewModel(
 
     /**
      * Every kind switched at Master: the editions (Shadowless, 1st Edition), then every reverse kind but the plain one
-     * (Poké Ball, Master Ball, Energy…). Counted over switched-on subsets.
+     * (Poké Ball, Master Ball, Energy…). Counted over switched-on subsets and rarity groups.
      */
     private fun patterns(data: Loaded, off: Set<String>): List<SwitchOption> {
-        val kinds = data.versions.filter { isMasterSwitch(it.kind) && it.setId !in off }.groupingBy { it.kind }.eachCount()
+        val kinds = masterSwitchCounts(data.versions, off)
         val order = EditionKinds + listOf("reverse-pokeball", "reverse-masterball", "reverse-energy")
         return kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
             .map { kind ->
