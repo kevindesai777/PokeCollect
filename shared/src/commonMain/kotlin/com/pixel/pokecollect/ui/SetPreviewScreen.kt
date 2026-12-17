@@ -135,7 +135,7 @@ private fun PreviewHeader(state: SetPreviewUiState.Ready, onOrderChange: (SetOrd
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (state.cardCount == 1) "1 card" else "${state.cardCount} cards",
+            if (state.cardCount == 1) "1 card" else "${state.cardCount.withThousands()} cards",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f).padding(start = 4.dp),
         )

@@ -295,8 +295,11 @@ abstract class IllustratorScreensTest {
         assertEquals("Yuka Morii", ready.title)
         assertEquals(211, ready.cardCount)
         assertEquals(211, ready.cards.size)
-        assertEquals(IllustratorOrders, ready.orders)
-        assertEquals("Neo Discovery", ready.sections.first().title)
+        // Newest set first (Kevin, 2026-12-17), oldest in the menu; the challenge's screen starts the other way.
+        assertEquals(listOf(SetOrder.NewestFirst, SetOrder.OldestFirst), ready.orders)
+        assertEquals(SetOrder.NewestFirst, ready.order)
+        assertEquals("Neo Discovery", ready.sections.last().title)
+        assertEquals(ready.sections.mapNotNull { it.subtitle }.sortedDescending(), ready.sections.mapNotNull { it.subtitle })
         // A subset's card is in its parent's folder unless the parent has a card of that number: Crown Zenith's
         // Galarian Gallery is in Crown Zenith's. That needs the parent's numbers, not only hers.
         val drapion = ready.cards.single { it.id == "swsh12.5gg-GG49" }

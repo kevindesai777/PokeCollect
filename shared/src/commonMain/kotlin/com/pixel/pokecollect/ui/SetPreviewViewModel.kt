@@ -50,7 +50,8 @@ sealed interface SetPreviewUiState {
 /**
  * A set's cards, or an illustrator's, before tracking them (Kevin, 2026-12-13 and 2026-12-17), opened from the Set or
  * Master step, whose choice waits underneath: every card, nothing ticked. A set's rarity order groups the whole set
- * by rarity, so the chase cards come first; an illustrator's cards are in a section per set, oldest first.
+ * by rarity, so the chase cards come first; an illustrator's cards are in a section per set, newest first (Kevin,
+ * 2026-12-17: a preview shows what they're drawing now; their challenge's screen starts with the oldest).
  */
 class SetPreviewViewModel(
     private val subject: ChallengeSubject,
@@ -92,7 +93,7 @@ class SetPreviewViewModel(
         }.also { data = it }
     }
 
-    private val orders = if (subject is ChallengeSubject.OfIllustrator) IllustratorOrders else SetOrders
+    private val orders = if (subject is ChallengeSubject.OfIllustrator) IllustratorOrders.reversed() else SetOrders
 
     /** Not saved: each preview starts in the first order, as the challenge's screen does. */
     private val order = MutableStateFlow(orders.first())
