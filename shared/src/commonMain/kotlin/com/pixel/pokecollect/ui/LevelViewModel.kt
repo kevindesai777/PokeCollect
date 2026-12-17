@@ -189,7 +189,8 @@ class LevelViewModel(
         return kinds.keys.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
             .map { kind ->
                 val label = kindLabel(kind).long.let { if (kind in EditionKinds) it else it + "s" }
-                SwitchOption(kind, label, "${kinds.getValue(kind)} versions", kind !in off)
+                val versions = kinds.getValue(kind)
+                SwitchOption(kind, label, if (versions == 1) "1 version" else "$versions versions", kind !in off)
             }
     }
 
