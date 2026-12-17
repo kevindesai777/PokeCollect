@@ -477,6 +477,20 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun illustratorsCarryOurCorrections() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        fun illustrator(id: String) = cards.single { it.id == id }.illustrator
+
+        // scripts/catalogue/corrections.jsonl: a credit TCGdex leaves blank, one it misspells, one it gets wrong.
+        assertEquals("sowsow", illustrator("swshp-SWSH153"))
+        assertEquals("Sumiyoshi Kizuki", illustrator("ecard1-119"))
+        assertEquals("sui", illustrator("swsh8-118"))
+        // One spelling per illustrator: a challenge by illustrator will group on this text.
+        val spellings = cards.mapNotNull { it.illustrator }.toSet().groupBy { searchWords(it).joinToString("") }
+        assertEquals(emptyList(), spellings.values.filter { it.size > 1 })
+    }
+
+    @Test
     fun subsetsHaveATrackableParent() {
         val byId = index.sets.associateBy { it.id }
         for (subset in index.sets.filter { it.kind == SetKind.Subset }) {
