@@ -7,20 +7,24 @@ import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 
 /**
- * Something the person tracks: the Dex Challenge or one set. User data, never reloaded. Home lists
- * these rows in the order they were added (by [id]).
+ * Something the person tracks: the Dex Challenge, one set or one illustrator. User data, never reloaded.
+ * Home lists these rows in the order they were added (by [id]).
  *
- * One challenge per set ([setId] is unique). The Dex Challenge has no set, so SQLite's unique index
- * can't hold it to one row: `ChallengeRepository` does. A row removed from home stays, so a set
- * tracked again finds it.
+ * One challenge per set and one per illustrator ([setId] and [illustratorId] are unique; SQLite never
+ * calls two nulls equal, so the rows without one don't clash). The Dex Challenge has neither, so an
+ * index can't hold it to one row: `ChallengeRepository` does. A row removed from home stays, so a set
+ * or an illustrator tracked again finds it.
  */
-@Entity(tableName = "challenge", indices = [Index(value = ["setId"], unique = true)])
+@Entity(
+    tableName = "challenge",
+    indices = [Index(value = ["setId"], unique = true), Index(value = ["illustratorId"], unique = true)],
+)
 data class ChallengeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: ChallengeKind,
-    /** The catalogue set ("me03") for a set challenge; null for the Dex Challenge. */
+    /** The catalogue set ("me03") for a set challenge; null for the others. */
     val setId: String?,
-    /** What a set challenge counts; null for the Dex Challenge. */
+    /** What a set or illustrator challenge counts; null for the Dex Challenge. */
     val level: ChallengeLevel?,
     /** Version kinds ("reverse-masterball") and subsets ("swsh9tg") this person doesn't count here. */
     val switchedOff: Set<String>,
@@ -32,10 +36,17 @@ data class ChallengeEntity(
      * tracked again (Kevin, 2026-12-10). Only Start fresh clears ticks.
      */
     val removedFromHomeAt: Long? = null,
+    /**
+     * The catalogue illustrator ("yuka-morii") for an illustrator challenge; null for the others. Plain text
+     * like [setId]: the catalogue is another file, and its illustrator IDs never change (pokecollect.db 4).
+     */
+    val illustratorId: String? = null,
 )
 
 /**
- * One ticked version in a set challenge. A tick is a row; unticking deletes it.
+ * One ticked version in a set or illustrator challenge (the table kept its first name). A tick is a row;
+ * unticking deletes it. It belongs to one challenge: the same version ticked in two challenges is two rows,
+ * and neither knows of the other.
  *
  * [versionId] ("me03-120:holo") is plain text, not a foreign key: the catalogue is a different file
  * and is reloaded, and a version that leaves it keeps its tick (not shown or counted) in case it
@@ -64,6 +75,9 @@ data class SetTickEntity(
 enum class ChallengeKind(val code: String) {
     Dex("dex"),
     Set("set"),
+
+    /** Every card one illustrator is credited for, at the Set or Master level like a set. No screen yet. */
+    Illustrator("illustrator"),
 }
 
 /** Set: a card counts once if any version is ticked. Master: every pack version counts. */

@@ -33,6 +33,18 @@ class NavRulesTest {
         assertEquals(listOf(SetChallenge(2)), startRoutes(listOf(perfectOrder)))
     }
 
+    /**
+     * An illustrator challenge has no screen yet, and ChallengeRepository.observeChallenges never hands one to these
+     * rules. If one got here all the same, the app opens home: never a set's screen on a row that isn't a set.
+     */
+    @Test
+    fun anIllustratorChallengeOpensNoScreenYet() {
+        val morii = ChallengeEntity(4, ChallengeKind.Illustrator, null, ChallengeLevel.Master, emptySet(), 0, illustratorId = "yuka-morii")
+        assertEquals(Home, morii.route())
+        assertEquals(listOf(Home), startRoutes(listOf(morii)))
+        assertEquals(listOf(Home), startRoutes(listOf(perfectOrder, morii)))
+    }
+
     @Test
     fun twoOrMoreLeftLandOnHome() {
         assertEquals(listOf(Home), startRoutes(listOf(dex, perfectOrder)))

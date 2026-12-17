@@ -10,8 +10,9 @@ import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
 /**
- * What the person tracks and their set ticks, in pokecollect.db. The Dex Challenge's own ticks stay
- * in [CollectionRepository]: challenges are independent, and ticking in one never ticks another.
+ * What the person tracks and their set and illustrator ticks, in pokecollect.db. The Dex Challenge's own
+ * ticks stay in [CollectionRepository]. Challenges are independent: a tick belongs to one challenge, and
+ * ticking in one never ticks another, whatever cards they share (ChallengeIndependenceTest).
  */
 class ChallengeRepository(
     private val dao: ChallengeDao,
@@ -19,8 +20,18 @@ class ChallengeRepository(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
 
-    /** Every challenge on home, in the order added; re-emits when one is added, changed or removed. */
-    fun observeChallenges(): Flow<List<ChallengeEntity>> = dao.observeAll()
+    /**
+     * Every challenge on home, in the order added; re-emits when one is added, changed or removed.
+     *
+     * Not illustrator challenges yet: they have no screen, so home, the opening screen and the set picker never
+     * see one ([observeIllustratorChallenges] has them).
+     */
+    fun observeChallenges(): Flow<List<ChallengeEntity>> =
+        dao.observeAll().map { all -> all.filter { it.kind != ChallengeKind.Illustrator } }
+
+    /** The illustrator challenges on home, in the order added. */
+    fun observeIllustratorChallenges(): Flow<List<ChallengeEntity>> =
+        dao.observeAll().map { all -> all.filter { it.kind == ChallengeKind.Illustrator } }
 
     /** The version IDs ticked in [challengeId]; re-emits on every tick. */
     fun observeTicks(challengeId: Long): Flow<Set<String>> = dao.observeTickedVersions(challengeId).map { it.toSet() }
@@ -54,6 +65,16 @@ class ChallengeRepository(
         return id
     }
 
+    /**
+     * Starts tracking an illustrator ([illustratorId] from the catalogue, "yuka-morii"), or returns their challenge
+     * if it's already tracked (as it was set up then). One removed from home comes back with its ticks, at this
+     * [level] and [switchedOff]. Its ticks are its own: see the class comment.
+     *
+     * Nothing is reported yet: no screen calls this, and its events come with the screen that does.
+     */
+    suspend fun addIllustratorChallenge(illustratorId: String, level: ChallengeLevel, switchedOff: Set<String> = emptySet()): Long =
+        dao.illustratorChallenge(illustratorId, level, switchedOff, createdAt = now())
+
     /** Takes [challengeId] off home. Its ticks (set ticks, or the Dex Challenge's caught cards) stay. */
     suspend fun removeFromHome(challengeId: Long) {
         dao.removeFromHome(challengeId, at = now())
@@ -73,7 +94,10 @@ class ChallengeRepository(
     }
 
     private suspend fun trackMenu(action: MenuChoice, challengeId: Long) {
-        dao.get(challengeId)?.let { analytics.track(AnalyticsEvent.ChallengeMenu(action, it.kind, it.setId, it.level)) }
+        val challenge = dao.get(challengeId) ?: return
+        // An illustrator challenge's events come with its screen (and say which illustrator, like a set's).
+        if (challenge.kind == ChallengeKind.Illustrator) return
+        analytics.track(AnalyticsEvent.ChallengeMenu(action, challenge.kind, challenge.setId, challenge.level))
     }
 
     /**
