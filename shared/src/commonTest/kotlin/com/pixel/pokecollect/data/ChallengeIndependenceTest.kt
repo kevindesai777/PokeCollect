@@ -2,6 +2,8 @@ package com.pixel.pokecollect.data
 
 import androidx.room.useReaderConnection
 import com.pixel.pokecollect.analytics.RecordingAnalytics
+import com.pixel.pokecollect.catalogue.CardCategory
+import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -15,8 +17,8 @@ import kotlin.test.assertNotEquals
  * be tracked"). A tick belongs to one challenge, whatever cards two challenges share: a set and an illustrator
  * of its cards, two illustrators credited on one card, the Dex Challenge beside them all.
  *
- * Every step that touches challenges or ticks keeps these passing and adds to them. Room needs a platform: iOS
- * simulator and phone.
+ * Every step that touches challenges or ticks keeps these passing and adds to them. Room needs a platform: they
+ * run in the iOS simulator (the release lane's tests) and on the phone, not on the JVM.
  */
 abstract class ChallengeIndependenceTest {
 
@@ -24,15 +26,24 @@ abstract class ChallengeIndependenceTest {
     protected abstract fun openAppDatabase(): AppDatabase
 
     private val db by lazy { openAppDatabase() }
+    private val dao by lazy { db.challengeDao() }
     private val analytics = RecordingAnalytics()
-    private val repository by lazy { ChallengeRepository(db.challengeDao(), analytics, now = { 1_700_000_000_000 }) }
+    private val repository by lazy { ChallengeRepository(dao, analytics, now = { 1_700_000_000_000 }) }
     private val collection by lazy { CollectionRepository(db.pokemonDao(), repository) }
 
-    // HeartGold & SoulSilver Unleashed 90, "Shinji Higuchi + Sachiko Eba": in its set, and under each of the two.
-    private val legend = CatalogueVersion("hgss2-90:holo", "hgss2-90", "hgss2", "holo")
-    private val legendReverse = CatalogueVersion("hgss2-90:reverse", "hgss2-90", "hgss2", "reverse")
+    // Cosmic Eclipse 189, Cynthia & Caitlin, "Ken Sugimori/Yusuke Ohmura": in its set, and under each of the two.
+    private val duo = CatalogueVersion("sm12-189:normal", "sm12-189", "sm12", "normal")
+    private val duoReverse = CatalogueVersion("sm12-189:reverse", "sm12-189", "sm12", "reverse")
+    private val duoCard = CatalogueCard(
+        id = "sm12-189", setId = "sm12", fromSetId = null, number = "189", sortKey = 189, printedNumber = "189/236",
+        name = "Cynthia & Caitlin", suffix = null, rarity = "Uncommon", category = CardCategory.Trainer, types = emptyList(),
+        subtype = "supporter", dexIds = emptyList(), illustrator = "Ken Sugimori/Yusuke Ohmura",
+        illustratorIds = listOf("ken-sugimori", "yusuke-ohmura"), versions = listOf(duo, duoReverse),
+    )
     // Another card of the set, by neither of them.
-    private val other = CatalogueVersion("hgss2-1:holo", "hgss2-1", "hgss2", "holo")
+    private val other = CatalogueVersion("sm12-1:holo", "sm12-1", "sm12", "holo")
+    // HeartGold & SoulSilver Unleashed 90, Entei & Raikou LEGEND, "Shinji Higuchi + Sachiko Eba".
+    private val legend = CatalogueVersion("hgss2-90:holo", "hgss2-90", "hgss2", "holo")
 
     @AfterTest
     fun close() = db.close()
@@ -41,103 +52,135 @@ abstract class ChallengeIndependenceTest {
 
     @Test
     fun aTickInAnIllustratorsChallengeIsNotATickInTheCardsSet() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
 
-        repository.setTicked(higuchi, legend, ticked = true)
-        assertEquals(setOf(legend.id), ticks(higuchi))
+        repository.setTicked(sugimori, duo, ticked = true)
+        assertEquals(setOf(duo.id), ticks(sugimori))
         assertEquals(emptySet(), ticks(set))
 
         // And the other way round: the set's ticks are the set's.
-        repository.setTicked(set, legendReverse, ticked = true)
+        repository.setTicked(set, duoReverse, ticked = true)
         repository.setTicked(set, other, ticked = true)
-        assertEquals(setOf(legendReverse.id, other.id), ticks(set))
-        assertEquals(setOf(legend.id), ticks(higuchi))
+        assertEquals(setOf(duoReverse.id, other.id), ticks(set))
+        assertEquals(setOf(duo.id), ticks(sugimori))
     }
 
     @Test
     fun twoIllustratorsOfOneCardTickItSeparately() = runTest {
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master)
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Set)
-        assertNotEquals(higuchi, eba)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Set)
+        assertNotEquals(sugimori, ohmura)
 
-        repository.setTicked(higuchi, legend, ticked = true)
-        assertEquals(emptySet(), ticks(eba), "the same card, the other artist's challenge")
+        repository.setTicked(sugimori, duo, ticked = true)
+        assertEquals(emptySet(), ticks(ohmura), "the same card, the other artist's challenge")
 
-        repository.setTicked(eba, legend, ticked = true)
-        repository.setTicked(higuchi, legend, ticked = false)
-        assertEquals(emptySet(), ticks(higuchi))
-        assertEquals(setOf(legend.id), ticks(eba), "unticking in one leaves the other's tick")
+        repository.setTicked(ohmura, duo, ticked = true)
+        repository.setTicked(sugimori, duo, ticked = false)
+        assertEquals(emptySet(), ticks(sugimori))
+        assertEquals(setOf(duo.id), ticks(ohmura), "unticking in one leaves the other's tick")
     }
 
     @Test
     fun theSameVersionTickedEverywhereIsOneRowPerChallenge() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master)
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Master)
-        for (id in listOf(set, higuchi, eba)) repository.setTicked(id, legend, ticked = true)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master)
+        for (id in listOf(set, sugimori, ohmura)) repository.setTicked(id, duo, ticked = true)
         // Ticking twice is still one tick.
-        repository.setTicked(eba, legend, ticked = true)
+        repository.setTicked(ohmura, duo, ticked = true)
 
-        assertEquals(listOf(set to legend.id, higuchi to legend.id, eba to legend.id), storedTicks())
+        assertEquals(listOf(set to duo.id, sugimori to duo.id, ohmura to duo.id), storedTicks())
     }
 
+    /** The Set level's one tick box ([setLevelTick]): what it records and clears is in its own challenge. */
     @Test
-    fun severalTicksInOneGoStayInTheirChallenge() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Set)
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Set)
-        repository.setTicked(set, listOf(TickChange(legend, true), TickChange(other, true)))
+    fun theSetLevelsTickChangesOnlyItsOwnChallenge() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Set)
+        repository.setTicked(set, listOf(TickChange(duo, true), TickChange(duoReverse, true), TickChange(other, true)))
+        repository.setTicked(ohmura, duoReverse, ticked = true)
+        // In Sugimori's, the card's reverse was ticked on its page.
+        repository.setTicked(sugimori, duoReverse, ticked = true)
 
-        // A Set-level tick in the illustrator's challenge clears the card's other versions there, and only there.
-        repository.setTicked(higuchi, listOf(TickChange(legendReverse, true), TickChange(legend, false)))
-        assertEquals(setOf(legendReverse.id), ticks(higuchi))
-        assertEquals(setOf(legend.id, other.id), ticks(set))
+        // Ticking the card records its own print there.
+        val tick = duoCard.setLevelTick(ticks(sugimori), emptySet(), ticked = true)
+        assertEquals(listOf(TickChange(duo, true)), tick)
+        repository.setTicked(sugimori, tick)
+        assertEquals(setOf(duo.id, duoReverse.id), ticks(sugimori))
+        assertEquals(setOf(duoReverse.id), ticks(ohmura))
+
+        // Unticking it takes every version of the card off, there and nowhere else.
+        val untick = duoCard.setLevelTick(ticks(sugimori), emptySet(), ticked = false)
+        assertEquals(setOf(TickChange(duo, false), TickChange(duoReverse, false)), untick.toSet())
+        repository.setTicked(sugimori, untick)
+        assertEquals(emptySet(), ticks(sugimori))
+        assertEquals(setOf(duo.id, duoReverse.id, other.id), ticks(set))
+        assertEquals(setOf(duoReverse.id), ticks(ohmura))
     }
 
     @Test
     fun startFreshClearsOnlyThatChallenge() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master)
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Master)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master)
         collection.setCaught(25, caught = true)
-        for (id in listOf(set, higuchi, eba)) repository.setTicked(id, legend, ticked = true)
+        for (id in listOf(set, sugimori, ohmura)) repository.setTicked(id, duo, ticked = true)
 
-        repository.clearTicks(higuchi)
-        assertEquals(emptySet(), ticks(higuchi))
-        assertEquals(setOf(legend.id), ticks(set))
-        assertEquals(setOf(legend.id), ticks(eba))
+        repository.clearTicks(sugimori)
+        assertEquals(emptySet(), ticks(sugimori))
+        assertEquals(setOf(duo.id), ticks(set))
+        assertEquals(setOf(duo.id), ticks(ohmura))
         assertEquals(true, collection.anyCaught())
 
         repository.clearTicks(set)
-        assertEquals(setOf(legend.id), ticks(eba), "a set started fresh leaves its illustrators' challenges")
+        assertEquals(setOf(duo.id), ticks(ohmura), "a set started fresh leaves its illustrators' challenges")
         assertEquals(true, collection.anyCaught())
     }
 
     @Test
     fun removingOneFromHomeLeavesTheOthersAndItsOwnTicks() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
-        val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master, setOf("reverse"))
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Set)
-        for (id in listOf(set, higuchi, eba)) repository.setTicked(id, legend, ticked = true)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master, setOf("rarity:secret"))
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Set)
+        for (id in listOf(set, sugimori, ohmura)) repository.setTicked(id, duo, ticked = true)
 
-        repository.removeFromHome(higuchi)
-        assertEquals(listOf(eba), repository.observeIllustratorChallenges().first().map { it.id })
-        assertEquals(listOf(set), repository.observeChallenges().first().map { it.id })
-        assertEquals(setOf(legend.id), ticks(higuchi), "kept for when he's tracked again")
+        repository.removeFromHome(sugimori)
+        assertEquals(listOf(ohmura), repository.observeIllustratorChallenges().first().map { it.id })
+        assertEquals(null, dao.get(set)?.removedFromHomeAt)
+        assertEquals(setOf(duo.id), ticks(sugimori), "kept for when he's tracked again")
 
         // Tracked again: the same row and ticks, the level and switches chosen now. Nobody else's changed.
-        assertEquals(higuchi, repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Set))
-        val back = db.challengeDao().get(higuchi)!!
+        assertEquals(sugimori, repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set))
+        val back = dao.get(sugimori)!!
         assertEquals(ChallengeLevel.Set to emptySet<String>(), back.level to back.switchedOff)
         assertEquals(null, back.removedFromHomeAt)
-        assertEquals(setOf(legend.id), ticks(higuchi))
-        assertEquals(ChallengeLevel.Master, db.challengeDao().get(set)?.level)
-        assertEquals(ChallengeLevel.Set, db.challengeDao().get(eba)?.level)
+        assertEquals(setOf(duo.id), ticks(sugimori))
+        assertEquals(ChallengeLevel.Master, dao.get(set)?.level)
+        assertEquals(ChallengeLevel.Set, dao.get(ohmura)?.level)
 
-        // A set removed from home takes nothing from the illustrators either.
+        // A set removed from home takes nothing from the illustrators, and Undo for one brings only that one back.
         repository.removeFromHome(set)
-        assertEquals(setOf(legend.id), ticks(eba))
-        assertEquals(listOf(higuchi, eba), repository.observeIllustratorChallenges().first().map { it.id })
+        repository.removeFromHome(ohmura)
+        repository.putBackOnHome(ohmura)
+        assertEquals(setOf(duo.id), ticks(ohmura))
+        assertEquals(listOf(sugimori, ohmura), repository.observeIllustratorChallenges().first().map { it.id })
+        assertEquals(1_700_000_000_000, dao.get(set)?.removedFromHomeAt, "the set stays off home")
+    }
+
+    @Test
+    fun aSetsLevelAndSwitchesAreItsOwn() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Set)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set, setOf("rarity:secret"))
+        repository.setTicked(sugimori, duo, ticked = true)
+
+        repository.changeSet(set, ChallengeLevel.Master, setOf("rarity:full-art"))
+
+        val illustrator = dao.get(sugimori)!!
+        assertEquals(ChallengeLevel.Set to setOf("rarity:secret"), illustrator.level to illustrator.switchedOff)
+        assertEquals(setOf(duo.id), ticks(sugimori))
+        assertEquals(emptySet(), ticks(set))
     }
 
     @Test
@@ -145,15 +188,22 @@ abstract class ChallengeIndependenceTest {
         val higuchi = repository.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Master)
         repository.setTicked(higuchi, legend, ticked = true)
         assertEquals(false, collection.anyCaught(), "an illustrator's tick catches no Pokémon")
-        assertEquals(emptyList(), repository.observeChallenges().first(), "and starts no Dex Challenge")
+        assertEquals(null, dao.dex(), "and starts no Dex Challenge")
 
         // Entei (244) is on that LEGEND card: catching it in the Dex Challenge ticks no card anywhere.
         collection.setCaught(244, caught = true)
         assertEquals(setOf(legend.id), ticks(higuchi))
         assertEquals(listOf(higuchi to legend.id), storedTicks())
-        assertEquals(listOf(ChallengeKind.Dex), repository.observeChallenges().first().map { it.kind })
+        assertEquals(null, dao.dex()?.removedFromHomeAt)
+        assertEquals(null, dao.get(higuchi)?.removedFromHomeAt)
 
-        // Start fresh on the Dex Challenge leaves the illustrator's ticks.
+        // The Dex Challenge leaving home and coming back moves no one else, and Start fresh on it leaves their ticks.
+        val dex = dao.dex()!!.id
+        repository.removeFromHome(higuchi)
+        repository.removeFromHome(dex)
+        collection.setCaught(243, caught = true)
+        assertEquals(null, dao.get(dex)?.removedFromHomeAt, "the next catch puts the Dex Challenge back")
+        assertEquals(1_700_000_000_000, dao.get(higuchi)?.removedFromHomeAt, "and nobody else")
         collection.clearCaught()
         assertEquals(false, collection.anyCaught())
         assertEquals(setOf(legend.id), ticks(higuchi))
@@ -170,35 +220,34 @@ abstract class ChallengeIndependenceTest {
         // A set whose ID is an illustrator's is still a set: the two never meet.
         val set = repository.addSetChallenge("yuka-morii", ChallengeLevel.Set)
         assertNotEquals(id, set)
-        assertEquals(null, db.challengeDao().get(set)?.illustratorId)
-        assertEquals(null, db.challengeDao().get(id)?.setId)
+        assertEquals(null, dao.get(set)?.illustratorId)
+        assertEquals(null, dao.get(id)?.setId)
     }
 
     @Test
     fun progressIsCountedFromAChallengesOwnTicks() = runTest {
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Master)
-        repository.setTicked(eba, legend, ticked = true)
-        val versions = listOf(legend, legendReverse, other)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master)
+        repository.setTicked(ohmura, duo, ticked = true)
 
-        assertEquals(0, setProgress(versions, ticks(set), ChallengeLevel.Master, emptySet()).ticked)
-        assertEquals(1, setProgress(listOf(legend, legendReverse), ticks(eba), ChallengeLevel.Master, emptySet()).ticked)
+        assertEquals(0, setProgress(listOf(duo, duoReverse, other), ticks(set), ChallengeLevel.Master, emptySet()).ticked)
+        assertEquals(1, setProgress(listOf(duo, duoReverse), ticks(ohmura), ChallengeLevel.Master, emptySet()).ticked)
     }
 
     /** Until it has a screen: home, the opening screen and the set picker never see one, and nothing is reported. */
     @Test
     fun anIllustratorChallengeIsNotOnHomeYetAndReportsNothing() = runTest {
         val dex = repository.startDexChallenge()
-        val set = repository.addSetChallenge("hgss2", ChallengeLevel.Master)
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
         analytics.events.clear()
-        val eba = repository.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Master)
-        repository.setTicked(eba, legend, ticked = true)
-        repository.removeFromHome(eba)
-        repository.putBackOnHome(eba)
-        repository.clearTicks(eba)
+        val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master)
+        repository.setTicked(ohmura, duo, ticked = true)
+        repository.removeFromHome(ohmura)
+        repository.putBackOnHome(ohmura)
+        repository.clearTicks(ohmura)
 
         assertEquals(listOf(dex, set), repository.observeChallenges().first().map { it.id })
-        assertEquals(listOf(eba), repository.observeIllustratorChallenges().first().map { it.id })
+        assertEquals(listOf(ohmura), repository.observeIllustratorChallenges().first().map { it.id })
         assertEquals(emptyList(), analytics.events)
     }
 

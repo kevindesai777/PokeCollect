@@ -137,7 +137,7 @@ abstract class AppDatabaseMigrationTest {
     }
 
     /**
-     * 3 → 4 (illustrator challenges): what 1.3 to 1.6 left behind is the same afterwards, row for row. The Dex
+     * 3 → 4 (illustrator challenges): what 1.5 and 1.6 left behind is the same afterwards, row for row. The Dex
      * Challenge, a Master set with switches, a Set-level set, a set removed from home, and their ticks.
      */
     @Test
@@ -209,6 +209,32 @@ abstract class AppDatabaseMigrationTest {
             assertEquals(1, db.count("SELECT COUNT(*) FROM set_tick"))
         } finally {
             db.close()
+        }
+    }
+
+    /** 1.3's and 1.4's database (version 2) straight to today's, 2 → 3 → 4 in one go: its challenges and ticks as they were. */
+    @Test
+    fun version2MigratesAllTheWay() {
+        val challenges = "SELECT id, kind, setId, level, switchedOff, createdAt FROM challenge ORDER BY id"
+        val ticks = "SELECT challengeId, versionId, kind FROM set_tick ORDER BY challengeId, versionId"
+        val before = helper.createDatabase(2).use { db ->
+            db.seedVersion1(caught = listOf(25), unticked = emptyList())
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (1, 'dex', NULL, NULL, '', 5)")
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (2, 'set', 'me03', 'master', 'reverse-masterball', 6)")
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (4, 'set', 'sm12', 'set', '', 7)")
+            db.execSQL("INSERT INTO set_tick VALUES (2, 'me03-006:holo', 'holo'), (2, 'me03-019:reverse', 'reverse'), (4, 'sm12-189:normal', 'normal')")
+            db.rows(challenges) to db.rows(ticks)
+        }
+
+        helper.runMigrationsAndValidate(4, AppDatabaseMigrations.all.toList()).use { db ->
+            assertEquals(before.first, db.rows(challenges))
+            assertEquals(before.second, db.rows(ticks))
+            assertEquals(
+                listOf(listOf<String?>(null, null)),
+                db.rows("SELECT DISTINCT removedFromHomeAt, illustratorId FROM challenge"),
+                "everything still on home, nobody tracking an illustrator",
+            )
+            assertEquals(listOf(listOf<String?>("25", "1")), db.rows("SELECT pokemonId, caught FROM collection"))
         }
     }
 
