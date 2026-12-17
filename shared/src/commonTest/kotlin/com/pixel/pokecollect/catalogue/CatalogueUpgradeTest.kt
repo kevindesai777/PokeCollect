@@ -51,6 +51,8 @@ abstract class CatalogueUpgradeTest {
             assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
             assertEquals(447, setProgress(prismatic, emptySet(), ChallengeLevel.Master, emptySet()).total, "counts as it did")
             assertTrue(rarityGroups(prismatic).isNotEmpty(), "and its versions carry their rarity groups")
+            assertEquals(index.illustrators.size, repository.illustrators().size, "and the illustrators are there")
+            assertEquals(10, repository.illustratorCards("sachiko-eba").size, "and their cards (the 2010 LEGEND halves)")
         } finally {
             db.close()
         }

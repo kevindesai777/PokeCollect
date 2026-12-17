@@ -30,6 +30,26 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     @Query("SELECT * FROM version WHERE setId IN (:setIds) ORDER BY position")
     abstract suspend fun versions(setIds: List<String>): List<VersionEntity>
 
+    @Query("SELECT * FROM illustrator")
+    abstract suspend fun illustrators(): List<IllustratorEntity>
+
+    /** Every card listed under an illustrator, a jointly credited one included. */
+    @Query("SELECT card.* FROM card JOIN card_illustrator ON card_illustrator.cardId = card.id WHERE card_illustrator.illustratorId = :illustratorId")
+    abstract suspend fun illustratorCards(illustratorId: String): List<CardEntity>
+
+    /**
+     * The versions of those cards. A version's ID is its card's ID, a colon and the version key ("me03-120:holo"),
+     * so a card's versions are the IDs from "me03-120:" up to "me03-120;" (the next character after a colon): a range
+     * of the version table's own key. Joining on version.cardId would read all 35,000 versions each time, as that
+     * column has no index, and an index for it would add about 0.6 MB.
+     */
+    @Query(
+        "SELECT version.* FROM card_illustrator JOIN version " +
+            "ON version.id >= card_illustrator.cardId || ':' AND version.id < card_illustrator.cardId || ';' " +
+            "WHERE card_illustrator.illustratorId = :illustratorId ORDER BY version.position",
+    )
+    abstract suspend fun illustratorVersions(illustratorId: String): List<VersionEntity>
+
     @Query("SELECT COUNT(*) FROM card")
     abstract suspend fun cardCount(): Int
 
@@ -48,8 +68,12 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
         totals: List<SetTotalEntity>,
         cards: List<CardEntity>,
         versions: List<VersionEntity>,
+        illustrators: List<IllustratorEntity>,
+        cardIllustrators: List<CardIllustratorEntity>,
     ) {
         clearMeta()
+        clearCardIllustrators()
+        clearIllustrators()
         clearVersions()
         clearCards()
         clearTotals()
@@ -60,6 +84,8 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
         insertTotals(totals)
         insertCards(cards)
         insertVersions(versions)
+        insertIllustrators(illustrators)
+        insertCardIllustrators(cardIllustrators)
         upsertMeta(CatalogueMetaEntity("version", version))
     }
 
@@ -75,6 +101,8 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     }
 
     @Query("DELETE FROM catalogue_meta") protected abstract suspend fun clearMeta()
+    @Query("DELETE FROM card_illustrator") protected abstract suspend fun clearCardIllustrators()
+    @Query("DELETE FROM illustrator") protected abstract suspend fun clearIllustrators()
     @Query("DELETE FROM version") protected abstract suspend fun clearVersions()
     @Query("DELETE FROM card") protected abstract suspend fun clearCards()
     @Query("DELETE FROM set_total") protected abstract suspend fun clearTotals()
@@ -86,5 +114,7 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     @Insert protected abstract suspend fun insertTotals(totals: List<SetTotalEntity>)
     @Insert protected abstract suspend fun insertCards(cards: List<CardEntity>)
     @Insert protected abstract suspend fun insertVersions(versions: List<VersionEntity>)
+    @Insert protected abstract suspend fun insertIllustrators(illustrators: List<IllustratorEntity>)
+    @Insert protected abstract suspend fun insertCardIllustrators(cardIllustrators: List<CardIllustratorEntity>)
     @Upsert protected abstract suspend fun upsertMeta(meta: CatalogueMetaEntity)
 }

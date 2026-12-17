@@ -488,6 +488,86 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun everyCreditedCardIsListedUnderAnIllustratorTheIndexHas() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        val ids = index.illustrators.map { it.id }
+
+        assertEquals(ids.size, ids.toSet().size, "illustrator IDs are unique")
+        assertEquals(ids.size, index.illustrators.map { it.name }.toSet().size, "and so are their names")
+        assertTrue(ids.all { Regex("[a-z0-9]+(-[a-z0-9]+)*").matches(it) }, "IDs are lower-case words with hyphens")
+        assertEquals(emptyList(), cards.filter { (it.illustrator == null) != it.illustratorIds.isEmpty() }.map { it.id }, "a credit, and someone it names")
+        assertEquals(emptyList(), cards.filter { it.illustratorIds.toSet().size != it.illustratorIds.size }.map { it.id })
+        assertEquals(ids.toSet(), cards.flatMap { it.illustratorIds }.toSet(), "nobody listed has no card, and no card names a stranger")
+    }
+
+    @Test
+    fun aCardIsUnderThePeopleItsOwnCreditNames() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        val names = index.illustrators.associate { it.id to it.name }
+        // One illustrator credited under two names is listed under one (scripts/build_catalogue.py, SAME_ILLUSTRATOR).
+        val listedUnder = mapOf("Imakuni?" to "Tomoaki Imakuni", "Dr.Ooyama" to "OOYAMA", "Anderson J" to "Anderson")
+        // The credits that are more than a name: a director beside the illustrator, and one studio's wording.
+        fun plain(credit: String) = credit.substringBefore("/Direc. ").removePrefix("Illus. & Direc. ").let { listedUnder[it] ?: it }
+
+        // 30th Celebration's 009 to 016 once took the illustrator of the energies with the same numbers.
+        val wrong = cards.filter { card ->
+            val people = card.illustratorIds.map { names.getValue(it) }
+            val credit = card.illustrator
+            when {
+                credit == null -> people.isNotEmpty()
+                people.size == 1 -> people.single() != plain(credit)
+                // A joint credit: its names in the credit's order, with only the separator between them.
+                else -> credit.split(" + ", "/") != people
+            }
+        }
+        assertEquals(emptyList(), wrong.map { "${it.id}: ${it.illustrator} -> ${it.illustratorIds}" })
+        assertEquals(listOf("miki-kudo"), cards.single { it.id == "30th-009" }.illustratorIds)
+        assertEquals(listOf("yoshirotten"), cards.single { it.id == "mee-009" }.illustratorIds)
+    }
+
+    @Test
+    fun anIllustratorCreditedUnderTwoNamesIsOneIllustrator() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        val ids = index.illustrators.map { it.id }
+
+        // Kevin, 2026-12-16. The card keeps the name it prints; the list has one entry for the person.
+        assertEquals(listOf("tomoaki-imakuni"), cards.filter { it.illustrator == "Imakuni?" }.flatMap { it.illustratorIds }.distinct())
+        assertEquals(listOf("ooyama"), cards.single { it.illustrator == "Dr.Ooyama" }.illustratorIds)
+        assertEquals(listOf("anderson"), cards.single { it.illustrator == "Anderson J" }.illustratorIds)
+        assertEquals(emptyList(), ids.filter { it in setOf("imakuni", "dr-ooyama", "anderson-j") })
+        assertEquals(emptyList(), index.illustrators.map { it.name }.filter { it in setOf("Imakuni?", "Dr.Ooyama", "Anderson J") })
+        // Two people, whatever their names suggest: each has their own entry.
+        assertTrue(ids.containsAll(listOf("nagano", "tsuyoshi-nagano", "iwamoto05", "daisuke-iwamoto")))
+    }
+
+    @Test
+    fun aJointlyCreditedCardIsUnderEachArtistAndThereIsNoJointEntry() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        fun card(id: String) = cards.single { it.id == id }
+        fun under(illustratorId: String) = cards.filter { illustratorId in it.illustratorIds }
+
+        // Kevin, 2026-12-16: the same card under Shinji and under Sachiko, never a "Shinji Higuchi + Sachiko Eba" entry.
+        val names = index.illustrators.map { it.name }.toSet()
+        assertEquals(emptyList(), names.filter { '+' in it || '/' in it || '&' in it })
+        // Nor one made of two names run together, as TCGdex had Cosmic Eclipse's Cynthia & Caitlin.
+        assertEquals(emptyList(), names.filter { name ->
+            val words = name.split(' ')
+            (1 until words.size).any { words.take(it).joinToString(" ") in names && words.drop(it).joinToString(" ") in names }
+        })
+        assertEquals(listOf("ken-sugimori", "yusuke-ohmura"), card("sm12-189").illustratorIds)
+        assertEquals("Ken Sugimori/Yusuke Ohmura", card("sm12-189").illustrator, "as the card prints it")
+        assertEquals(listOf("shinji-higuchi", "sachiko-eba"), card("hgss2-90").illustratorIds)
+        assertEquals("Shinji Higuchi + Sachiko Eba", card("hgss2-90").illustrator, "the card page keeps the credit as printed")
+        assertEquals(10, under("sachiko-eba").size)
+        assertEquals(6, under("noriko-takaya").size)
+        assertEquals(20, under("shinji-higuchi").size, "his own 4, and the 16 he shares")
+        assertTrue(under("shinji-higuchi").containsAll(under("sachiko-eba") + under("noriko-takaya")))
+        // A director isn't an illustrator; a studio is one entry.
+        assertEquals(listOf("kent-kanetsuna"), card("hgss3-7").illustratorIds)
+        assertEquals("Illus. & Direc. The Pokémon Company Art Team", under("the-pokemon-company-art-team").map { it.illustrator }.distinct().single())
+    }
+
+    @Test
     fun subsetsHaveATrackableParent() {
         val byId = index.sets.associateBy { it.id }
         for (subset in index.sets.filter { it.kind == SetKind.Subset }) {

@@ -82,9 +82,25 @@ data class CatalogueCard(
     /** supporter, item, tool, stadium, basic, special. */
     val subtype: String?,
     val dexIds: List<Int>,
+    /** The credit as the card prints it ("Shinji Higuchi + Sachiko Eba"); null where nobody is credited. */
     val illustrator: String?,
+    /**
+     * The [Illustrator.id] of everyone that credit names, in its order: the card is listed under each of them.
+     * Nearly always one; empty when [illustrator] is null.
+     */
+    val illustratorIds: List<String> = emptyList(),
     /** In the order the card lists them. Every card has at least one. */
     val versions: List<CatalogueVersion>,
+)
+
+/**
+ * Someone cards are credited to: a person or a studio. A jointly credited card is listed under each of them; there is
+ * no entry for the pair.
+ */
+data class Illustrator(
+    /** "yuka-morii". Never changes (scripts/catalogue/illustrator-ids.txt), even when [name] is respelt. */
+    val id: String,
+    val name: String,
 )
 
 data class CatalogueVersion(
