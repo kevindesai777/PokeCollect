@@ -94,4 +94,10 @@ data class CatalogueVersion(
     val setId: String,
     /** normal, holo, reverse, reverse-pokeball… */
     val kind: String,
+    /**
+     * The card's "Set includes" group ("special-illustration", "secret"…): the cards above a set's regular ones,
+     * which a challenge can leave out a group at a time. Null for a regular card, which always counts, and for
+     * every card of a subset. A card's versions all have the same one.
+     */
+    val rarityGroup: String? = null,
 )

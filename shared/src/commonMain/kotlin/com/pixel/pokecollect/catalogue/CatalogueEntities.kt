@@ -86,6 +86,8 @@ data class VersionEntity(
     val kind: String,
     /** Order on the card, as the catalogue lists them. */
     val position: Int,
+    /** The card's "Set includes" group ("secret"), which a switch leaves out; null for a regular card. */
+    val rarityGroup: String?,
 )
 
 @Entity(tableName = "catalogue_meta")

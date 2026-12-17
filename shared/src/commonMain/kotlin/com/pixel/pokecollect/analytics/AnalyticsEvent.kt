@@ -14,7 +14,8 @@ sealed interface AnalyticsEvent {
 
     /**
      * A challenge goes on home: created, or [returning] after Remove from home. A set's [editionsOff] counts the
-     * editions (1st Edition, Shadowless) it leaves out at its level; null for the Dex Challenge.
+     * editions (1st Edition, Shadowless) it leaves out at its level, and [raritiesOff] names the rarity groups it
+     * leaves out ("secret"; "Set includes" on the level step); both null for the Dex Challenge.
      */
     data class ChallengeStarted(
         val kind: ChallengeKind,
@@ -22,6 +23,7 @@ sealed interface AnalyticsEvent {
         val level: ChallengeLevel?,
         val returning: Boolean,
         val editionsOff: Int? = null,
+        val raritiesOff: List<String>? = null,
     ) : AnalyticsEvent {
         override val name = "challenge_started"
         override val properties = buildMap {
@@ -30,6 +32,7 @@ sealed interface AnalyticsEvent {
             level?.let { put("level", it.value()) }
             put("returning", returning)
             editionsOff?.let { put("editions_off", it) }
+            raritiesOff?.let { putAll(rarityProperties(it)) }
         }
     }
 
@@ -47,8 +50,9 @@ sealed interface AnalyticsEvent {
     }
 
     /**
-     * A tracked set's level step saved with a change: the level it had and has, and how many pattern
-     * reverses, editions and subsets it now leaves out (counts only, as they count at [level]).
+     * A tracked set's level step saved with a change: the level it had and has, how many pattern
+     * reverses, editions and subsets it now leaves out (counts only, as they count at [level]), and which
+     * rarity groups ([raritiesOff]: "secret", "special-illustration").
      */
     data class ChallengeChanged(
         val setId: String,
@@ -57,6 +61,7 @@ sealed interface AnalyticsEvent {
         val patternsOff: Int,
         val subsetsOff: Int,
         val editionsOff: Int = 0,
+        val raritiesOff: List<String> = emptyList(),
     ) : AnalyticsEvent {
         override val name = "challenge_changed"
         override val properties = mapOf(
@@ -67,7 +72,7 @@ sealed interface AnalyticsEvent {
             "patterns_off" to patternsOff,
             "subsets_off" to subsetsOff,
             "editions_off" to editionsOff,
-        )
+        ) + rarityProperties(raritiesOff)
     }
 
     /** A set's list ↔ binder button: the layout it switched to. */
@@ -211,4 +216,13 @@ enum class MainServerFailure { Error, Unreachable }
 enum class CardList { Dex, SetList, SetBinder, SetPreview }
 
 /** `NotUnderstood` → `not_understood`: the names PostHog shows. */
+/**
+ * The rarity groups a set leaves out: how many, and which, as the catalogue's own group IDs in a fixed order
+ * ("secret,special-illustration"). The second only when there are any.
+ */
+private fun rarityProperties(groups: List<String>): Map<String, Any> = buildMap {
+    put("rarities_off", groups.size)
+    if (groups.isNotEmpty()) put("rarity_groups_off", groups.sorted().joinToString(","))
+}
+
 private fun Enum<*>.value(): String = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase()

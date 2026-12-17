@@ -23,9 +23,9 @@ data class SetViewOptions(
 /** A titled part of a set: the main set, its secret rares, cards filed from another set, each subset. */
 data class SetSection(val title: String?, val cards: List<CatalogueCard>)
 
-/** The versions this challenge counts: none of a switched-off kind or subset. */
+/** The versions this challenge counts: none of a switched-off kind, subset or rarity group. */
 fun CatalogueCard.countedVersions(switchedOff: Set<String>): List<CatalogueVersion> =
-    versions.filter { it.kind !in switchedOff && it.setId !in switchedOff }
+    versions.filter { it.countsWith(switchedOff) }
 
 /**
  * The version a Set-level tick records: the card's own print, normal or else holo. With two, the first

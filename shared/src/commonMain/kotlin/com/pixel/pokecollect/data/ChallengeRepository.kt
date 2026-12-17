@@ -43,8 +43,13 @@ class ChallengeRepository(
         val before = dao.forSet(setId)
         val id = dao.setChallenge(setId, level, switchedOff, createdAt = now())
         if (before == null || before.removedFromHomeAt != null) {
-            val editionsOff = switchedOffAt(level, switchedOff).count { it in EditionKinds }
-            analytics.track(AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, setId, level, returning = before != null, editionsOff = editionsOff))
+            val off = switchedOffAt(level, switchedOff)
+            analytics.track(
+                AnalyticsEvent.ChallengeStarted(
+                    ChallengeKind.Set, setId, level, returning = before != null,
+                    editionsOff = off.count { it in EditionKinds }, raritiesOff = rarityGroupsOff(off),
+                ),
+            )
         }
         return id
     }
@@ -83,14 +88,22 @@ class ChallengeRepository(
         val setId = before.setId ?: return
         val levelBefore = before.level ?: ChallengeLevel.Set
         if (levelBefore != level || before.countedOff != after.countedOff) {
-            val (editions, rest) = after.countedOff.partition { it in EditionKinds }
+            val rarities = rarityGroupsOff(after.countedOff)
+            val (editions, rest) = after.countedOff.filter { rarityGroupOf(it) == null }.partition { it in EditionKinds }
             val (patterns, subsets) = rest.partition { it.startsWith("reverse-") }
             analytics.track(
                 AnalyticsEvent.ChallengeChanged(
                     setId, levelBefore, level, patternsOff = patterns.size, subsetsOff = subsets.size, editionsOff = editions.size,
+                    raritiesOff = rarities,
                 ),
             )
         }
+    }
+
+    /** The rarity groups among [switchedOff], for the events: only the catalogue's own IDs, in their order. */
+    private fun rarityGroupsOff(switchedOff: Set<String>): List<String> {
+        val off = switchedOff.mapNotNull { rarityGroupOf(it) }
+        return RarityGroups.filter { it in off }
     }
 
     suspend fun setTicked(challengeId: Long, version: CatalogueVersion, ticked: Boolean) {

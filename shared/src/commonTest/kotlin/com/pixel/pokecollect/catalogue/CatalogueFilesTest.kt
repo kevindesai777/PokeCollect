@@ -1,6 +1,12 @@
 package com.pixel.pokecollect.catalogue
 
+import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.RarityGroups
+import com.pixel.pokecollect.data.rarityGroupOf
+import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.rarityRank
+import com.pixel.pokecollect.data.raritySwitch
+import com.pixel.pokecollect.data.setProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,6 +37,16 @@ class CatalogueFilesTest {
         val unranked = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
             .mapNotNull { it.rarity }.toSet().filter { rarityRank(it) == rarityRank(null) }
         assertEquals(emptyList(), unranked)
+    }
+
+    @Test
+    fun everyRarityGroupIsOneTheAppKnows() {
+        // "Set includes" lists a set's groups in RarityGroups' order, each with its own label.
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        assertEquals(RarityGroups.toSet(), cards.flatMap { it.versions }.mapNotNull { it.rarityGroup }.toSet())
+        assertTrue(cards.all { card -> card.versions.map { it.rarityGroup }.toSet().size == 1 }, "a card's versions share its group")
+        val subsets = index.sets.filter { it.kind == SetKind.Subset }.map { it.id }.toSet()
+        assertTrue(cards.filter { it.setId in subsets }.all { it.versions.first().rarityGroup == null }, "a subset is one switch already")
     }
 
     @Test
@@ -475,5 +491,70 @@ class CatalogueFilesTest {
         assertEquals(listOf("champions", "path"), searchWords("Champion's Path"))
         assertEquals(listOf("brs", "tg"), searchWords("BRS:TG"))
         assertEquals(listOf("sword", "shield"), searchWords("Sword & Shield"))
+    }
+
+    // ---- People who tracked a set before rarity groups ("Set includes", 2026-12-16) --------------------
+
+    private fun challengeVersions(set: CardSet): List<CatalogueVersion> =
+        (listOf(set) + index.sets.filter { it.parentSetId == set.id })
+            .flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }.flatMap { it.versions }
+
+    @Test
+    fun aSetTrackedBeforeRarityGroupsCountsWhatItDid() {
+        // Nothing switched off: every trackable set is still its cards and its versions, subsets included.
+        for (set in index.sets.filter { it.isTrackable }) {
+            val all = listOf(set) + index.sets.filter { it.parentSetId == set.id }
+            val versions = challengeVersions(set)
+            assertEquals(all.sumOf { it.cardCount }, setProgress(versions, emptySet(), ChallengeLevel.Set, emptySet()).total, "${set.id} at the Set level")
+            assertEquals(all.sumOf { it.masterCount }, setProgress(versions, emptySet(), ChallengeLevel.Master, emptySet()).total, "${set.id} at Master")
+        }
+    }
+
+    @Test
+    fun theSwitchesPeopleAlreadyHaveCountAsTheyDid() {
+        // A stored switch from before is a version kind ("reverse-masterball", the old "reverse") or a subset's ID.
+        // Each still leaves out exactly the versions of that kind or subset, whatever group their cards are in.
+        for (set in index.sets.filter { it.isTrackable }) {
+            val versions = challengeVersions(set)
+            val oldSwitches = versions.map { it.kind }.toSet() + versions.map { it.setId }.toSet() - set.id
+            for (switch in oldSwitches) {
+                val expected = versions.filter { it.kind != switch && it.setId != switch }
+                val progress = setProgress(versions, emptySet(), ChallengeLevel.Master, setOf(switch))
+                assertEquals(expected.size, progress.total, "${set.id} without $switch")
+                assertEquals(expected.map { it.cardId }.toSet().size, progress.cards, "${set.id} without $switch, cards")
+            }
+        }
+    }
+
+    @Test
+    fun everyRarityGroupOffStillLeavesASet() {
+        // No set is only chase cards: with every "Set includes" switch off there are still cards to collect.
+        for (set in index.sets.filter { it.isTrackable }) {
+            val versions = challengeVersions(set)
+            val groups = rarityGroups(versions)
+            val off = groups.map { raritySwitch(it.first) }.toSet()
+            val left = setProgress(versions, emptySet(), ChallengeLevel.Set, off)
+            assertTrue(left.total > 0, "${set.id} has no regular cards")
+            val own = versions.filter { it.setId == set.id }.map { it.cardId }.toSet().size
+            val subsets = versions.filter { it.setId != set.id }.map { it.cardId }.toSet().size
+            assertEquals(own - groups.sumOf { it.second } + subsets, left.total, "${set.id}: each card is in one group at most")
+        }
+    }
+
+    @Test
+    fun rarityGroupIdsNeverChange() {
+        // Stored in people's switches as "rarity:<id>" once a release has them. Add to this list; never rename or remove.
+        assertEquals(
+            listOf(
+                "holo", "pokemon-ex", "lv-x", "prime", "legend", "pokemon-ex-caps", "break", "pokemon-gx", "pokemon-v",
+                "double-rare", "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art",
+                "mega-attack", "special-illustration", "futuristic", "secret",
+            ),
+            RarityGroups,
+        )
+        assertEquals("rarity:special-illustration", raritySwitch("special-illustration"))
+        assertEquals("special-illustration", rarityGroupOf("rarity:special-illustration"))
+        // What was stored before: none of these is a rarity switch.
+        for (old in listOf("reverse", "reverse-masterball", "1st-edition", "shadowless", "swsh9tg", "30th-rgb")) assertEquals(null, rarityGroupOf(old))
     }
 }

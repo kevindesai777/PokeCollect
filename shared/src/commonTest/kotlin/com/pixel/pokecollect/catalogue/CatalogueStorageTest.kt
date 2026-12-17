@@ -2,6 +2,7 @@ package com.pixel.pokecollect.catalogue
 
 import androidx.room.useReaderConnection
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.setProgress
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -97,6 +98,9 @@ abstract class CatalogueStorageTest {
 
         val versions = repository.versions("sv08.5")
         assertEquals(447, setProgress(versions, emptySet(), ChallengeLevel.Master, emptySet()).total)
+        // A card's rarity group comes back from the database, on the counting read and the cards' own.
+        assertEquals(listOf("double-rare" to 25, "full-art" to 12, "special-illustration" to 32, "secret" to 5), rarityGroups(versions))
+        assertEquals("special-illustration", repository.cards("sv08.5").single { it.number == "161" }.versions.single().rarityGroup)
     }
 
     @Test

@@ -51,13 +51,58 @@ val EditionKinds: List<String> = listOf("shadowless", "1st-edition")
 fun isMasterSwitch(key: String): Boolean = key.startsWith("reverse-") || key in EditionKinds
 
 /**
+ * A set's rarity groups, in the order the level step lists them ("Set includes", Kevin, 2026-12-16): the cards
+ * above its regular ones, each group a switch. The catalogue gives a card its group (scripts/build_catalogue.py,
+ * RARITY_GROUPS); the IDs are stored with a person's switches, so they never change.
+ */
+val RarityGroups: List<String> = listOf(
+    // Each era's top regular cards (Kevin, 2026-12-16): vintage holo rares, Pokémon-ex, LV.X, Primes, LEGENDs,
+    // Pokémon-EX, BREAK, Pokémon-GX, Pokémon V, and the Double Rares.
+    "holo", "pokemon-ex", "lv-x", "prime", "legend", "pokemon-ex-caps", "break", "pokemon-gx", "pokemon-v", "double-rare",
+    "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art", "mega-attack",
+    "special-illustration", "futuristic", "secret",
+)
+
+private const val RARITY_SWITCH = "rarity:"
+
+/** The switch that leaves [group] out ("rarity:secret"). The prefix keeps it apart from a version kind or a subset's ID. */
+fun raritySwitch(group: String): String = RARITY_SWITCH + group
+
+/** The rarity group of a [raritySwitch] key, or null for any other switch. */
+fun rarityGroupOf(key: String): String? = if (key.startsWith(RARITY_SWITCH)) key.removePrefix(RARITY_SWITCH) else null
+
+/**
+ * Whether a challenge with these switches counts this version: not when its kind ("reverse-masterball"), its
+ * subset ("swsh9tg") or its card's rarity group ("rarity:secret") is switched off.
+ */
+fun CatalogueVersion.countsWith(switchedOff: Set<String>): Boolean =
+    kind !in switchedOff && setId !in switchedOff && (rarityGroup == null || raritySwitch(rarityGroup) !in switchedOff)
+
+/** A set's rarity groups and how many cards each has, in [RarityGroups]' order. Empty for most older sets. */
+fun rarityGroups(versions: List<CatalogueVersion>): List<Pair<String, Int>> =
+    versions.filter { it.rarityGroup != null }
+        .groupBy({ it.rarityGroup!! }, { it.cardId })
+        .map { (group, cardIds) -> group to cardIds.toSet().size }
+        .sortedWith(compareBy({ RarityGroups.indexOf(it.first).let { i -> if (i < 0) RarityGroups.size else i } }, { it.first }))
+
+/**
+ * How many versions each Master switch (a pattern reverse, an edition) stands for, as the level step says beside
+ * it: the ones that would count with that switch on. A switched-off subset's or rarity group's versions aren't
+ * among them, so with Base Set's holo rares off, 1st Edition is 86 versions, not 101.
+ */
+fun masterSwitchCounts(versions: List<CatalogueVersion>, switchedOff: Set<String>): Map<String, Int> {
+    val others = switchedOff.filterNotTo(HashSet()) { isMasterSwitch(it) }
+    return versions.filter { isMasterSwitch(it.kind) && it.countsWith(others) }.groupingBy { it.kind }.eachCount()
+}
+
+/**
  * What [level] leaves out of the counts, from what the person switched off (Kevin, 2026-12-10):
  * - The level decides reverse holos: Set has none, Master has them. A stored "reverse" (the switch
  *   before 2026-12-10) is ignored.
  * - Pattern reverses ("reverse-masterball") and editions ("1st-edition") are switched at Master only; the
  *   Set level ignores them (any edition is the card there), and keeps them stored in case the person moves
  *   to Master.
- * - Subsets ("swsh9tg") are switched at both levels.
+ * - Subsets ("swsh9tg") and rarity groups ("rarity:secret") are switched at both levels.
  */
 fun switchedOffAt(level: ChallengeLevel, switchedOff: Set<String>): Set<String> =
     switchedOff.filterTo(HashSet()) { key ->
@@ -73,7 +118,8 @@ private val kindOrder = listOf("normal", "holo") + EditionKinds + listOf("revers
 /**
  * Counts [ticks] (version IDs) against a set's [versions] (its subsets' included).
  *
- * - A version counts unless its kind ("reverse-masterball") or its set ("swsh9tg") is in [switchedOff].
+ * - A version counts unless its kind ("reverse-masterball"), its set ("swsh9tg") or its card's rarity group
+ *   ("rarity:secret") is in [switchedOff].
  * - Set level: a card counts once if any of its counted versions is ticked. A card whose only ticked
  *   version is switched off doesn't count.
  * - Master: every counted version.
@@ -85,7 +131,7 @@ fun setProgress(
     level: ChallengeLevel,
     switchedOff: Set<String>,
 ): SetProgress {
-    val counted = versions.filter { it.kind !in switchedOff && it.setId !in switchedOff }
+    val counted = versions.filter { it.countsWith(switchedOff) }
     val ticked = counted.filter { it.id in ticks }
     val cards = counted.mapTo(HashSet()) { it.cardId }.size
     val cardsTicked = ticked.mapTo(HashSet()) { it.cardId }.size

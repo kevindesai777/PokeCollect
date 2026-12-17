@@ -195,7 +195,7 @@ abstract class ChallengeRepositoryTest {
                 AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Dex),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex),
                 AnalyticsEvent.ChallengeStarted(ChallengeKind.Dex, null, null, returning = true),
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Set, returning = false, editionsOff = 0),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Set, returning = false, editionsOff = 0, raritiesOff = emptyList()),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Dex),
             ),
             analytics.events,
@@ -211,10 +211,51 @@ abstract class ChallengeRepositoryTest {
 
         assertEquals(
             listOf(
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Master, returning = false, editionsOff = 0),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "me03", ChallengeLevel.Master, returning = false, editionsOff = 0, raritiesOff = emptyList()),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Set, "me03", ChallengeLevel.Master),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.Undo, ChallengeKind.Set, "me03", ChallengeLevel.Master),
                 AnalyticsEvent.ChallengeMenu(MenuChoice.StartFresh, ChallengeKind.Set, "me03", ChallengeLevel.Master),
+            ),
+            analytics.events,
+        )
+    }
+
+    @Test
+    fun aSetTrackedBeforeRarityGroupsKeepsItsSwitchesAndTicks() = runTest {
+        // As 1.6 stored it: a pattern off and the old "reverse" switch, with a tick.
+        val id = repository.addSetChallenge("sv08.5", ChallengeLevel.Master, setOf("reverse", "reverse-masterball"))
+        repository.setTicked(id, exeggcutePokeBall, ticked = true)
+
+        // The level step now adds a rarity switch beside them...
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball", raritySwitch("special-illustration")))
+        var challenge = repository.observeChallenges().first().single()
+        assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.switchedOff)
+        assertEquals(setOf("reverse-masterball", "rarity:special-illustration"), challenge.countedOff)
+        assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
+
+        // ...and takes it off again: back to what it was.
+        repository.changeSet(id, ChallengeLevel.Master, setOf("reverse-masterball"))
+        challenge = repository.observeChallenges().first().single()
+        assertEquals(setOf("reverse-masterball"), challenge.switchedOff)
+        assertEquals(setOf(exeggcutePokeBall.id), repository.observeTicks(id).first())
+    }
+
+    @Test
+    fun switchedOffRarityGroupsAreReportedAtEitherLevel() = runTest {
+        val secret = raritySwitch("secret")
+        val id = repository.addSetChallenge("swsh12.5", ChallengeLevel.Set, setOf(secret))
+        repository.changeSet(id, ChallengeLevel.Set, setOf(secret, raritySwitch("full-art"), "swsh12.5gg"))
+        repository.changeSet(id, ChallengeLevel.Master, setOf("swsh12.5gg"))
+
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ChallengeStarted(
+                    ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false, editionsOff = 0, raritiesOff = listOf("secret"),
+                ),
+                AnalyticsEvent.ChallengeChanged(
+                    "swsh12.5", ChallengeLevel.Set, ChallengeLevel.Set, patternsOff = 0, subsetsOff = 1, raritiesOff = listOf("full-art", "secret"),
+                ),
+                AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 0, subsetsOff = 1),
             ),
             analytics.events,
         )
@@ -230,7 +271,7 @@ abstract class ChallengeRepositoryTest {
 
         assertEquals(
             listOf(
-                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false, editionsOff = 0),
+                AnalyticsEvent.ChallengeStarted(ChallengeKind.Set, "swsh12.5", ChallengeLevel.Set, returning = false, editionsOff = 0, raritiesOff = emptyList()),
                 AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 1, subsetsOff = 1),
                 AnalyticsEvent.ChallengeChanged("swsh12.5", ChallengeLevel.Master, ChallengeLevel.Set, patternsOff = 0, subsetsOff = 1),
             ),

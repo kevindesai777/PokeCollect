@@ -222,4 +222,32 @@ class SetViewTest {
         val tracked = sections(brilliantStars, brilliantStarsCards, subsets = gallery, view = SetViewOptions(order = SetOrder.RarestFirst))
         assertEquals(listOf("Main set", "Secret rares", "Trainer Gallery"), tracked.map { it.title })
     }
+
+    @Test
+    fun aSwitchedOffRarityGroupLeavesTheSetsScreen() {
+        val evolvingSkies = set("swsh7")
+        val all = sections(evolvingSkies, cards("swsh7")).associate { it.title to it.cards.size }
+        assertEquals(mapOf<String?, Int>("Main set" to 203, "Secret rares" to 34), all)
+        val withoutSecrets = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")))
+        assertEquals(203, withoutSecrets.single().cards.size, "one section, so no title")
+        val regularOnly = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret"), raritySwitch("full-art")))
+        assertEquals((1..165).map { "$it" }, regularOnly.single().cards.map { it.number })
+        // Search doesn't find a card that isn't counted.
+        assertEquals(0, sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")), query = "215").single().cards.size)
+    }
+
+    @Test
+    fun tickingAtTheSetLevelNeverTouchesASwitchedOffGroup() {
+        val umbreonVmaxAlt = cards("swsh7").single { it.number == "215" }
+        val off = setOf(raritySwitch("secret"))
+        val ticked = setOf("swsh7-215:holo")
+        assertEquals(0, umbreonVmaxAlt.countedVersions(off).size)
+        assertEquals(null, umbreonVmaxAlt.ownPrint(off))
+        // The card isn't on screen while its group is off; nothing can tick or untick it.
+        assertEquals(0, umbreonVmaxAlt.setLevelTick(ticked, off, ticked = false).size)
+        assertEquals(0, umbreonVmaxAlt.setLevelTick(emptySet(), off, ticked = true).size)
+        assertEquals(null, umbreonVmaxAlt.has(ticked, ChallengeLevel.Set, off, kind = null))
+        // With the group on, it behaves like any card.
+        assertEquals(listOf("swsh7-215:holo"), umbreonVmaxAlt.setLevelTick(ticked, emptySet(), ticked = false).map { it.version.id })
+    }
 }
