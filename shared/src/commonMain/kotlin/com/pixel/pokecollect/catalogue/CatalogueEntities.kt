@@ -73,7 +73,27 @@ data class CardEntity(
     /** Trainer or energy kind: supporter, item, tool, stadium, basic, special. */
     val subtype: String?,
     val dexIds: List<Int>,
+    /** The credit as printed. */
     val illustrator: String?,
+    /** Who that credit names ([IllustratorEntity.id]); [CardIllustratorEntity] has the same, to look up by illustrator. */
+    val illustratorIds: List<String>,
+)
+
+@Entity(tableName = "illustrator")
+data class IllustratorEntity(
+    /** "yuka-morii". Never changes (scripts/catalogue/illustrator-ids.txt). */
+    @PrimaryKey val id: String,
+    val name: String,
+)
+
+/**
+ * One row per illustrator of a card: a jointly credited card has a row for each. The key starts with the illustrator,
+ * so it is the index for "this illustrator's cards"; a card's own illustrators are on its row ([CardEntity.illustratorIds]).
+ */
+@Entity(tableName = "card_illustrator", primaryKeys = ["illustratorId", "cardId"])
+data class CardIllustratorEntity(
+    val illustratorId: String,
+    val cardId: String,
 )
 
 @Entity(tableName = "version", indices = [Index(value = ["setId"])])

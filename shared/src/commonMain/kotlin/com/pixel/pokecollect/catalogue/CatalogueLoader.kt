@@ -32,6 +32,8 @@ class CatalogueLoader(
             versions = cards.flatMap { card ->
                 card.versions.mapIndexed { position, v -> VersionEntity(v.id, v.cardId, v.setId, v.kind, position, v.rarityGroup) }
             },
+            illustrators = index.illustrators.map { IllustratorEntity(it.id, it.name) },
+            cardIllustrators = cards.flatMap { card -> card.illustratorIds.distinct().map { CardIllustratorEntity(it, card.id) } },
         )
         // Housekeeping: gives back the disk space the swap left in the WAL. A failure costs only that space, so it
         // never fails the load.
@@ -54,5 +56,5 @@ private fun CardSet.toEntity() = CardSetEntity(
 private fun CatalogueCard.toEntity() = CardEntity(
     id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
     suffix = suffix, rarity = rarity, category = category.code, types = types, subtype = subtype, dexIds = dexIds,
-    illustrator = illustrator,
+    illustrator = illustrator, illustratorIds = illustratorIds,
 )

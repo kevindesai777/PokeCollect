@@ -105,6 +105,30 @@ class CatalogueRepository(
     suspend fun versions(setId: String): List<CatalogueVersion> =
         dao.versions(challengeSetIds(setId)).map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind, it.rarityGroup) }
 
+    /**
+     * Everyone a card is credited to, people and studios, A to Z by the letters and digits of the name: "Big Mama"
+     * Tagawa is under B and Mékayu between Megumi and Midori, whatever their case, accents and quote marks.
+     */
+    suspend fun illustrators(): List<Illustrator> {
+        ensureLoaded()
+        return dao.illustrators()
+            .map { searchWords(it.name).joinToString(" ") to Illustrator(it.id, it.name) }
+            .sortedWith(compareBy({ it.first }, { it.second.id }))
+            .map { it.second }
+    }
+
+    /**
+     * Every card listed under an illustrator, oldest set first and in number order inside a set. A jointly credited
+     * card is in each of its illustrators' lists.
+     */
+    suspend fun illustratorCards(illustratorId: String): List<CatalogueCard> {
+        val released = sets().associate { it.id to it.releaseDate }
+        val versions = dao.illustratorVersions(illustratorId).groupBy { it.cardId }
+        return dao.illustratorCards(illustratorId)
+            .sortedWith(compareBy({ released[it.setId].orEmpty() }, { it.setId }, { it.sortKey }))
+            .map { it.toCard(versions[it.id].orEmpty()) }
+    }
+
     private suspend fun challengeSetIds(setId: String): List<String> = listOf(setId) + subsets(setId).map { it.id }
 }
 
@@ -117,7 +141,7 @@ private fun CardSetEntity.toCardSet(totals: Map<String, Int>) = CardSet(
 private fun CardEntity.toCard(versions: List<VersionEntity>) = CatalogueCard(
     id = id, setId = setId, fromSetId = fromSetId, number = number, sortKey = sortKey, printedNumber = printedNumber, name = name,
     suffix = suffix, rarity = rarity, category = CardCategory.of(category), types = types, subtype = subtype,
-    dexIds = dexIds, illustrator = illustrator,
+    dexIds = dexIds, illustrator = illustrator, illustratorIds = illustratorIds,
     versions = versions.map { CatalogueVersion(it.id, it.cardId, it.setId, it.kind, it.rarityGroup) },
 )
 

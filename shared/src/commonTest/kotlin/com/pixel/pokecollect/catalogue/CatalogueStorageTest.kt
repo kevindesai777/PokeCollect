@@ -104,6 +104,56 @@ abstract class CatalogueStorageTest {
     }
 
     @Test
+    fun theRepositoryListsIllustratorsAndTheirCards() = runTest {
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+
+        val fromFiles = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        val illustrators = repository.illustrators()
+        assertEquals(index.illustrators.toSet(), illustrators.toSet())
+        // A to Z by letters: the quote mark doesn't put "Big Mama" Tagawa first, nor the accent Mékayu last of the Ms.
+        val order = illustrators.map { it.id }
+        assertTrue(order.indexOf("big-mama-tagawa") in order.indexOf("atsuko-nishida")..order.indexOf("chibi"))
+        assertTrue(order.indexOf("mekayu") in order.indexOf("megumi-mizutani")..order.indexOf("midori-harada"))
+
+        // Everyone's cards and versions are the ones the files list under them, nobody's more or fewer.
+        for (illustrator in illustrators) {
+            val expected = fromFiles.filter { illustrator.id in it.illustratorIds }
+            val cards = repository.illustratorCards(illustrator.id)
+            assertEquals(expected.map { it.id }.toSet(), cards.map { it.id }.toSet(), illustrator.id)
+            assertEquals(expected.size, cards.size, "${illustrator.id}: each card once")
+            assertEquals(expected.flatMap { it.versions }.map { it.id }.toSet(), cards.flatMap { it.versions }.map { it.id }.toSet(), illustrator.id)
+            assertEquals(expected.sumOf { it.versions.size }, dao.illustratorVersions(illustrator.id).size, illustrator.id)
+        }
+
+        val morii = repository.illustratorCards("yuka-morii")
+        assertEquals("neo2-37", morii.first().id, "oldest set first")
+        assertTrue(morii.all { it.illustratorIds == listOf("yuka-morii") && it.illustrator == "Yuka Morii" })
+        assertEquals(morii.first().versions, repository.cards("neo2").single { it.id == "neo2-37" }.versions, "a card's versions, in its order")
+
+        // A jointly credited card is the same card under each artist: same ID, same versions.
+        val eba = repository.illustratorCards("sachiko-eba")
+        val higuchi = repository.illustratorCards("shinji-higuchi")
+        assertTrue(eba.isNotEmpty() && higuchi.size > eba.size)
+        assertTrue(higuchi.containsAll(eba))
+        assertEquals(listOf("shinji-higuchi", "sachiko-eba"), eba.first().illustratorIds)
+        assertEquals("Shinji Higuchi + Sachiko Eba", eba.first().illustrator)
+        assertEquals(listOf("hgss2-90:holo"), eba.first().versions.map { it.id })
+
+        // A set's cards carry them too; a card nobody is credited for has none; nobody's list is somebody else's.
+        assertEquals(listOf("shinji-higuchi", "sachiko-eba"), repository.cards("hgss2").single { it.number == "90" }.illustratorIds)
+        val uncredited = fromFiles.first { it.illustrator == null }
+        assertEquals(emptyList(), repository.cards(uncredited.setId).single { it.id == uncredited.id }.illustratorIds, "${uncredited.id}: nobody credited")
+        assertEquals(emptyList(), repository.illustratorCards("nobody"))
+        assertEquals(emptyList(), dao.illustratorVersions("nobody"))
+
+        // An update replaces them like everything else.
+        assertTrue(CatalogueLoader(dao, nextVersion).loadIfNeeded())
+        assertEquals(index.illustrators.size, dao.illustrators().size)
+        assertEquals(morii.size, dao.illustratorCards("yuka-morii").size)
+        assertEquals(morii.sumOf { it.versions.size }, dao.illustratorVersions("yuka-morii").size)
+    }
+
+    @Test
     fun cardsCountInTheSetWhosePacksTheyComeFrom() = runTest {
         val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
         fun master(versions: List<CatalogueVersion>) = setProgress(versions, emptySet(), ChallengeLevel.Master, emptySet()).total

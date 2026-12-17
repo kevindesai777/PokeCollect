@@ -32,6 +32,7 @@ object CatalogueFiles {
                     cardCount = s.cards, masterCount = s.master, aliases = s.aliases, totals = s.versions,
                 )
             },
+            illustrators = index.illustrators.map { Illustrator(it.id, it.name) },
         )
     }
 
@@ -44,7 +45,7 @@ object CatalogueFiles {
             CatalogueCard(
                 id = cardId, setId = set.id, fromSetId = c.from, number = c.number, sortKey = c.sort, printedNumber = c.printed, name = c.name,
                 suffix = c.suffix, rarity = c.rarity, category = CardCategory.of(c.category), types = c.types,
-                subtype = c.subtype, dexIds = c.dex, illustrator = c.illustrator,
+                subtype = c.subtype, dexIds = c.dex, illustrator = c.illustrator, illustratorIds = c.illustrators,
                 versions = c.versions.map { (key, kind) -> CatalogueVersion("$cardId:$key", cardId, set.id, kind, c.group) },
             )
         }
@@ -55,10 +56,18 @@ object CatalogueFiles {
     }
 }
 
-class CatalogueIndex(val version: String, val eras: List<Era>, val sets: List<CardSet>)
+class CatalogueIndex(val version: String, val eras: List<Era>, val sets: List<CardSet>, val illustrators: List<Illustrator>)
 
 @Serializable
-private class IndexFile(val version: String, val eras: List<EraLine>, val sets: List<SetLine>)
+private class IndexFile(
+    val version: String,
+    val eras: List<EraLine>,
+    val sets: List<SetLine>,
+    val illustrators: List<IllustratorLine> = emptyList(),
+)
+
+@Serializable
+private class IllustratorLine(val id: String, val name: String)
 
 @Serializable
 private class EraLine(val id: String, val name: String, val order: Int)
@@ -100,6 +109,8 @@ private class CardLine(
     val subtype: String? = null,
     val dex: List<Int> = emptyList(),
     val illustrator: String? = null,
+    /** The IDs of the illustrators that credit names. */
+    val illustrators: List<String> = emptyList(),
     /** Version key → kind, in the card's order. */
     val versions: Map<String, String>,
 )
