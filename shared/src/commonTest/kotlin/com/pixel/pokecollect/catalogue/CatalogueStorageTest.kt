@@ -5,9 +5,11 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.setProgress
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.compose.resources.MissingResourceException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
@@ -63,6 +65,27 @@ abstract class CatalogueStorageTest {
         assertTrue(CatalogueLoader(dao, nextVersion).loadIfNeeded())
         assertEquals("next", dao.version())
         assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount(), "replaced, not added")
+        assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
+    }
+
+    /**
+     * A build from the public repository has no catalogue (it's private): nothing loads, reads see no sets instead
+     * of an error, and a catalogue already loaded stays.
+     */
+    @Test
+    fun aBuildWithoutTheCatalogueLoadsNothing() = runTest {
+        assertFailsWith<MissingResourceException>("what the app's resources throw for a file they don't have") {
+            BundledCatalogue.read("no-such-file.json")
+        }
+        val none = CatalogueSource { throw MissingResourceException("files/catalogue/$it") }
+
+        assertFalse(CatalogueLoader(dao, none).loadIfNeeded())
+        assertEquals(null, dao.version())
+        assertEquals(emptyList(), CatalogueRepository(dao, CatalogueLoader(dao, none), backgroundScope).sets())
+
+        CatalogueLoader(dao, files).loadIfNeeded()
+        assertFalse(CatalogueLoader(dao, none).loadIfNeeded())
+        assertEquals(index.version, dao.version(), "what was loaded stays")
         assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
     }
 

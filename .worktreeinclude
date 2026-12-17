@@ -1,0 +1,10 @@
+# Gitignored files Claude copies into a new worktree (.gitignore syntax). The card catalogue and the scripts that
+# build it are private, so a worktree gets them only from here. Edits made in a worktree must be copied back to the
+# main checkout before the worktree is removed: it's the only copy.
+shared/src/commonMain/composeResources/files/catalogue/**
+scripts/catalogue/**
+scripts/build_catalogue.py
+scripts/catalogue_corrections.py
+scripts/test_catalogue_corrections.py
+scripts/check_sources.py
+scripts/dump_tcgdex.mts
