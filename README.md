@@ -57,6 +57,7 @@ The card catalogue behind set and illustrator challenges is not in this reposito
 from [TCGdex](https://github.com/tcgdex/cards-database) (MIT), checked by hand, and kept private.
 A build from this repository runs without it: the Dex Challenge works, and there are no sets or
 illustrators to track. Card images are fetched from TCGdex at runtime and never bundled.
+
 Pokémon and Pokémon character names are trademarks of Nintendo, Game Freak and The Pokémon Company.
 
 ### Design and fonts

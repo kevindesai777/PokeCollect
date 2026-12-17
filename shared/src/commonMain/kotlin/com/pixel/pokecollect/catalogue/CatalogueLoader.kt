@@ -23,7 +23,7 @@ class CatalogueLoader(
             source.read("index.json")
         } catch (_: MissingResourceException) {
             // A build from the public repository: the card catalogue is private and not in it. The app runs with no
-            // sets, and a phone keeps the catalogue it has. A release can't ship like this: check_bundle.sh stops it.
+            // sets, and a phone keeps the catalogue it has. A release can't ship like this: the release lane stops it.
             return false
         }
         val index = CatalogueFiles.parseIndex(indexText)

@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.MissingResourceException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
@@ -73,6 +74,9 @@ abstract class CatalogueStorageTest {
      */
     @Test
     fun aBuildWithoutTheCatalogueLoadsNothing() = runTest {
+        assertFailsWith<MissingResourceException>("what the app's resources throw for a file they don't have") {
+            BundledCatalogue.read("no-such-file.json")
+        }
         val none = CatalogueSource { throw MissingResourceException("files/catalogue/$it") }
 
         assertFalse(CatalogueLoader(dao, none).loadIfNeeded())

@@ -42,6 +42,10 @@ lane :release do |options|
   stores = { "" => %i[android ios], "android" => %i[android], "ios" => %i[ios] }[options[:only].to_s]
   UI.user_error!("only: takes android or ios") unless stores
 
+  # The card catalogue is private and gitignored (2026-12-17), so a checkout can lack it and build an app with no sets.
+  # check_bundle.sh would catch that in the Android bundle, but nothing checks the iOS archive: stop here for both.
+  catalogue = File.join(ROOT, "shared/src/commonMain/composeResources/files/catalogue/index.json")
+  UI.user_error!("No card catalogue (#{catalogue}): it's private, copy it in first") unless File.exist?(catalogue)
   preflight(stores) if upload
   # The backup image servers the app falls back on: undocumented names, so a rename is caught here, not in an outage.
   sh(File.join(ROOT, "scripts/check_image_servers.sh"))
