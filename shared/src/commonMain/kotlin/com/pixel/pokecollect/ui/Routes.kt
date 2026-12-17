@@ -24,7 +24,7 @@ data class Ask(val draft: String = "", val listen: Boolean = false) : Route
 @Serializable
 data object About : Route
 
-/** The two choices, Dex Challenge or a set, when the Dex Challenge isn't tracked yet. */
+/** "Track something": the Dex Challenge (while it isn't tracked), a set or an illustrator. */
 @Serializable
 data object Track : Route
 
@@ -43,8 +43,21 @@ data class ChooseLevel(val setId: String) : Route
 @Serializable
 data class PreviewSet(val setId: String) : Route
 
+/** A tracked set's challenge, or an illustrator's: the same screen ([SetViewModel] reads which). */
 @Serializable
 data class SetChallenge(val challengeId: Long) : Route
+
+/** Search plus everyone, most cards first (Kevin, 2026-12-17). */
+@Serializable
+data object PickIllustrator : Route
+
+/** Set or Master and the switches: before tracking [illustratorId], or for their challenge later. */
+@Serializable
+data class ChooseIllustratorLevel(val illustratorId: String) : Route
+
+/** An illustrator's cards as a binder page, before tracking them: opened from [ChooseIllustratorLevel]. */
+@Serializable
+data class PreviewIllustrator(val illustratorId: String) : Route
 
 /** Navigation 3 saves the back stack through kotlinx.serialization; off Android it needs every route listed. */
 internal val RouteSaving = SavedStateConfiguration {
@@ -60,6 +73,9 @@ internal val RouteSaving = SavedStateConfiguration {
             subclass(ChooseLevel::class, ChooseLevel.serializer())
             subclass(PreviewSet::class, PreviewSet.serializer())
             subclass(SetChallenge::class, SetChallenge.serializer())
+            subclass(PickIllustrator::class, PickIllustrator.serializer())
+            subclass(ChooseIllustratorLevel::class, ChooseIllustratorLevel.serializer())
+            subclass(PreviewIllustrator::class, PreviewIllustrator.serializer())
         }
     }
 }

@@ -57,7 +57,13 @@ import com.pixel.pokecollect.ui.Ask
 import com.pixel.pokecollect.ui.AskScreen
 import com.pixel.pokecollect.ui.AskViewModel
 import com.pixel.pokecollect.ui.ChallengePreview
+import com.pixel.pokecollect.ui.ChallengeSubject
+import com.pixel.pokecollect.ui.ChooseIllustratorLevel
 import com.pixel.pokecollect.ui.ChooseLevel
+import com.pixel.pokecollect.ui.IllustratorPickerViewModel
+import com.pixel.pokecollect.ui.PickIllustrator
+import com.pixel.pokecollect.ui.PickIllustratorScreen
+import com.pixel.pokecollect.ui.PreviewIllustrator
 import com.pixel.pokecollect.ui.CollectionScreen
 import com.pixel.pokecollect.ui.CollectionViewModel
 import com.pixel.pokecollect.ui.DexChallenge
@@ -222,7 +228,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             }
         }
         fun isRoot(route: Route) = backStack.firstOrNull() == route
-        fun track() = open(if (dexTracked) PickSet else Track)
+        // A set or an illustrator, and the Dex Challenge while it isn't tracked (Kevin, 2026-12-17): always the choices.
+        fun track() = open(Track)
 
         /** A challenge just started: back goes to home from now on. */
         fun started(route: Route) {
@@ -296,6 +303,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onTrack = nav::track,
                 onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
+                onPickIllustrator = { nav.open(PickIllustrator) },
                 onAbout = { nav.open(About) },
             )
         }
@@ -366,10 +374,54 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         }
         entry<Track> {
             val viewModel = koinViewModel<TrackViewModel>()
+            val dexTracked by viewModel.dexTracked.collectAsStateWithLifecycle()
             TrackScreen(
+                dexTracked = dexTracked,
                 onBack = nav::back,
                 onStartDex = { viewModel.openDexChallenge { started -> if (started) nav.started(DexChallenge) else nav.open(DexChallenge) } },
                 onPickSet = { nav.open(PickSet) },
+                onPickIllustrator = { nav.open(PickIllustrator) },
+            )
+        }
+        entry<PickIllustrator> {
+            val viewModel = koinViewModel<IllustratorPickerViewModel>()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            PickIllustratorScreen(
+                state = state,
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onOrderChange = viewModel::setOrder,
+                onPick = { row -> nav.open(row.challengeId?.let { SetChallenge(it) } ?: ChooseIllustratorLevel(row.illustrator.id)) },
+                onBack = nav::back,
+            )
+        }
+        entry<ChooseIllustratorLevel> { key ->
+            val viewModel = koinViewModel<LevelViewModel> { parametersOf(ChallengeSubject.OfIllustrator(key.illustratorId)) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LevelScreen(
+                state = state,
+                onLevelChange = viewModel::setLevel,
+                onSwitchChange = viewModel::setSwitch,
+                onPreview = { nav.open(PreviewIllustrator(key.illustratorId)) },
+                onConfirm = {
+                    viewModel.confirm { challengeId, started ->
+                        if (started) nav.started(SetChallenge(challengeId)) else nav.back()
+                    }
+                },
+                onBack = nav::back,
+            )
+        }
+        entry<PreviewIllustrator> { key ->
+            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(ChallengeSubject.OfIllustrator(key.illustratorId)) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            SetPreviewScreen(
+                state = state,
+                query = viewModel.query,
+                onQueryChange = viewModel::search,
+                onOrderChange = viewModel::setOrder,
+                onCardOpen = viewModel::cardOpened,
+                onBackToTop = viewModel::backToTop,
+                onBack = nav::back,
             )
         }
         entry<PickSet> {
@@ -390,7 +442,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination()) }, onBack = nav::back)
         }
         entry<ChooseLevel> { key ->
-            val viewModel = koinViewModel<LevelViewModel> { parametersOf(key.setId) }
+            val viewModel = koinViewModel<LevelViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId)) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             LevelScreen(
                 state = state,
@@ -406,7 +458,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             )
         }
         entry<PreviewSet> { key ->
-            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(key.setId) }
+            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId)) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             SetPreviewScreen(
                 state = state,
@@ -435,7 +487,11 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onLayoutSwitch = viewModel::layoutSwitched,
                 onCardOpen = viewModel::cardOpened,
                 onBackToTop = viewModel::backToTop,
-                onLevel = { (state as? SetUiState.Ready)?.let { nav.open(ChooseLevel(it.setId)) } },
+                onLevel = {
+                    (state as? SetUiState.Ready)?.let { ready ->
+                        ready.setId?.let { nav.open(ChooseLevel(it)) } ?: ready.illustratorId?.let { nav.open(ChooseIllustratorLevel(it)) }
+                    }
+                },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
                 onStartFresh = viewModel::startFresh,
                 onBack = if (nav.isRoot(key)) null else nav::back,

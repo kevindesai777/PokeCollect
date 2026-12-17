@@ -86,6 +86,12 @@ data class IllustratorEntity(
     val name: String,
 )
 
+/** A row of [CatalogueDao.illustratorStats]. */
+data class IllustratorStats(val illustratorId: String, val cards: Int, val versions: Int, val firstRelease: String, val lastRelease: String)
+
+/** A row of [CatalogueDao.ownNumbers]. */
+data class SetNumber(val setId: String, val number: String)
+
 /**
  * One row per illustrator of a card: a jointly credited card has a row for each. The key starts with the illustrator,
  * so it is the index for "this illustrator's cards"; a card's own illustrators are on its row ([CardEntity.illustratorIds]).

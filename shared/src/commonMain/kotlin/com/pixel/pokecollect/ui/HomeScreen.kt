@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.ui
 
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ fun HomeScreen(
     onTrack: () -> Unit,
     onStartDex: () -> Unit,
     onPickSet: () -> Unit,
+    onPickIllustrator: () -> Unit,
     onAbout: () -> Unit,
 ) {
     LazyColumn(
@@ -69,7 +71,7 @@ fun HomeScreen(
         }
         if (state !is HomeUiState.Ready) return@LazyColumn
         if (state.challenges.isEmpty()) {
-            item { TrackChoices(dexTracked = false, onStartDex = onStartDex, onPickSet = onPickSet) }
+            item { TrackChoices(dexTracked = false, onStartDex = onStartDex, onPickSet = onPickSet, onPickIllustrator = onPickIllustrator) }
             return@LazyColumn
         }
         items(state.challenges, key = { it.challengeId }) { ChallengeCard(it, onClick = { onOpen(it) }) }
@@ -93,7 +95,12 @@ private fun ChallengeCard(challenge: ChallengeSummary, onClick: () -> Unit) {
     fun part(part: ChallengePart.Part) = ChallengePart(challenge.route, part)
     PokeCollectCard(onClick = onClick, sharedKey = part(ChallengePart.Part.Box)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (challenge.logoUrl != null || challenge.code != null) {
+            if (challenge.illustrator) {
+                // An illustrator has no logo: a brush stands where a set's is (Kevin, 2026-12-17), the same for everyone.
+                Box(Modifier.size(width = 72.dp, height = 40.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Brush, contentDescription = null, modifier = Modifier.size(32.dp))
+                }
+            } else if (challenge.logoUrl != null || challenge.code != null) {
                 SetLogo(challenge.logoUrl, challenge.code, Modifier.size(width = 72.dp, height = 40.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -119,11 +126,11 @@ private fun ChallengeCard(challenge: ChallengeSummary, onClick: () -> Unit) {
 }
 
 /**
- * "What do you want to track?": the Dex Challenge or a set. On the empty home, and behind "Track
- * something" until the Dex Challenge is tracked (then "+" goes straight to the set picker).
+ * "What do you want to track?": the Dex Challenge, a set or an illustrator (Kevin, 2026-12-17). On the empty home,
+ * and behind "Track something", without the Dex Challenge once it's tracked.
  */
 @Composable
-internal fun TrackChoices(dexTracked: Boolean, onStartDex: () -> Unit, onPickSet: () -> Unit) {
+internal fun TrackChoices(dexTracked: Boolean, onStartDex: () -> Unit, onPickSet: () -> Unit, onPickIllustrator: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("What do you want to track?", style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -145,6 +152,12 @@ internal fun TrackChoices(dexTracked: Boolean, onStartDex: () -> Unit, onPickSet
             "A set",
             "Every card of one set, or its master set with every version from packs.",
             onPickSet,
+        )
+        Choice(
+            Icons.Outlined.Brush,
+            "An illustrator",
+            "Every card one artist drew, across every set.",
+            onPickIllustrator,
         )
     }
 }

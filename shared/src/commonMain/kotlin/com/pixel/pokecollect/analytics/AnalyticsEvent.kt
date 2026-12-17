@@ -5,8 +5,9 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.images.ImageTrouble
 
 /**
- * The events the app sends (Kevin, 2026-12-11). Properties are enum values, counts and catalogue set
- * IDs only, so nothing a person typed, said or owns can leave the phone through here.
+ * The events the app sends (Kevin, 2026-12-11). Properties are enum values, counts and catalogue set and
+ * illustrator IDs only ("me03", "yuka-morii": the public catalogue's), so nothing a person typed, said or owns can
+ * leave the phone through here.
  */
 sealed interface AnalyticsEvent {
     val name: String
@@ -15,7 +16,9 @@ sealed interface AnalyticsEvent {
     /**
      * A challenge goes on home: created, or [returning] after Remove from home. A set's [editionsOff] counts the
      * editions (1st Edition, Shadowless) it leaves out at its level, and [raritiesOff] names the rarity groups it
-     * leaves out ("secret"; "Set includes" on the level step); both null for the Dex Challenge.
+     * leaves out ("secret"; "Set includes" on the level step); both null for the Dex Challenge. An illustrator's
+     * challenge says which illustrator ([illustratorId]) as a set's says which set, and how many "Also collect" kinds
+     * of set it leaves out ([setKindsOff]: promos, McDonald's).
      */
     data class ChallengeStarted(
         val kind: ChallengeKind,
@@ -24,14 +27,18 @@ sealed interface AnalyticsEvent {
         val returning: Boolean,
         val editionsOff: Int? = null,
         val raritiesOff: List<String>? = null,
+        val illustratorId: String? = null,
+        val setKindsOff: Int? = null,
     ) : AnalyticsEvent {
         override val name = "challenge_started"
         override val properties = buildMap {
             put("kind", kind.value())
             setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
             level?.let { put("level", it.value()) }
             put("returning", returning)
             editionsOff?.let { put("editions_off", it) }
+            setKindsOff?.let { put("set_kinds_off", it) }
             raritiesOff?.let { putAll(rarityProperties(it)) }
         }
     }
@@ -40,62 +47,84 @@ sealed interface AnalyticsEvent {
      * A tick filled a challenge: every card in the Dex Challenge, or everything a set counts at its level
      * and switches. Once each time it fills; a level or switch change that fills it isn't one.
      */
-    data class ChallengeCompleted(val kind: ChallengeKind, val setId: String?, val level: ChallengeLevel?) : AnalyticsEvent {
+    data class ChallengeCompleted(
+        val kind: ChallengeKind,
+        val setId: String?,
+        val level: ChallengeLevel?,
+        val illustratorId: String? = null,
+    ) : AnalyticsEvent {
         override val name = "challenge_completed"
         override val properties = buildMap {
             put("kind", kind.value())
             setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
             level?.let { put("level", it.value()) }
         }
     }
 
     /**
-     * A tracked set's level step saved with a change: the level it had and has, how many pattern
+     * A tracked set's or illustrator's level step saved with a change: the level it had and has, how many pattern
      * reverses, editions and subsets it now leaves out (counts only, as they count at [level]), and which
-     * rarity groups ([raritiesOff]: "secret", "special-illustration").
+     * rarity groups ([raritiesOff]: "secret", "special-illustration"). An illustrator's says which illustrator, and
+     * counts the "Also collect" kinds of set it leaves out (`set_kinds_off`) where a set's counts subsets.
      */
     data class ChallengeChanged(
-        val setId: String,
+        val setId: String?,
         val levelBefore: ChallengeLevel,
         val level: ChallengeLevel,
         val patternsOff: Int,
         val subsetsOff: Int,
         val editionsOff: Int = 0,
         val raritiesOff: List<String> = emptyList(),
+        val illustratorId: String? = null,
     ) : AnalyticsEvent {
         override val name = "challenge_changed"
-        override val properties = mapOf(
-            "kind" to ChallengeKind.Set.value(),
-            "set_id" to setId,
-            "level_before" to levelBefore.value(),
-            "level" to level.value(),
-            "patterns_off" to patternsOff,
-            "subsets_off" to subsetsOff,
-            "editions_off" to editionsOff,
-        ) + rarityProperties(raritiesOff)
+        override val properties = buildMap {
+            put("kind", (if (illustratorId != null) ChallengeKind.Illustrator else ChallengeKind.Set).value())
+            setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
+            put("level_before", levelBefore.value())
+            put("level", level.value())
+            put("patterns_off", patternsOff)
+            put(if (illustratorId != null) "set_kinds_off" else "subsets_off", subsetsOff)
+            put("editions_off", editionsOff)
+            putAll(rarityProperties(raritiesOff))
+        }
     }
 
-    /** A set's list ↔ binder button: the layout it switched to. */
-    data class LayoutSwitched(val layout: SetLayout, val setId: String, val level: ChallengeLevel) : AnalyticsEvent {
+    /** A set's or illustrator's list ↔ binder button: the layout it switched to. */
+    data class LayoutSwitched(val layout: SetLayout, val setId: String?, val level: ChallengeLevel, val illustratorId: String? = null) : AnalyticsEvent {
         override val name = "layout_switched"
-        override val properties = mapOf("layout" to layout.value(), "set_id" to setId, "level" to level.value())
+        override val properties = buildMap {
+            put("layout", layout.value())
+            setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
+            put("level", level.value())
+        }
     }
 
-    /** A card's page opened from a set's list or binder. Never which card. */
-    data class CardPageOpened(val from: SetLayout, val setId: String, val level: ChallengeLevel) : AnalyticsEvent {
+    /** A card's page opened from a set's or illustrator's list or binder. Never which card. */
+    data class CardPageOpened(val from: SetLayout, val setId: String?, val level: ChallengeLevel, val illustratorId: String? = null) : AnalyticsEvent {
         override val name = "card_page_opened"
-        override val properties = mapOf("from" to from.value(), "set_id" to setId, "level" to level.value())
+        override val properties = buildMap {
+            put("from", from.value())
+            setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
+            put("level", level.value())
+        }
     }
 
     /**
-     * The back-to-top button: which list it was tapped in, and for a set which set. Says whether people
-     * use it, and where they need it (the Dex list, a set's list or binder page, a set's preview).
+     * The back-to-top button: which list it was tapped in, and for a set which set (an illustrator's, which
+     * illustrator). Says whether people use it, and where they need it (the Dex list, a set's list or binder page, a
+     * set's preview, the same for an illustrator).
      */
-    data class BackToTopUsed(val list: CardList, val setId: String? = null) : AnalyticsEvent {
+    data class BackToTopUsed(val list: CardList, val setId: String? = null, val illustratorId: String? = null) : AnalyticsEvent {
         override val name = "back_to_top_used"
         override val properties = buildMap {
             put("list", list.value())
             setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
         }
     }
 
@@ -106,6 +135,15 @@ sealed interface AnalyticsEvent {
     data class SetPreviewed(val setId: String, val cardsOpened: Int, val sortedByRarity: Boolean) : AnalyticsEvent {
         override val name = "set_previewed"
         override val properties = mapOf("set_id" to setId, "cards_opened" to cardsOpened, "sorted_by_rarity" to sortedByRarity)
+    }
+
+    /**
+     * An illustrator's preview, closed: before tracking them, from the Set or Master step. How many card pages were
+     * opened, and whether the order was changed (newest first). Never which cards.
+     */
+    data class IllustratorPreviewed(val illustratorId: String, val cardsOpened: Int, val orderChanged: Boolean) : AnalyticsEvent {
+        override val name = "illustrator_previewed"
+        override val properties = mapOf("illustrator_id" to illustratorId, "cards_opened" to cardsOpened, "order_changed" to orderChanged)
     }
 
     /**
@@ -157,14 +195,22 @@ sealed interface AnalyticsEvent {
 
     /**
      * A challenge's ⋯ menu: Remove from home (stopped tracking), its Undo, Start fresh. A set says which
-     * set and at which level, as in [ChallengeStarted], so starts and stops can be compared per set.
+     * set and at which level, as in [ChallengeStarted], so starts and stops can be compared per set; an illustrator's
+     * which illustrator.
      */
-    data class ChallengeMenu(val action: MenuChoice, val kind: ChallengeKind, val setId: String? = null, val level: ChallengeLevel? = null) : AnalyticsEvent {
+    data class ChallengeMenu(
+        val action: MenuChoice,
+        val kind: ChallengeKind,
+        val setId: String? = null,
+        val level: ChallengeLevel? = null,
+        val illustratorId: String? = null,
+    ) : AnalyticsEvent {
         override val name = "challenge_menu"
         override val properties = buildMap {
             put("action", action.value())
             put("kind", kind.value())
             setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
             level?.let { put("level", it.value()) }
         }
     }
@@ -213,7 +259,7 @@ enum class SetLayout { List, Binder }
 enum class MainServerFailure { Error, Unreachable }
 
 /** The lists of cards with a back-to-top button. */
-enum class CardList { Dex, SetList, SetBinder, SetPreview }
+enum class CardList { Dex, SetList, SetBinder, SetPreview, IllustratorList, IllustratorBinder, IllustratorPreview }
 
 /** `NotUnderstood` → `not_understood`: the names PostHog shows. */
 /**

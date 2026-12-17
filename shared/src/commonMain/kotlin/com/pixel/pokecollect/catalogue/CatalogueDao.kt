@@ -50,6 +50,25 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     )
     abstract suspend fun illustratorVersions(illustratorId: String): List<VersionEntity>
 
+    /**
+     * Every illustrator's cards and versions (nothing switched off), and the release dates of the first and last
+     * set they're in: the picker's rows. A card's versions are found by the range of their IDs, as in
+     * [illustratorVersions].
+     */
+    @Query(
+        "SELECT card_illustrator.illustratorId AS illustratorId, COUNT(*) AS cards, " +
+            "SUM((SELECT COUNT(*) FROM version WHERE version.id >= card_illustrator.cardId || ':' " +
+            "AND version.id < card_illustrator.cardId || ';')) AS versions, " +
+            "MIN(card_set.releaseDate) AS firstRelease, MAX(card_set.releaseDate) AS lastRelease " +
+            "FROM card_illustrator JOIN card ON card.id = card_illustrator.cardId JOIN card_set ON card_set.id = card.setId " +
+            "GROUP BY card_illustrator.illustratorId",
+    )
+    abstract suspend fun illustratorStats(): List<IllustratorStats>
+
+    /** The numbers of [setIds]' own cards (not those filed from another set): where a subset's images are. */
+    @Query("SELECT setId, number FROM card WHERE setId IN (:setIds) AND fromSetId IS NULL")
+    abstract suspend fun ownNumbers(setIds: List<String>): List<SetNumber>
+
     @Query("SELECT COUNT(*) FROM card")
     abstract suspend fun cardCount(): Int
 

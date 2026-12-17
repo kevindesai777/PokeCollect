@@ -10,6 +10,7 @@ import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.data.SetProgress
 import com.pixel.pokecollect.data.countedOff
+import com.pixel.pokecollect.data.withSetKinds
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.images.TcgdexAssets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,9 +69,8 @@ internal fun startRoutes(challenges: List<ChallengeEntity>): List<Route> {
 
 internal fun ChallengeEntity.route(): Route = when (kind) {
     ChallengeKind.Dex -> DexChallenge
-    ChallengeKind.Set -> SetChallenge(id)
-    // No screen yet, and ChallengeRepository.observeChallenges leaves these out: home is where there is to go.
-    ChallengeKind.Illustrator -> Home
+    // An illustrator's challenge has the set's screen (SetViewModel reads which it is).
+    ChallengeKind.Set, ChallengeKind.Illustrator -> SetChallenge(id)
 }
 
 /** One card on home. */
@@ -88,6 +88,8 @@ data class ChallengeSummary(
     val logoUrl: String?,
     /** A set's level; null for the Dex Challenge. */
     val level: ChallengeLevel? = null,
+    /** An illustrator's challenge: a brush where a set's logo goes. */
+    val illustrator: Boolean = false,
 ) {
     /** What the challenge's screen draws while its own data loads. */
     fun preview() = ChallengePreview(title, ticked, total, level, breakdown)
@@ -151,13 +153,26 @@ class HomeViewModel(
                 breakdown = null, code = null, logoUrl = null,
             )
         }
-        // Never on home yet (ChallengeRepository.observeChallenges leaves these out); a card that says so, not a crash.
-        ChallengeKind.Illustrator -> flowOf(
-            ChallengeSummary(
-                challengeId = challenge.id, route = Home, title = challenge.illustratorId.orEmpty(), subtitle = "",
-                ticked = 0, total = 0, breakdown = null, code = null, logoUrl = null,
-            ),
-        )
+        ChallengeKind.Illustrator -> flow {
+            val illustratorId = challenge.illustratorId.orEmpty()
+            val cards = catalogue.illustratorCards(illustratorId)
+            val versions = cards.flatMap { it.versions }
+            val sets = catalogue.sets()
+            // An illustrator who has left the catalogue keeps their card, with their ID for a name and nothing to count.
+            val name = catalogue.illustrator(illustratorId)?.name ?: illustratorId
+            emitAll(
+                challenges.observeTicks(challenge.id).map { ticks ->
+                    val level = challenge.level ?: ChallengeLevel.Set
+                    val progress = setProgress(versions, ticks, level, withSetKinds(challenge.countedOff, sets))
+                    ChallengeSummary(
+                        challengeId = challenge.id, route = SetChallenge(challenge.id), title = name,
+                        subtitle = "${level.label} · Illustrator",
+                        ticked = progress.ticked, total = progress.total, breakdown = progress.breakdown(level),
+                        code = null, logoUrl = null, level = level, illustrator = true,
+                    )
+                },
+            )
+        }
         ChallengeKind.Set -> flow {
             val setId = requireNotNull(challenge.setId)
             val set = catalogue.set(setId)

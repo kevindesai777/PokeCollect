@@ -8,7 +8,18 @@ import com.pixel.pokecollect.catalogue.searchWords
 /** Have / Missing / All on a set's screen. */
 enum class SetShow { All, Have, Missing }
 
-enum class SetOrder { NumberUp, NumberDown, NameUp, NameDown, CommonestFirst, RarestFirst }
+enum class SetOrder { NumberUp, NumberDown, NameUp, NameDown, CommonestFirst, RarestFirst, OldestFirst, NewestFirst }
+
+/** The orders a set's screen and preview offer, the first the default. */
+val SetOrders: List<SetOrder> = listOf(
+    SetOrder.NumberUp, SetOrder.NumberDown, SetOrder.NameUp, SetOrder.NameDown, SetOrder.CommonestFirst, SetOrder.RarestFirst,
+)
+
+/**
+ * The orders an illustrator's screen and preview offer (Kevin, 2026-12-17): their sets oldest first, so it reads as
+ * the artist's career, or newest first. A set's cards stay in number order.
+ */
+val IllustratorOrders: List<SetOrder> = listOf(SetOrder.OldestFirst, SetOrder.NewestFirst)
 
 /**
  * What a set's screen shows. [kind] narrows Have / Missing to one version kind ("missing reverses");
@@ -20,8 +31,11 @@ data class SetViewOptions(
     val order: SetOrder = SetOrder.NumberUp,
 )
 
-/** A titled part of a set: the main set, its secret rares, cards filed from another set, each subset. */
-data class SetSection(val title: String?, val cards: List<CatalogueCard>)
+/**
+ * A titled part of a set (the main set, its secret rares, cards filed from another set, each subset), or one set of an
+ * illustrator's cards, whose [subtitle] is the year it came out.
+ */
+data class SetSection(val title: String?, val cards: List<CatalogueCard>, val subtitle: String? = null)
 
 /** The versions this challenge counts: none of a switched-off kind, subset or rarity group. */
 fun CatalogueCard.countedVersions(switchedOff: Set<String>): List<CatalogueVersion> =
@@ -137,6 +151,48 @@ fun setSections(
     return if (sections.size == 1) listOf(sections.single().copy(title = null)) else sections
 }
 
+/**
+ * An illustrator's cards as their screen and preview show them (Kevin, 2026-12-17): a section per set, the sets in
+ * [view]'s order ([IllustratorOrders]), a set's cards in number order. The section is the set the card counts in:
+ * a subset by its full name ("Brilliant Stars Trainer Gallery"). [view]'s show, kind and [keep] work as on a set's
+ * screen; a search finds a card by its name or number, or every card of a set by the set's name.
+ */
+fun illustratorSections(
+    cards: List<CatalogueCard>,
+    setsById: Map<String, CardSet>,
+    ticks: Set<String>,
+    level: ChallengeLevel,
+    switchedOff: Set<String>,
+    view: SetViewOptions,
+    keep: Set<String> = emptySet(),
+    query: String = "",
+): List<SetSection> {
+    val counted = cards.filter { it.countedVersions(switchedOff).isNotEmpty() }
+    val shown = if (query.isNotBlank()) {
+        val words = searchWords(query)
+        counted.filter { card ->
+            card.matches(query) ||
+                (words.isNotEmpty() && searchWords(setsById[card.setId]?.name.orEmpty()).let { set -> words.all { w -> set.any { it.startsWith(w) } } })
+        }
+    } else {
+        counted.filter { card ->
+            if (card.id in keep) return@filter true
+            val has = card.has(ticks, level, switchedOff, view.kind) ?: return@filter false
+            when (view.show) {
+                SetShow.All -> true
+                SetShow.Have -> has
+                SetShow.Missing -> !has
+            }
+        }
+    }
+    val oldestFirst = compareBy<CardSet>({ it.releaseDate }, { it.id })
+    val setOrder = if (view.order == SetOrder.NewestFirst) oldestFirst.reversed() else oldestFirst
+    return shown.groupBy { it.setId }
+        .mapNotNull { (setId, members) -> setsById[setId]?.let { it to members } }
+        .sortedWith(compareBy(setOrder) { it.first })
+        .map { (set, members) -> SetSection(set.name, members.sortedBy { it.sortKey }, subtitle = set.releaseDate.take(4)) }
+}
+
 private const val MAIN = "Main set"
 private const val SECRET = "Secret rares"
 private const val NO_RARITY = "No rarity"
@@ -202,6 +258,8 @@ private fun List<CatalogueCard>.ordered(order: SetOrder): List<CatalogueCard> = 
     SetOrder.NameDown -> sortedWith(compareByDescending<CatalogueCard> { it.name.lowercase() }.thenBy { it.sortKey })
     SetOrder.CommonestFirst -> sortedWith(compareBy({ rarityRank(it.rarity) }, { it.sortKey }))
     SetOrder.RarestFirst -> sortedWith(compareBy({ rarestRank(it.rarity) }, { it.sortKey }))
+    // An illustrator's orders sort sets, not cards (illustratorSections): inside one, number order.
+    SetOrder.OldestFirst, SetOrder.NewestFirst -> sortedBy { it.sortKey }
 }
 
 /** Commonest first. A rarity not in the list goes after the ones that are. */

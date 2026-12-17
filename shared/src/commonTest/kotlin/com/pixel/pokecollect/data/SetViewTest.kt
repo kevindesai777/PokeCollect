@@ -37,6 +37,54 @@ class SetViewTest {
         groupByRarity: Boolean = false,
     ) = setSections(set, subsets, names, cards, ticks, level, off, view, keep, query, groupByRarity)
 
+    // ---- An illustrator's cards (Kevin, 2026-12-17) --------------------------------------------------------
+
+    private val setsById = index.sets.associateBy { it.id }
+    private val allCards by lazy { index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) } }
+    private fun cardsBy(illustratorId: String) = allCards.filter { illustratorId in it.illustratorIds }
+
+    @Test
+    fun anIllustratorsCardsAreASectionPerSetOldestFirst() {
+        val morii = cardsBy("yuka-morii")
+        val sections = illustratorSections(morii, setsById, emptySet(), ChallengeLevel.Master, emptySet(), SetViewOptions(order = SetOrder.OldestFirst))
+        assertEquals(listOf("Neo Discovery", "Neo Revelation", "Neo Destiny"), sections.take(3).map { it.title })
+        assertEquals("2001", sections.first().subtitle)
+        assertEquals(listOf("37", "53", "56", "60"), sections.first().cards.map { it.number }, "a set's cards in number order")
+        assertEquals(morii.size, sections.sumOf { it.cards.size }, "every card once")
+        assertEquals(morii.map { it.setId }.toSet().size, sections.size, "one section per set")
+        val dates = sections.map { s -> setsById.values.single { it.name == s.title && s.cards.first().setId == it.id }.releaseDate }
+        assertEquals(dates.sorted(), dates)
+
+        val newest = illustratorSections(morii, setsById, emptySet(), ChallengeLevel.Master, emptySet(), SetViewOptions(order = SetOrder.NewestFirst))
+        assertEquals(sections.map { it.title }.reversed(), newest.map { it.title })
+        assertEquals(listOf("37", "53", "56", "60"), newest.last().cards.map { it.number }, "still number order inside a set")
+    }
+
+    @Test
+    fun anIllustratorsScreenShowsHaveAndMissingAndFindsBySetName() {
+        val morii = cardsBy("yuka-morii")
+        val corsola = morii.single { it.id == "neo2-37" }
+        val ticks = setOf(corsola.versions.first().id)
+        fun shown(show: SetShow, level: ChallengeLevel = ChallengeLevel.Set) =
+            illustratorSections(morii, setsById, ticks, level, emptySet(), SetViewOptions(show = show, order = SetOrder.OldestFirst)).flatMap { it.cards }
+        assertEquals(listOf(corsola.id), shown(SetShow.Have).map { it.id })
+        assertEquals(morii.size - 1, shown(SetShow.Missing).size)
+        // At Master, one of Corsola's two prints is ticked: it's still missing something.
+        assertTrue(corsola.id in shown(SetShow.Missing, ChallengeLevel.Master).map { it.id })
+
+        fun find(query: String) = illustratorSections(morii, setsById, emptySet(), ChallengeLevel.Master, emptySet(), SetViewOptions(order = SetOrder.OldestFirst), query = query)
+        assertEquals(listOf("Neo Discovery"), find("neo disc").map { it.title }, "every card of a set, by its name")
+        assertEquals(4, find("neo disc").single().cards.size)
+        assertEquals(listOf("neo2-37"), find("corsola").flatMap { it.cards }.map { it.id })
+    }
+
+    @Test
+    fun theOrdersAreEachScreensOwn() {
+        assertEquals(SetOrder.NumberUp, SetOrders.first())
+        assertEquals(listOf(SetOrder.OldestFirst, SetOrder.NewestFirst), IllustratorOrders)
+        assertTrue(IllustratorOrders.none { it in SetOrders })
+    }
+
     @Test
     fun unnumberedEnergiesAreNotSecretRares() {
         // Sun & Moon's 2017 basic Energies: TCGdex numbers them 164-172, past the 149 printed.

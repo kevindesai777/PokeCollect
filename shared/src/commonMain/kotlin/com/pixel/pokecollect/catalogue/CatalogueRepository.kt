@@ -117,6 +117,28 @@ class CatalogueRepository(
             .map { it.second }
     }
 
+    suspend fun illustrator(id: String): Illustrator? = illustrators().firstOrNull { it.id == id }
+
+    /** Everyone in [illustrators], with their numbers for the picker. */
+    suspend fun illustratorSummaries(): List<IllustratorSummary> {
+        val stats = run { ensureLoaded(); dao.illustratorStats() }.associateBy { it.illustratorId }
+        return illustrators().mapNotNull { illustrator ->
+            stats[illustrator.id]?.let {
+                IllustratorSummary(illustrator, it.cards, it.versions, it.firstRelease.take(4), it.lastRelease.take(4))
+            }
+        }
+    }
+
+    /**
+     * The numbers of [setIds]' own cards, by set: what [com.pixel.pokecollect.images.TcgdexAssets.imageFolder] needs
+     * to place a subset's image, when only some of its parent's cards are on screen (an illustrator's).
+     */
+    suspend fun ownNumbers(setIds: Collection<String>): Map<String, Set<String>> {
+        if (setIds.isEmpty()) return emptyMap()
+        ensureLoaded()
+        return dao.ownNumbers(setIds.distinct()).groupBy({ it.setId }, { it.number }).mapValues { it.value.toSet() }
+    }
+
     /**
      * Every card listed under an illustrator, oldest set first and in number order inside a set. A jointly credited
      * card is in each of its illustrators' lists.

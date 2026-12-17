@@ -103,6 +103,16 @@ data class Illustrator(
     val name: String,
 )
 
+/** An illustrator in the picker: their cards (the Set level) and versions (Master), and the years they span. */
+data class IllustratorSummary(
+    val illustrator: Illustrator,
+    val cards: Int,
+    val versions: Int,
+    /** "2001" and "2026": the release years of the first and last set with a card of theirs. */
+    val firstYear: String,
+    val lastYear: String,
+)
+
 data class CatalogueVersion(
     /** "me03-120:holo". Never changes; a tick stores it. */
     val id: String,

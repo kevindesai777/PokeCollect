@@ -15,6 +15,8 @@ import com.pixel.pokecollect.ui.SettingsViewModel
 import com.pixel.pokecollect.ui.StartViewModel
 import com.pixel.pokecollect.ui.HomeViewModel
 import com.pixel.pokecollect.ui.TrackViewModel
+import com.pixel.pokecollect.ui.ChallengeSubject
+import com.pixel.pokecollect.ui.IllustratorPickerViewModel
 import com.pixel.pokecollect.ui.LevelViewModel
 import com.pixel.pokecollect.ui.SetPreviewViewModel
 import com.pixel.pokecollect.ui.SetViewModel
@@ -54,8 +56,9 @@ val viewModelModule = module {
     viewModelOf(::StartViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::TrackViewModel)
-    viewModel { (setId: String) -> LevelViewModel(setId, get(), get()) }
-    viewModel { (setId: String) -> SetPreviewViewModel(setId, get(), get()) }
+    viewModelOf(::IllustratorPickerViewModel)
+    viewModel { (subject: ChallengeSubject) -> LevelViewModel(subject, get(), get()) }
+    viewModel { (subject: ChallengeSubject) -> SetPreviewViewModel(subject, get(), get()) }
     viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get()) }
     viewModelOf(::CollectionViewModel)
     viewModelOf(::AskViewModel)

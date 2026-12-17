@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.data
 
+import com.pixel.pokecollect.catalogue.CatalogueVersion
 import com.pixel.pokecollect.catalogue.catalogueVersions
 import com.pixel.pokecollect.data.ChallengeLevel.Master
 import com.pixel.pokecollect.data.ChallengeLevel.Set
@@ -11,6 +12,35 @@ import kotlin.test.assertEquals
  * 67 Master Ball); Brilliant Stars has a subset, its Trainer Gallery.
  */
 class SetProgressTest {
+
+    /** An illustrator's "Also collect" (Kevin, 2026-12-17): a switched-off kind of set leaves out every set of it. */
+    @Test
+    fun anIllustratorsPromosAndMcDonaldsCardsCanBeLeftOut() {
+        fun set(id: String, kind: com.pixel.pokecollect.catalogue.SetKind) = com.pixel.pokecollect.catalogue.CardSet(
+            id = id, eraId = "sv", serie = "sv", name = id, code = null, kind = kind, parentSetId = null, releaseDate = "2024-01-01",
+            printedTotal = 0, cardCount = 1, masterCount = 1, aliases = emptyList(), totals = emptyMap(),
+        )
+        val sets = listOf(
+            set("sv01", com.pixel.pokecollect.catalogue.SetKind.Main), set("svp", com.pixel.pokecollect.catalogue.SetKind.Promo),
+            set("mep", com.pixel.pokecollect.catalogue.SetKind.Promo), set("2024sv", com.pixel.pokecollect.catalogue.SetKind.McDonalds),
+        )
+        val versions = listOf(
+            CatalogueVersion("sv01-1:normal", "sv01-1", "sv01", "normal"),
+            CatalogueVersion("svp-1:holo", "svp-1", "svp", "holo"),
+            CatalogueVersion("mep-1:holo", "mep-1", "mep", "holo"),
+            CatalogueVersion("2024sv-1:holo", "2024sv-1", "2024sv", "holo"),
+        )
+        fun total(vararg off: String) = setProgress(versions, emptySet(), ChallengeLevel.Set, withSetKinds(off.toSet(), sets)).total
+
+        assertEquals("sets:promo", setKindSwitch(com.pixel.pokecollect.catalogue.SetKind.Promo))
+        assertEquals("sets:mcdonalds", setKindSwitch(com.pixel.pokecollect.catalogue.SetKind.McDonalds))
+        assertEquals(4, total())
+        assertEquals(2, total("sets:promo"), "both promo sets, one released later too")
+        assertEquals(3, total("sets:mcdonalds"))
+        assertEquals(1, total("sets:promo", "sets:mcdonalds"))
+        // A set's switches have none of these keys: they pass through as they are.
+        assertEquals(setOf("rarity:secret", "swsh9tg"), withSetKinds(setOf("rarity:secret", "swsh9tg"), sets))
+    }
 
     private val prismatic = catalogueVersions("sv08.5")
     private val brilliantStars = catalogueVersions("swsh9", "swsh9tg")

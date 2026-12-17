@@ -13,8 +13,11 @@ import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.IllustratorOrders
 import com.pixel.pokecollect.data.SetOrder
+import com.pixel.pokecollect.data.SetOrders
 import com.pixel.pokecollect.data.SetViewOptions
+import com.pixel.pokecollect.data.illustratorSections
 import com.pixel.pokecollect.data.setSections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,10 +32,12 @@ sealed interface SetPreviewUiState {
 
     data class Ready(
         val title: String,
-        /** Every card in the set and its subsets. */
+        /** Every card in the set and its subsets, or every card of the illustrator's. */
         val cardCount: Int,
         val sections: List<SetSectionUi>,
         val order: SetOrder,
+        /** The orders the menu offers: a set's, or an illustrator's (oldest or newest set first). */
+        val orders: List<SetOrder>,
         val searching: Boolean,
     ) : SetPreviewUiState {
         /** Every card on screen, in order: what the card page swipes through. */
@@ -41,18 +46,24 @@ sealed interface SetPreviewUiState {
 }
 
 /**
- * A set's cards before tracking it (Kevin, 2026-12-13), opened from the Set or Master step, whose
- * choice waits underneath: every card, subsets included, nothing ticked. A rarity order groups the
- * whole set by rarity, so the chase cards come first.
+ * A set's cards, or an illustrator's, before tracking them (Kevin, 2026-12-13 and 2026-12-17), opened from the Set or
+ * Master step, whose choice waits underneath: every card, nothing ticked. A set's rarity order groups the whole set
+ * by rarity, so the chase cards come first; an illustrator's cards are in a section per set, oldest first.
  */
 class SetPreviewViewModel(
-    private val setId: String,
+    private val subject: ChallengeSubject,
     private val catalogue: CatalogueRepository,
     private val analytics: Analytics,
 ) : ViewModel() {
 
-    private class Loaded(val set: CardSet, val subsets: List<CardSet>, val cards: List<CatalogueCard>, val setsById: Map<String, CardSet>) {
-        val ownNumbers = ownNumbers(cards)
+    private class Loaded(
+        val title: String,
+        val set: CardSet?,
+        val subsets: List<CardSet>,
+        val cards: List<CatalogueCard>,
+        val setsById: Map<String, CardSet>,
+        val ownNumbers: Map<String, Set<String>>,
+    ) {
         val setNames = setsById.mapValues { it.value.name }
     }
 
@@ -60,16 +71,29 @@ class SetPreviewViewModel(
 
     private suspend fun load(): Loaded = data ?: run {
         val all = catalogue.sets()
-        Loaded(
-            set = requireNotNull(all.firstOrNull { it.id == setId }),
-            subsets = catalogue.subsets(setId),
-            cards = catalogue.cards(setId),
-            setsById = all.associateBy { it.id },
-        ).also { data = it }
+        val setsById = all.associateBy { it.id }
+        when (subject) {
+            is ChallengeSubject.OfSet -> {
+                val cards = catalogue.cards(subject.setId)
+                val set = requireNotNull(setsById[subject.setId])
+                Loaded(set.name, set, catalogue.subsets(set.id), cards, setsById, ownNumbers(cards))
+            }
+            is ChallengeSubject.OfIllustrator -> {
+                val cards = catalogue.illustratorCards(subject.illustratorId)
+                // A subset's image may be in its parent's folder: that needs all of the parent's numbers.
+                val parents = cards.mapNotNull { setsById[it.setId]?.parentSetId }
+                Loaded(
+                    catalogue.illustrator(subject.illustratorId)?.name ?: subject.illustratorId, null, emptyList(), cards, setsById,
+                    catalogue.ownNumbers(parents),
+                )
+            }
+        }.also { data = it }
     }
 
-    /** Not saved: each preview starts in number order, as a set's screen does. */
-    private val order = MutableStateFlow(SetOrder.NumberUp)
+    private val orders = if (subject is ChallengeSubject.OfIllustrator) IllustratorOrders else SetOrders
+
+    /** Not saved: each preview starts in the first order, as the challenge's screen does. */
+    private val order = MutableStateFlow(orders.first())
 
     var query by mutableStateOf("")
         private set
@@ -77,6 +101,7 @@ class SetPreviewViewModel(
     // For the event sent as the preview closes.
     private var cardsOpened = 0
     private var sortedByRarity = false
+    private var orderChanged = false
 
     val uiState: StateFlow<SetPreviewUiState> = flow {
         val data = load()
@@ -85,25 +110,34 @@ class SetPreviewViewModel(
 
     private fun build(data: Loaded, order: SetOrder, text: String): SetPreviewUiState.Ready {
         // Nothing ticked and nothing switched off: every version of every card is there to see.
-        val sections = setSections(
-            set = data.set,
-            subsets = data.subsets,
-            fromSetNames = data.setNames,
-            cards = data.cards,
-            ticks = emptySet(),
-            level = ChallengeLevel.Master,
-            switchedOff = emptySet(),
-            view = SetViewOptions(order = order),
-            query = text,
-            groupByRarity = true,
-        )
+        val sections = if (data.set != null) {
+            setSections(
+                set = data.set,
+                subsets = data.subsets,
+                fromSetNames = data.setNames,
+                cards = data.cards,
+                ticks = emptySet(),
+                level = ChallengeLevel.Master,
+                switchedOff = emptySet(),
+                view = SetViewOptions(order = order),
+                query = text,
+                groupByRarity = true,
+            )
+        } else {
+            illustratorSections(data.cards, data.setsById, emptySet(), ChallengeLevel.Master, emptySet(), SetViewOptions(order = order), query = text)
+        }
         return SetPreviewUiState.Ready(
-            title = data.set.name,
+            title = data.title,
             cardCount = data.cards.count { it.versions.isNotEmpty() },
             sections = sections.map { section ->
-                SetSectionUi(section.title, section.cards.map { it.toSetCardUi(data.setsById, data.ownNumbers, ticks = emptySet(), off = emptySet()) })
+                SetSectionUi(
+                    section.title,
+                    section.cards.map { it.toSetCardUi(data.setsById, data.ownNumbers, ticks = emptySet(), off = emptySet()) },
+                    section.subtitle,
+                )
             },
             order = order,
+            orders = orders,
             searching = text.isNotBlank(),
         )
     }
@@ -113,6 +147,7 @@ class SetPreviewViewModel(
     }
 
     fun setOrder(order: SetOrder) {
+        if (order != this.order.value) orderChanged = true
         this.order.value = order
         if (order == SetOrder.RarestFirst || order == SetOrder.CommonestFirst) sortedByRarity = true
     }
@@ -122,11 +157,21 @@ class SetPreviewViewModel(
     }
 
     fun backToTop() {
-        analytics.track(AnalyticsEvent.BackToTopUsed(CardList.SetPreview, setId))
+        analytics.track(
+            when (subject) {
+                is ChallengeSubject.OfSet -> AnalyticsEvent.BackToTopUsed(CardList.SetPreview, subject.setId)
+                is ChallengeSubject.OfIllustrator -> AnalyticsEvent.BackToTopUsed(CardList.IllustratorPreview, illustratorId = subject.illustratorId)
+            },
+        )
     }
 
     /** The preview closed (Back to the Set or Master step): one event per visit. */
     override fun onCleared() {
-        analytics.track(AnalyticsEvent.SetPreviewed(setId, cardsOpened, sortedByRarity))
+        analytics.track(
+            when (subject) {
+                is ChallengeSubject.OfSet -> AnalyticsEvent.SetPreviewed(subject.setId, cardsOpened, sortedByRarity)
+                is ChallengeSubject.OfIllustrator -> AnalyticsEvent.IllustratorPreviewed(subject.illustratorId, cardsOpened, orderChanged)
+            },
+        )
     }
 }

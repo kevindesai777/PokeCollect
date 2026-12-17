@@ -94,7 +94,7 @@ fun SetPreviewScreen(
                     if (cards.isEmpty()) full(3) { NoMatch(query) }
                     var order = 3
                     for (section in ready.sections) {
-                        if (section.title != null) full(order++) { SectionLabel("${section.title} · ${section.cards.size}") }
+                        if (section.title != null) full(order++) { SectionLabel(section) }
                         val first = order
                         itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card ->
                             // The 4 dp below make a binder line 14 dp from the next, as on a set's binder page.
@@ -125,7 +125,7 @@ fun SetPreviewScreen(
     }
 }
 
-/** How many cards, and the order: the set screen's choices, number order first. */
+/** How many cards, and the order: the challenge screen's choices, the first the default. */
 @Composable
 private fun PreviewHeader(state: SetPreviewUiState.Ready, onOrderChange: (SetOrder) -> Unit) {
     Row(
@@ -140,7 +140,7 @@ private fun PreviewHeader(state: SetPreviewUiState.Ready, onOrderChange: (SetOrd
         PokeCollectMenuChip(
             label = state.order.short,
             description = "Order",
-            choices = SetOrder.entries.map { order -> MenuChoice(order.long, order == state.order, { onOrderChange(order) }) },
+            choices = state.orders.map { order -> MenuChoice(order.long, order == state.order, { onOrderChange(order) }) },
             alignEnd = true,
         )
     }

@@ -1,6 +1,8 @@
 package com.pixel.pokecollect.data
 
+import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueVersion
+import com.pixel.pokecollect.catalogue.SetKind
 
 /** One line of the breakdown: "Reverse 32/79". */
 data class KindProgress(val kind: String, val ticked: Int, val total: Int)
@@ -77,6 +79,26 @@ fun rarityGroupOf(key: String): String? = if (key.startsWith(RARITY_SWITCH)) key
  */
 fun CatalogueVersion.countsWith(switchedOff: Set<String>): Boolean =
     kind !in switchedOff && setId !in switchedOff && (rarityGroup == null || raritySwitch(rarityGroup) !in switchedOff)
+
+private const val SET_KIND_SWITCH = "sets:"
+
+/**
+ * An illustrator challenge's "Also collect" (Kevin, 2026-12-17): the kinds of set whose cards it may leave out, the
+ * Black Star Promos and McDonald's, which collectors of an artist argue about. Stored as [setKindSwitch]: never rename.
+ */
+val AlsoCollectSetKinds: List<SetKind> = listOf(SetKind.Promo, SetKind.McDonalds)
+
+/** The switch that leaves out every card from sets of [kind] ("sets:promo"), a set released later included. */
+fun setKindSwitch(kind: SetKind): String = SET_KIND_SWITCH + kind.code
+
+/**
+ * [switchedOff] with every set a [setKindSwitch] in it leaves out, by ID: what [countsWith] reads. So a promo set
+ * released after the switch was turned off is left out too. A set's challenge has none of these keys.
+ */
+fun withSetKinds(switchedOff: Set<String>, sets: Collection<CardSet>): Set<String> {
+    if (switchedOff.none { it.startsWith(SET_KIND_SWITCH) }) return switchedOff
+    return switchedOff + sets.filter { setKindSwitch(it.kind) in switchedOff }.map { it.id }
+}
 
 /** A set's rarity groups and how many cards each has, in [RarityGroups]' order. Empty for most older sets. */
 fun rarityGroups(versions: List<CatalogueVersion>): List<Pair<String, Int>> =
