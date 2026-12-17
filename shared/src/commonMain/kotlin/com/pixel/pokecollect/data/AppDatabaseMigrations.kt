@@ -49,5 +49,19 @@ object AppDatabaseMigrations {
         }
     }
 
-    val all: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * 3 → 4: illustrator challenges. Adds `challenge.illustratorId`, null for every row, and its unique index
+     * (one challenge per illustrator; nulls never clash, as with `setId`). No row is rewritten, and `set_tick`
+     * isn't touched: an illustrator challenge's ticks are rows there like a set's.
+     *
+     * The index is Room's own statement, from shared/schemas/…AppDatabase/4.json.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `challenge` ADD COLUMN `illustratorId` TEXT")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_challenge_illustratorId` ON `challenge` (`illustratorId`)")
+        }
+    }
+
+    val all: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

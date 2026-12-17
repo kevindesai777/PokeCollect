@@ -69,6 +69,8 @@ internal fun startRoutes(challenges: List<ChallengeEntity>): List<Route> {
 internal fun ChallengeEntity.route(): Route = when (kind) {
     ChallengeKind.Dex -> DexChallenge
     ChallengeKind.Set -> SetChallenge(id)
+    // No screen yet, and ChallengeRepository.observeChallenges leaves these out: home is where there is to go.
+    ChallengeKind.Illustrator -> Home
 }
 
 /** One card on home. */
@@ -149,6 +151,13 @@ class HomeViewModel(
                 breakdown = null, code = null, logoUrl = null,
             )
         }
+        // Never on home yet (ChallengeRepository.observeChallenges leaves these out); a card that says so, not a crash.
+        ChallengeKind.Illustrator -> flowOf(
+            ChallengeSummary(
+                challengeId = challenge.id, route = Home, title = challenge.illustratorId.orEmpty(), subtitle = "",
+                ticked = 0, total = 0, breakdown = null, code = null, logoUrl = null,
+            ),
+        )
         ChallengeKind.Set -> flow {
             val setId = requireNotNull(challenge.setId)
             val set = catalogue.set(setId)

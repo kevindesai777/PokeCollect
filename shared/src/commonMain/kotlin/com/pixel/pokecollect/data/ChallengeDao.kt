@@ -24,6 +24,9 @@ abstract class ChallengeDao {
     @Query("SELECT * FROM challenge WHERE setId = :setId")
     abstract suspend fun forSet(setId: String): ChallengeEntity?
 
+    @Query("SELECT * FROM challenge WHERE illustratorId = :illustratorId")
+    abstract suspend fun forIllustrator(illustratorId: String): ChallengeEntity?
+
     @Query("SELECT versionId FROM set_tick WHERE challengeId = :challengeId")
     abstract fun observeTickedVersions(challengeId: Long): Flow<List<String>>
 
@@ -68,6 +71,19 @@ abstract class ChallengeDao {
         )
         if (set.removedFromHomeAt != null) update(set.copy(level = level, switchedOff = switchedOff, removedFromHomeAt = null))
         return set.id
+    }
+
+    /** [illustratorId]'s challenge, by the rules of [setChallenge]: one per illustrator, and a removed one comes back. */
+    @Transaction
+    open suspend fun illustratorChallenge(illustratorId: String, level: ChallengeLevel, switchedOff: Set<String>, createdAt: Long): Long {
+        val challenge = forIllustrator(illustratorId) ?: return insert(
+            ChallengeEntity(
+                kind = ChallengeKind.Illustrator, setId = null, level = level, switchedOff = switchedOff, createdAt = createdAt,
+                illustratorId = illustratorId,
+            ),
+        )
+        if (challenge.removedFromHomeAt != null) update(challenge.copy(level = level, switchedOff = switchedOff, removedFromHomeAt = null))
+        return challenge.id
     }
 
     @Query("UPDATE challenge SET removedFromHomeAt = :at WHERE id = :id")

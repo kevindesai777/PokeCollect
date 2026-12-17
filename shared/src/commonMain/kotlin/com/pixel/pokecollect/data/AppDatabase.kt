@@ -22,7 +22,7 @@ import kotlinx.coroutines.IO
         PokemonEntity::class, CollectionEntity::class, DatasetMetaEntity::class,
         ChallengeEntity::class, SetTickEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 @TypeConverters(ChallengeConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
