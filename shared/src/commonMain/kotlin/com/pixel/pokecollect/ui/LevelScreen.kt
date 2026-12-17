@@ -52,8 +52,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
  * Before tracking, "Preview the set" above Start tracking opens its cards (Kevin, 2026-12-13).
  *
  * An illustrator's step is the same (Kevin, 2026-12-17): "Includes" under Set, and "Also collect" is their Black Star
- * Promos and McDonald's cards. A card says what's covered: pack prints, not stamped, trainer-kit or Japanese-only
- * cards.
+ * Promos and McDonald's cards. (A card saying what's covered was tried and taken out, Kevin 2026-12-17: clutter.)
  */
 @Composable
 fun LevelScreen(
@@ -131,21 +130,6 @@ fun LevelScreen(
         if (ready.alsoCollect.isNotEmpty()) {
             item(key = "subsets") {
                 SwitchSection("Also collect", ready.alsoCollect, onSwitchChange)
-            }
-        }
-        // What an illustrator's challenge covers (Kevin, 2026-12-16: pack prints only, said on the level step).
-        if (ready.ofIllustrator) {
-            item(key = "scope") {
-                PokeCollectCard(size = CardSize.Small) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("English cards from packs and promo sets", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Not stamped prints, trainer-kit or Japanese-only cards.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalMutedContentColor.current,
-                        )
-                    }
-                }
             }
         }
         if (ready.tracked && (ready.rarities.isNotEmpty() || ready.patterns.isNotEmpty() || ready.alsoCollect.isNotEmpty())) {
