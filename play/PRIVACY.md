@@ -1,6 +1,6 @@
 # PokeCollect privacy policy
 
-*Last updated: 14 December 2026*
+*Last updated: 17 December 2026*
 
 PokeCollect is a free app for keeping track of a Pokémon card collection. I'm Kevin Desai, and I
 made it. This policy covers the PokeCollect app for Android, as distributed on Google Play, and
@@ -23,7 +23,7 @@ from the app.
 
 ## What stays on your phone
 
-- **Your collection.** The sets you track and the cards you tick, down to the version (a reverse
+- **Your collection.** The sets and illustrators you track and the cards you tick, down to the version (a reverse
   holo, say), are saved in a small database in the app's private storage on your phone. Nobody else
   can see it, me included.
 - **Your questions.** When you ask something like "Which Gen 3 cards am I still missing?", an AI
@@ -31,7 +31,7 @@ from the app.
   anywhere (usage stats only count that a question was asked), and the app keeps no history of
   what you asked.
 - **Card data.** Pokémon names, numbers, generations and types, and the card list of every set the
-  app covers, are built into the app.
+  app covers with each card's illustrator, are built into the app.
 
 ## Card images
 
@@ -59,17 +59,20 @@ dashboard.
 **What an event says.** Each one is a fixed name with a few fixed values or counts:
 
 - the app was installed, updated, opened or put in the background;
-- a challenge was started or completed: the Dex Challenge or a set (by its set code, like
-  `sv08.5`), and at which level; for a set that was started, how many editions (1st Edition,
-  Shadowless) and which rarity groups (like its secret rares) it leaves out;
-- a set's level or switches were changed: the level before and after, how many pattern
-  reverses, editions and subsets it now leaves out, and which rarity groups;
-- in a set, the list or binder view was switched, or a card's page was opened (from the list or
-  the binder, never which card), with the set code and level;
-- a set was previewed before tracking it: its set code, how many cards' pages were opened (never
-  which cards), and whether it was put in rarity order;
-- the back-to-top button was tapped: in the Dex Challenge, a set's list or binder, or a set's
-  preview (with the set code);
+- a challenge was started or completed: the Dex Challenge, a set (by its set code, like
+  `sv08.5`) or an illustrator (by the app's ID for them, like `yuka-morii`), and at which level; for
+  a set or an illustrator that was started, how many editions (1st Edition, Shadowless), which rarity
+  groups (like secret rares) and, for an illustrator, how many kinds of set (promos, McDonald's) it
+  leaves out;
+- a set's or illustrator's level or switches were changed: the level before and after, how many
+  pattern reverses, editions, subsets or kinds of set it now leaves out, and which rarity groups;
+- in a set or an illustrator's cards, the list or binder view was switched, or a card's page was
+  opened (from the list or the binder, never which card), with the set code or illustrator ID and
+  the level;
+- a set or an illustrator was previewed before tracking: its set code or illustrator ID, how many
+  cards' pages were opened (never which cards), and whether it was put in another order;
+- the back-to-top button was tapped: in the Dex Challenge, or in a set's or illustrator's list,
+  binder or preview (with the set code or illustrator ID);
 - card pictures couldn't load: because the image server was down or the phone was offline (never
   which cards or sets), or a backup image server sent them instead, and how the main one failed;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
@@ -78,8 +81,8 @@ dashboard.
   needed, and how long the answer took;
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;
 - the AI model's download (Android): asked for, waiting for Wi-Fi, done or failed;
-- a challenge's menu was used (Remove from home, Undo, Start fresh): on the Dex Challenge or on a
-  set (by its set code, and at which level);
+- a challenge's menu was used (Remove from home, Undo, Start fresh): on the Dex Challenge, a set
+  or an illustrator (by its set code or illustrator ID, and at which level);
 - a setting was changed (light/dark, catch animations).
 
 **What comes with each event.** A random ID the app makes when it's installed, and one for the
@@ -91,7 +94,8 @@ store, and whether it's running in an emulator.
 
 **What's never sent.** Which cards you have, the names of any cards, the text of your questions,
 what you said, and audio. The app is built so these can't be added by accident: every event is a
-fixed type that holds only choices from a list, numbers and set codes.
+fixed type that holds only choices from a list, numbers, set codes and illustrator IDs (the
+public card catalogue's, never anything you typed).
 
 **Your IP address.** PostHog sees it, as any server does. The app tells PostHog not to work out
 your location from it, and the PostHog project is set to throw the address away instead of storing
