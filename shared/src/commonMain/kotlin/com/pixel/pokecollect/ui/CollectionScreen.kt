@@ -95,6 +95,7 @@ fun CollectionScreen(
     /** The back-to-top button was tapped. For analytics. */
     onBackToTop: () -> Unit,
 ) {
+    ReportFullyDrawnWhen { state is CollectionUiState.Ready }
     // View-only state. Anything that shapes the data lives in CollectionViewModel.
     var browsing by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()

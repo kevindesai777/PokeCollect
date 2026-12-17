@@ -59,6 +59,7 @@ fun HomeScreen(
     onPickIllustrator: () -> Unit,
     onAbout: () -> Unit,
 ) {
+    ReportFullyDrawnWhen { state is HomeUiState.Ready }
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp, bottom = 40.dp),
