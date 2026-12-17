@@ -40,7 +40,7 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     /**
      * The versions of those cards. A version's ID is its card's ID, a colon and the version key ("me03-120:holo"),
      * so a card's versions are the IDs from "me03-120:" up to "me03-120;" (the next character after a colon): a range
-     * of the version table's own key. Joining on version.cardId would read all 35,000 versions each time, as that
+     * of the version table's own key (no card ID holds a colon: the build checks). Joining on version.cardId would read all 35,000 versions each time, as that
      * column has no index, and an index for it would add about 0.6 MB.
      */
     @Query(

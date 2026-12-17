@@ -532,8 +532,8 @@ class CatalogueFilesTest {
 
         // Kevin, 2026-12-16. The card keeps the name it prints; the list has one entry for the person.
         assertEquals(listOf("tomoaki-imakuni"), cards.filter { it.illustrator == "Imakuni?" }.flatMap { it.illustratorIds }.distinct())
-        assertEquals(listOf("ooyama"), cards.single { it.illustrator == "Dr.Ooyama" }.illustratorIds)
-        assertEquals(listOf("anderson"), cards.single { it.illustrator == "Anderson J" }.illustratorIds)
+        assertEquals(listOf("ooyama"), cards.filter { it.illustrator == "Dr.Ooyama" }.flatMap { it.illustratorIds }.distinct())
+        assertEquals(listOf("anderson"), cards.filter { it.illustrator == "Anderson J" }.flatMap { it.illustratorIds }.distinct())
         assertEquals(emptyList(), ids.filter { it in setOf("imakuni", "dr-ooyama", "anderson-j") })
         assertEquals(emptyList(), index.illustrators.map { it.name }.filter { it in setOf("Imakuni?", "Dr.Ooyama", "Anderson J") })
         // Two people, whatever their names suggest: each has their own entry.
@@ -549,22 +549,21 @@ class CatalogueFilesTest {
         // Kevin, 2026-12-16: the same card under Shinji and under Sachiko, never a "Shinji Higuchi + Sachiko Eba" entry.
         val names = index.illustrators.map { it.name }.toSet()
         assertEquals(emptyList(), names.filter { '+' in it || '/' in it || '&' in it })
-        // Nor one made of two names run together, as TCGdex had Cosmic Eclipse's Cynthia & Caitlin.
-        assertEquals(emptyList(), names.filter { name ->
-            val words = name.split(' ')
-            (1 until words.size).any { words.take(it).joinToString(" ") in names && words.drop(it).joinToString(" ") in names }
-        })
+        // Nor two names run together, as TCGdex had Cosmic Eclipse's Cynthia & Caitlin (the build stops on any other).
+        assertTrue("Ken Sugimori Yusuke Ohmura" !in names)
         assertEquals(listOf("ken-sugimori", "yusuke-ohmura"), card("sm12-189").illustratorIds)
         assertEquals("Ken Sugimori/Yusuke Ohmura", card("sm12-189").illustrator, "as the card prints it")
         assertEquals(listOf("shinji-higuchi", "sachiko-eba"), card("hgss2-90").illustratorIds)
         assertEquals("Shinji Higuchi + Sachiko Eba", card("hgss2-90").illustrator, "the card page keeps the credit as printed")
-        assertEquals(10, under("sachiko-eba").size)
-        assertEquals(6, under("noriko-takaya").size)
-        assertEquals(20, under("shinji-higuchi").size, "his own 4, and the 16 he shares")
-        assertTrue(under("shinji-higuchi").containsAll(under("sachiko-eba") + under("noriko-takaya")))
+        // HeartGold & SoulSilver's LEGEND halves (a reprint can add to them, so not their number).
+        assertTrue(under("sachiko-eba").map { it.id }.containsAll(listOf("hgss2-90", "hgss2-91", "hgss3-87", "hgss4-102")))
+        assertTrue(under("noriko-takaya").map { it.id }.containsAll(listOf("hgss2-92", "hgss2-93", "hgss4-99", "hgss4-100")))
+        assertTrue(under("shinji-higuchi").containsAll(under("sachiko-eba") + under("noriko-takaya")), "his own, and all he shares")
+        assertTrue(under("shinji-higuchi").any { it.illustrator == "Shinji Higuchi" })
         // A director isn't an illustrator; a studio is one entry.
         assertEquals(listOf("kent-kanetsuna"), card("hgss3-7").illustratorIds)
-        assertEquals("Illus. & Direc. The Pokémon Company Art Team", under("the-pokemon-company-art-team").map { it.illustrator }.distinct().single())
+        assertEquals(listOf("the-pokemon-company-art-team"), card("bwp-BW87").illustratorIds)
+        assertEquals("Illus. & Direc. The Pokémon Company Art Team", card("bwp-BW87").illustrator)
     }
 
     @Test

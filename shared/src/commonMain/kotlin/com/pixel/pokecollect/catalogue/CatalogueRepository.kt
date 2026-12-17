@@ -111,8 +111,10 @@ class CatalogueRepository(
      */
     suspend fun illustrators(): List<Illustrator> {
         ensureLoaded()
-        return dao.illustrators().map { Illustrator(it.id, it.name) }
-            .sortedWith(compareBy({ searchWords(it.name).joinToString(" ") }, { it.id }))
+        return dao.illustrators()
+            .map { searchWords(it.name).joinToString(" ") to Illustrator(it.id, it.name) }
+            .sortedWith(compareBy({ it.first }, { it.second.id }))
+            .map { it.second }
     }
 
     /**

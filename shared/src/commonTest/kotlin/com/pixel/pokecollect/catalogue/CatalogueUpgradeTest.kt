@@ -52,7 +52,7 @@ abstract class CatalogueUpgradeTest {
             assertEquals(447, setProgress(prismatic, emptySet(), ChallengeLevel.Master, emptySet()).total, "counts as it did")
             assertTrue(rarityGroups(prismatic).isNotEmpty(), "and its versions carry their rarity groups")
             assertEquals(index.illustrators.size, repository.illustrators().size, "and the illustrators are there")
-            assertEquals(10, repository.illustratorCards("sachiko-eba").size, "and their cards (the 2010 LEGEND halves)")
+            assertTrue("hgss2-90" in repository.illustratorCards("sachiko-eba").map { it.id }, "and their cards (a 2010 LEGEND half)")
         } finally {
             db.close()
         }
