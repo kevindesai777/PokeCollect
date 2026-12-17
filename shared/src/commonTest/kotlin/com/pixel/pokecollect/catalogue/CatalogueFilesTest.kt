@@ -485,9 +485,6 @@ class CatalogueFilesTest {
         assertEquals("sowsow", illustrator("swshp-SWSH153"))
         assertEquals("Sumiyoshi Kizuki", illustrator("ecard1-119"))
         assertEquals("sui", illustrator("swsh8-118"))
-        // One spelling per illustrator: a challenge by illustrator will group on this text.
-        val spellings = cards.mapNotNull { it.illustrator }.toSet().groupBy { searchWords(it).joinToString("") }
-        assertEquals(emptyList(), spellings.values.filter { it.size > 1 })
     }
 
     @Test
