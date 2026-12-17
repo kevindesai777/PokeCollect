@@ -185,8 +185,10 @@ fun illustratorSections(
             }
         }
     }
-    val oldestFirst = compareBy<CardSet>({ it.releaseDate }, { it.id })
-    val setOrder = if (view.order == SetOrder.NewestFirst) oldestFirst.reversed() else oldestFirst
+    // Newest first turns the dates round, not the IDs: a subset has its set's date, and its ID after its set's
+    // ("swsh12.5" before "swsh12.5gg"), so it stays after its set either way.
+    val byDate = if (view.order == SetOrder.NewestFirst) compareByDescending<CardSet> { it.releaseDate } else compareBy { it.releaseDate }
+    val setOrder = byDate.thenBy { it.id }
     return shown.groupBy { it.setId }
         .mapNotNull { (setId, members) -> setsById[setId]?.let { it to members } }
         .sortedWith(compareBy(setOrder) { it.first })

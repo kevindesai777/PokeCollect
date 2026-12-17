@@ -374,7 +374,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         }
         entry<Track> {
             val viewModel = koinViewModel<TrackViewModel>()
-            val dexTracked by viewModel.dexTracked.collectAsStateWithLifecycle()
+            // The app's own list (StartViewModel), already read: the Dex Challenge choice is there from the first frame.
             TrackScreen(
                 dexTracked = dexTracked,
                 onBack = nav::back,

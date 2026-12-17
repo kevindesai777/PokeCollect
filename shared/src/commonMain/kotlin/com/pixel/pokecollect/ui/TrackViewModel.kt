@@ -160,11 +160,6 @@ class TrackViewModel(
         query = text
     }
 
-    /** Whether the Dex Challenge is on home: "Track something" offers it only while it isn't. */
-    val dexTracked: StateFlow<Boolean> = challenges.observeChallenges()
-        .map { list -> list.any { it.kind == ChallengeKind.Dex } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
     /**
      * The Dex Challenge choice. With nothing caught it's only a look ([onOpen] with false): the Dex
      * Challenge starts with its first card, and Back returns here. With progress (it was removed from

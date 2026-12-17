@@ -56,8 +56,12 @@ class SetViewTest {
         assertEquals(dates.sorted(), dates)
 
         val newest = illustratorSections(morii, setsById, emptySet(), ChallengeLevel.Master, emptySet(), SetViewOptions(order = SetOrder.NewestFirst))
-        assertEquals(sections.map { it.title }.reversed(), newest.map { it.title })
         assertEquals(listOf("37", "53", "56", "60"), newest.last().cards.map { it.number }, "still number order inside a set")
+        // Newest first: the sets' dates turned round, and a subset still after its own set (same date).
+        val newestIds = newest.map { it.cards.first().setId }
+        assertEquals(newestIds.map { setsById.getValue(it).releaseDate }.sortedDescending(), newestIds.map { setsById.getValue(it).releaseDate })
+        assertTrue(newestIds.indexOf("swsh12.5") < newestIds.indexOf("swsh12.5gg"), "Crown Zenith before its Galarian Gallery")
+        assertTrue(sections.map { it.cards.first().setId }.let { it.indexOf("swsh12.5") < it.indexOf("swsh12.5gg") })
     }
 
     @Test

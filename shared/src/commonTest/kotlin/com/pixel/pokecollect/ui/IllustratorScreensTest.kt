@@ -124,17 +124,116 @@ abstract class IllustratorScreensTest {
         assertEquals(210, master.setTotal, "her one promo left out")
         assertTrue(master.patterns.any { it.key == "1st-edition" }, "Master's editions")
 
-        val started = withContext(Dispatchers.Default) {
-            withTimeout(20.seconds) {
-                kotlinx.coroutines.suspendCancellableCoroutine<Pair<Long, Boolean>> { done -> level.confirm { id, s -> done.resumeWith(Result.success(id to s)) } }
-            }
-        }
+        val started = confirm(level)
         assertTrue(started.second)
         val challenge = challenges.observeChallenges().first().single { it.id == started.first }
         assertEquals(ChallengeKind.Illustrator, challenge.kind)
         assertEquals("yuka-morii", challenge.illustratorId)
         assertEquals(ChallengeLevel.Master to setOf("sets:promo"), challenge.level to challenge.switchedOff)
         assertTrue(analytics.events.any { it is AnalyticsEvent.ChallengeStarted && it.illustratorId == "yuka-morii" && it.setKindsOff == 1 })
+    }
+
+    private suspend fun confirm(level: LevelViewModel): Pair<Long, Boolean> = withContext(Dispatchers.Default) {
+        withTimeout(20.seconds) {
+            kotlinx.coroutines.suspendCancellableCoroutine { done -> level.confirm { id, s -> done.resumeWith(Result.success(id to s)) } }
+        }
+    }
+
+    @Test
+    fun aCareerAcrossErasHasEditionsAndReversesAtMaster() = runTest(timeout = 60.seconds) {
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), backgroundScope.catalogue(), challenges).kept()
+        val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
+        // The screen then says "each card's Unlimited and 1st Edition prints and its reverse holo" (no set has both).
+        assertEquals(com.pixel.pokecollect.data.SetReverses.BesideTheCard, ready.reverses)
+        assertEquals(listOf("1st Edition"), ready.editions)
+    }
+
+    @Test
+    fun nothingToCollectStartsNothing() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        // Acorviart's one card is a Black Star Promo: no "Also collect" to switch everything off with.
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("acorviart"), catalogue, challenges).kept()
+        val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
+        assertEquals(emptyList(), ready.alsoCollect)
+        assertEquals(1, ready.setTotal)
+        // Should the switch be stored all the same, nothing would count, and Start tracking does nothing.
+        level.setSwitch("sets:promo", on = false)
+        level.uiState.ready { it is LevelUiState.Ready && it.setTotal == 0 }
+        var called = false
+        level.confirm { _, _ -> called = true }
+        delay(500.milliseconds)
+        assertEquals(false, called)
+        assertEquals(emptyList(), challenges.observeChallenges().first())
+    }
+
+    @Test
+    fun aDoubleTapStartsAndReportsOnce() = runTest(timeout = 60.seconds) {
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("sui"), backgroundScope.catalogue(), challenges).kept()
+        level.uiState.ready { it is LevelUiState.Ready }
+        var calls = 0
+        withContext(Dispatchers.Default) {
+            level.confirm { _, _ -> calls++ }
+            level.confirm { _, _ -> calls++ }
+            withTimeout(10.seconds) { while (calls == 0) delay(10.milliseconds) }
+            delay(300.milliseconds)
+        }
+        assertEquals(1, calls)
+        assertEquals(1, analytics.events.count { it is AnalyticsEvent.ChallengeStarted })
+        assertEquals(1, challenges.observeChallenges().first().size)
+    }
+
+    @Test
+    fun savingATrackedIllustratorChangesAndReportsIt() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        val id = challenges.addIllustratorChallenge("yuka-morii", ChallengeLevel.Set)
+        analytics.clear()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges).kept()
+        assertTrue((level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready).tracked)
+        level.setLevel(ChallengeLevel.Master)
+        level.setSwitch("sets:mcdonalds", on = false)
+        level.uiState.ready { it is LevelUiState.Ready && it.level == ChallengeLevel.Master && it.alsoCollect.any { o -> !o.on } }
+        assertEquals(id to false, confirm(level))
+        assertEquals(ChallengeLevel.Master to setOf("sets:mcdonalds"), challenges.observeChallenges().first().single().let { it.level to it.switchedOff })
+        assertEquals(
+            listOf<AnalyticsEvent>(
+                AnalyticsEvent.ChallengeChanged(null, ChallengeLevel.Set, ChallengeLevel.Master, patternsOff = 0, subsetsOff = 1, illustratorId = "yuka-morii"),
+            ),
+            analytics.events,
+        )
+    }
+
+    @Test
+    fun anIllustratorTrackedAgainComesBackWithTheirTicks() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        val id = challenges.addIllustratorChallenge("yuka-morii", ChallengeLevel.Master)
+        challenges.setTicked(id, com.pixel.pokecollect.catalogue.CatalogueVersion("neo2-37:normal", "neo2-37", "neo2", "normal"), ticked = true)
+        challenges.removeFromHome(id)
+        analytics.clear()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges).kept()
+        assertEquals(false, (level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready).tracked, "off home: chosen again")
+        assertEquals(id to true, confirm(level))
+        assertEquals(setOf("neo2-37:normal"), challenges.observeTicks(id).first())
+        assertTrue(analytics.events.any { it is AnalyticsEvent.ChallengeStarted && it.returning && it.illustratorId == "yuka-morii" })
+    }
+
+    /** The set's own paths through the shared ViewModels, as they were before illustrators. */
+    @Test
+    fun aSetsLevelStepAndScreenAreAsBefore() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        val level = LevelViewModel(ChallengeSubject.OfSet("swsh9"), catalogue, challenges).kept()
+        val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
+        assertEquals("Brilliant Stars" to false, ready.title to ready.ofIllustrator)
+        assertEquals(listOf("swsh9tg"), ready.alsoCollect.map { it.key }, "its Trainer Gallery")
+        assertEquals(216, ready.setTotal)
+
+        val id = challenges.addSetChallenge("swsh9", ChallengeLevel.Set)
+        val screen = SetViewModel(id, catalogue, challenges, analytics).kept()
+        val shown = screen.uiState.ready { it is SetUiState.Ready } as SetUiState.Ready
+        assertEquals("swsh9" to null, shown.setId to shown.illustratorId)
+        assertEquals(com.pixel.pokecollect.data.SetOrders, shown.orders)
+        assertEquals(SetOrder.NumberUp, shown.view.order)
+        assertEquals(listOf("Main set", "Secret rares", "Trainer Gallery"), shown.sections.map { it.title })
+        assertTrue(shown.sections.all { it.subtitle == null })
     }
 
     @Test

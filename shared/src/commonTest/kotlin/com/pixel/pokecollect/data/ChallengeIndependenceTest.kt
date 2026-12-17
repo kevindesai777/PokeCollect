@@ -241,7 +241,7 @@ abstract class ChallengeIndependenceTest {
     fun anIllustratorsChallengeIsOnHomeAndReportsWhichIllustrator() = runTest {
         val dex = repository.startDexChallenge()
         val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
-        analytics.events.clear()
+        analytics.clear()
         val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Master, setOf("sets:promo"))
         repository.setTicked(ohmura, duo, ticked = true)
         repository.removeFromHome(ohmura)
@@ -270,7 +270,7 @@ abstract class ChallengeIndependenceTest {
         val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Set)
         val ohmura = repository.addIllustratorChallenge("yusuke-ohmura", ChallengeLevel.Set)
         repository.setTicked(set, duo, ticked = true)
-        analytics.events.clear()
+        analytics.clear()
 
         repository.changeLevel(sugimori, ChallengeLevel.Master, setOf("sets:promo", "reverse-pokeball"))
 

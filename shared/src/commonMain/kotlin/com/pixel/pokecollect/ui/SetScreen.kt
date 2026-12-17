@@ -477,7 +477,8 @@ private fun BinderTile(card: SetCardUi, level: ChallengeLevel, sharedKey: Shared
 @Composable
 private fun NothingHere(state: SetUiState.Ready, query: String) {
     val (title, body) = when {
-        state.searching -> "No card matches “${query.trim()}”" to "Search looks at names and numbers."
+        state.searching -> "No card matches “${query.trim()}”" to
+            if (state.illustratorId != null) "Search looks at names, numbers and sets." else "Search looks at names and numbers."
         state.view.show == SetShow.Missing -> "Nothing missing here" to "Every card in this view is ticked."
         state.view.show == SetShow.Have -> "Nothing ticked here yet" to
             if (state.level == ChallengeLevel.Set) "Tick a card to count it." else "Tick a version on a card to count it."

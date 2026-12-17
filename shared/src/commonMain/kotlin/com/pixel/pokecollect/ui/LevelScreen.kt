@@ -100,6 +100,11 @@ fun LevelScreen(
             LevelChoice(
                 "Master",
                 when {
+                    // An illustrator's cards span eras: 1st Editions from Neo and reverses from e-Card on (no set has both).
+                    ready.reverses == SetReverses.BesideTheCard && ready.editions.isNotEmpty() ->
+                        (listOf("Unlimited") + ready.editions).let { prints ->
+                            "Every version from packs: each card's ${prints.dropLast(1).joinToString(", ")} and ${prints.last()} prints and its reverse holo."
+                        }
                     ready.reverses == SetReverses.BesideTheCard -> "Every version from packs: each card and its reverse holo."
                     // "Unlimited, Shadowless and 1st Edition"
                     ready.editions.isNotEmpty() -> (listOf("Unlimited") + ready.editions).let { prints ->
@@ -116,7 +121,7 @@ fun LevelScreen(
             )
         }
         if (ready.ownPrintTicks > 0) {
-            item { OwnPrintNote(ready.ownPrintTicks) }
+            item { OwnPrintNote(ready.ownPrintTicks, ready.ofIllustrator) }
         }
         if (ready.patterns.isNotEmpty()) {
             item(key = "patterns") {
@@ -166,12 +171,24 @@ fun LevelScreen(
                 )
             }
         }
+        // Everything switched off (an illustrator's only cards are holo rares, say): nothing to collect, nothing to save.
+        if (ready.setTotal == 0) {
+            item {
+                Text(
+                    "Switch something back on: this leaves no card to collect.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PokeColors.OnSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
         item {
             PokeCollectButton(
                 if (ready.tracked) "Save" else "Start tracking",
                 onConfirm,
                 Modifier.fillMaxWidth().padding(top = if (ready.tracked) 8.dp else 0.dp),
                 ButtonSize.Large,
+                enabled = ready.setTotal > 0,
             )
         }
     }
@@ -209,11 +226,12 @@ private fun LevelChoice(title: String, description: String, count: String, chose
  * can't know which of them are really reverses (Kevin, 2026-12-03).
  */
 @Composable
-private fun OwnPrintNote(cards: Int) {
+private fun OwnPrintNote(cards: Int, ofIllustrator: Boolean) {
     PokeCollectCard(style = CardStyle.Caution, size = CardSize.Small) {
         Text(
             (if (cards == 1) "1 card is" else "$cards cards are") +
-                " ticked as their regular print. If any of yours are reverses, change them on the set's page.",
+                " ticked as their regular print. If any of yours are reverses, change them on the " +
+                (if (ofIllustrator) "illustrator's" else "set's") + " page.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }

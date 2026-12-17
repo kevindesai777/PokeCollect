@@ -207,6 +207,8 @@ class LevelViewModel(
     /** An illustrator's Black Star Promos and McDonald's cards, a switch each where they have any. */
     private fun setKinds(data: Loaded, off: Set<String>): List<SwitchOption> {
         val kindOf = data.sets.associate { it.id to it.kind }
+        // Only beside cards from other sets: someone whose every card is a promo has nothing else to collect.
+        if (data.cards.all { kindOf[it.setId] in AlsoCollectSetKinds }) return emptyList()
         return AlsoCollectSetKinds.mapNotNull { kind ->
             val cards = data.cards.count { kindOf[it.setId] == kind }
             if (cards == 0) return@mapNotNull null
@@ -223,15 +225,22 @@ class LevelViewModel(
         current?.copy(second = if (on) current.second - key else current.second + key)
     }
 
-    /** Starts tracking, or saves the change; then [onDone] with its challenge. */
+    /** True from the first confirm until it's done: a second tap mustn't start (or report) the challenge twice. */
+    private var confirming = false
+
+    /** Starts tracking, or saves the change; then [onDone] with its challenge. Not while it would count nothing. */
     fun confirm(onDone: (challengeId: Long, started: Boolean) -> Unit) {
+        val ready = uiState.value as? LevelUiState.Ready ?: return
+        if (confirming || ready.setTotal == 0) return
         val (level, chosenOff) = choice.value ?: return
+        confirming = true
         // The old Reverse holos switch is gone: the level decides reverses now.
         val off = chosenOff - "reverse"
         viewModelScope.launch {
             val existing = challenges.observeChallenges().first().firstOrNull { subject.tracks(it) }
             if (existing != null) {
                 challenges.changeLevel(existing.id, level, off)
+                confirming = false
                 onDone(existing.id, false)
             } else {
                 onDone(

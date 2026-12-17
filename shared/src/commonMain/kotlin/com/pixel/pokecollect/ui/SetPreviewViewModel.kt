@@ -39,6 +39,8 @@ sealed interface SetPreviewUiState {
         /** The orders the menu offers: a set's, or an illustrator's (oldest or newest set first). */
         val orders: List<SetOrder>,
         val searching: Boolean,
+        /** An illustrator's preview, whose search finds a set's cards by the set's name too. */
+        val searchesSets: Boolean = false,
     ) : SetPreviewUiState {
         /** Every card on screen, in order: what the card page swipes through. */
         val cards: List<SetCardUi> get() = sections.flatMap { it.cards }
@@ -139,6 +141,7 @@ class SetPreviewViewModel(
             order = order,
             orders = orders,
             searching = text.isNotBlank(),
+            searchesSets = data.set == null,
         )
     }
 
