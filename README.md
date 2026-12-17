@@ -52,6 +52,11 @@ No artwork is included in this repository. To show sprites in your own build, ru
 `python3 scripts/fetch_sprites.py` once before building; it downloads the classic sprites from
 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) into a gitignored folder. Without it the
 app shows dex-number placeholders.
+
+The card catalogue behind set and illustrator challenges is not in this repository. It is built
+from [TCGdex](https://github.com/tcgdex/cards-database) (MIT), checked by hand, and kept private.
+A build from this repository runs without it: the Dex Challenge works, and there are no sets or
+illustrators to track. Card images are fetched from TCGdex at runtime and never bundled.
 Pokémon and Pokémon character names are trademarks of Nintendo, Game Freak and The Pokémon Company.
 
 ### Design and fonts

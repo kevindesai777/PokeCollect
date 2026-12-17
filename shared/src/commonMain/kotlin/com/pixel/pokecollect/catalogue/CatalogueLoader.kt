@@ -3,6 +3,7 @@ package com.pixel.pokecollect.catalogue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.MissingResourceException
 
 /**
  * Loads the bundled catalogue into catalogue.db, like DatasetSeeder does for the species list.
@@ -16,9 +17,16 @@ class CatalogueLoader(
     private val source: CatalogueSource = BundledCatalogue,
 ) {
 
-    /** Returns true if it loaded, false if the catalogue was already this version. */
+    /** Returns true if it loaded, false if the catalogue was already this version or isn't in the build. */
     suspend fun loadIfNeeded(): Boolean {
-        val index = CatalogueFiles.parseIndex(source.read("index.json"))
+        val indexText = try {
+            source.read("index.json")
+        } catch (_: MissingResourceException) {
+            // A build from the public repository: the card catalogue is private and not in it. The app runs with no
+            // sets, and a phone keeps the catalogue it has. A release can't ship like this: check_bundle.sh stops it.
+            return false
+        }
+        val index = CatalogueFiles.parseIndex(indexText)
         if (dao.version() == index.version) return false
         val cards = withContext(Dispatchers.Default) {
             index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }

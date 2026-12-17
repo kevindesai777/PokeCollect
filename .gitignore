@@ -35,6 +35,15 @@ iosApp/Configuration/Analytics.xcconfig
 # Private research notes and product ideas: kept local, never pushed
 docs/research/
 
+# The card catalogue and the scripts that build it: private, kept local, never pushed
+shared/src/commonMain/composeResources/files/catalogue/
+scripts/catalogue/
+scripts/build_catalogue.py
+scripts/catalogue_corrections.py
+scripts/test_catalogue_corrections.py
+scripts/check_sources.py
+scripts/dump_tcgdex.mts
+
 # fastlane: keys and paths (see fastlane/.env.example), run reports
 fastlane/.env
 fastlane/.env.*

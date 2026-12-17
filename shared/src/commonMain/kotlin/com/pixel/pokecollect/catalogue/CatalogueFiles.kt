@@ -10,7 +10,7 @@ fun interface CatalogueSource {
     suspend fun read(name: String): String
 }
 
-/** The files the app ships with (scripts/build_catalogue.py writes them). */
+/** The files the app ships with. They're private: a build from the public repository has none (see [CatalogueLoader]). */
 object BundledCatalogue : CatalogueSource {
     override suspend fun read(name: String): String = Res.readBytes("files/catalogue/$name").decodeToString()
 }
