@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.baselineProfile)
 }
 
 kotlin {
@@ -16,6 +17,9 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.koin.android)
+    // Installs the Baseline Profile on phones that didn't get the app from Play (and lets Macrobenchmark install it).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -97,6 +101,26 @@ android {
             buildConfigField("boolean", "CARD_IMAGES", (findProperty("benchmarkCardImages") == "true").toString())
             matchingFallbacks += listOf("release")
         }
+        // The Baseline Profile plugin's two build types: the profile is generated on nonMinifiedRelease and
+        // measured on benchmarkRelease (:baselineprofile). Declared here because the plugin's own copies of
+        // release would carry its PostHog key, its upload key and the Play app's package, so a run on a phone
+        // would send analytics and collide with the installed app. The plugin still sets minify off on
+        // nonMinifiedRelease, and both profileable and not debuggable.
+        listOf("nonMinifiedRelease", "benchmarkRelease").forEach { name ->
+            create(name) {
+                initWith(getByName("release"))
+                buildConfigField("String", "POSTHOG_TOKEN", "\"\"")
+                signingConfig = signingConfigs.getByName("debug")
+                applicationIdSuffix = ".macrobenchmark"
+                matchingFallbacks += listOf("release")
+            }
+        }
+        // Measured with placeholders, as the benchmark build is, so a run doesn't depend on TCGdex's server or the
+        // image cache (-PbenchmarkCardImages=true turns card images on). The profile is generated with them on, so
+        // loading images is in it.
+        getByName("benchmarkRelease") {
+            buildConfigField("boolean", "CARD_IMAGES", (findProperty("benchmarkCardImages") == "true").toString())
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -105,6 +129,24 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+baselineProfile {
+    // One profile for every variant, in src/main/generated/baselineProfiles.
+    mergeIntoMain = true
+    // Generating needs a phone: release builds use the committed profile and never regenerate it.
+    automaticGenerationDuringBuild = false
+    // The startup profile lays out the dex files so the classes needed at startup sit together.
+    dexLayoutOptimization = true
+}
+
+// The plugin feeds the profile to release and benchmarkRelease only: it leaves out build types whose name starts
+// with "benchmark". The benchmark build (scripts/measure_effects.py, ui_snapshots.sh) gets it here, so it starts
+// from what a Play install does.
+androidComponents {
+    onVariants(selector().withBuildType("benchmark")) { variant ->
+        variant.sources.baselineProfiles?.addStaticSourceDirectory("src/main/generated/baselineProfiles")
     }
 }
 

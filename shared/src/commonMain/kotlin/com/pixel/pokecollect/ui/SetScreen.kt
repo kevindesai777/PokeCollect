@@ -100,6 +100,7 @@ fun SetScreen(
     onBack: (() -> Unit)?,
     rootActions: RootActions?,
 ) {
+    ReportFullyDrawnWhen { state is SetUiState.Ready }
     // View-only state: the layout and the open card. What shapes the data lives in SetViewModel.
     var binder by rememberSaveable { mutableStateOf(false) }
     // As a switch between the list and the binder begins: the layout it leaves, and that layout's cards
