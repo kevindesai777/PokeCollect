@@ -1,8 +1,9 @@
 package com.pixel.pokecollect.baselineprofile
 
-import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
@@ -24,19 +25,14 @@ class BaselineProfileGenerator {
     val rule = BaselineProfileRule()
 
     /**
-     * The rule runs this until the profile stops changing, compiling the app with what it has so far each time. Only
-     * the first pass starts from a fresh install (the first question, the dataset seeding, the catalogue's first
-     * load): clearing the data every pass also cleared the profile ART had gathered, so it never settled (15 passes
-     * of 15 on 2026-12-17), and lost 417 of the app's class rules.
+     * The rule runs this until the profile stops changing, compiling the app with what it has so far each time. The
+     * first pass starts from a fresh install (the first question, the dataset seeding, the catalogue's first load);
+     * later passes start from home.
      */
     @Test
     fun a_journeys() {
-        var firstPass = true
+        clearData()
         rule.collect(targetPackage, includeInStartupProfile = false) {
-            if (firstPass) {
-                clearData()
-                firstPass = false
-            }
             killProcess()
             pressHome()
             startActivityAndWait()
@@ -66,20 +62,15 @@ class BaselineProfileGenerator {
     }
 
     /**
-     * Clears the app's data: only ever the build made for this (the test phones also have the Play app and the
-     * benchmark build). Then writes back profileinstaller's skip file, which Macrobenchmark had written and the clear
-     * deleted: without it the app copies the libraries' whole profiles (Fragment, AppCompat…) into the one being
-     * recorded. The broadcast starts the app; the journey kills it next.
+     * Clears the app's data before the rule starts, never inside its block. Inside, every pass also wiped what ART
+     * had gathered so far and the skip file Macrobenchmark writes when `collect` starts: the profile never settled
+     * (15 passes of 15) and the app copied the libraries' whole profiles into it (1,024 Fragment and AppCompat rules,
+     * 2026-12-17). Only ever the build made for this: the test phones also have the Play app and the benchmark build.
      */
-    private fun MacrobenchmarkScope.clearData() {
-        check(packageName.endsWith(".macrobenchmark")) { "Won't clear $packageName" }
-        val cleared = device.executeShellCommand("pm clear $packageName").trim()
-        check(cleared == "Success") { "pm clear $packageName: $cleared" }
-        val skip = device.executeShellCommand(
-            "am broadcast -a androidx.profileinstaller.action.SKIP_FILE -e EXTRA_SKIP_FILE_OPERATION WRITE_SKIP_FILE " +
-                "$packageName/androidx.profileinstaller.ProfileInstallReceiver",
-        )
-        // 10: ProfileInstaller.RESULT_INSTALL_SKIP_FILE_SUCCESS
-        check("result=10" in skip) { "profileinstaller's skip file: $skip" }
+    private fun clearData() {
+        check(targetPackage.endsWith(".macrobenchmark")) { "Won't clear $targetPackage" }
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val cleared = device.executeShellCommand("pm clear $targetPackage").trim()
+        check(cleared == "Success") { "pm clear $targetPackage: $cleared" }
     }
 }
