@@ -188,12 +188,81 @@ class SetProgressTest {
     fun aTickInASwitchedOffRarityGroupIsKeptButNotCounted() {
         val evolvingSkies = catalogueVersions("swsh7")
         val umbreonVmaxAlt = setOf("swsh7-215:holo")
-        assertEquals(listOf("pokemon-v" to 33, "full-art" to 38, "secret" to 34), rarityGroups(evolvingSkies))
+        assertEquals(
+            listOf("pokemon-v" to 33, "full-art" to 27, "alt-art" to 11, "rainbow" to 16, "alt-art-secret" to 6, "secret" to 12),
+            rarityGroups(evolvingSkies),
+        )
         assertEquals(1, setProgress(evolvingSkies, umbreonVmaxAlt, Master, emptySet()).ticked)
-        val withoutSecrets = setProgress(evolvingSkies, umbreonVmaxAlt, Master, setOf(raritySwitch("secret")))
-        assertEquals(0, withoutSecrets.ticked)
-        assertEquals(335, withoutSecrets.total)
-        assertEquals(203, withoutSecrets.cards, "the set as numbered, /203")
+        val withoutAltSecrets = setProgress(evolvingSkies, umbreonVmaxAlt, Master, setOf(raritySwitch("alt-art-secret")))
+        assertEquals(0, withoutAltSecrets.ticked)
+        assertEquals(369 - 6, withoutAltSecrets.total)
+        // Every group past the set's number off: the rainbow cards, the alternate-art VMAX and the gold cards.
+        val pastTheNumber = setOf(raritySwitch("rainbow"), raritySwitch("alt-art-secret"), raritySwitch("secret"))
+        val asNumbered = setProgress(evolvingSkies, umbreonVmaxAlt, Master, pastTheNumber)
+        assertEquals(0, asNumbered.ticked)
+        assertEquals(335, asNumbered.total)
+        assertEquals(203, asNumbered.cards, "the set as numbered, /203")
+    }
+
+    @Test
+    fun sunAndMoonsAndSwordAndShieldsSecretRaresAndAltArtsAreSwitchesOfTheirOwn() {
+        // Kevin, 2026-12-18: TCGdex's rarity can't tell a rainbow card from a gold one, or an alternate art from a
+        // full art. The catalogue lists them by hand (SPLIT_GROUPS, build 30); the gold cards stay "secret".
+        fun groups(setId: String) = rarityGroups(catalogueVersions(setId))
+        fun group(setId: String, number: String) = catalogueVersions(setId).first { it.cardId == "$setId-$number" }.rarityGroup
+        fun without(setId: String, level: ChallengeLevel, vararg off: String) =
+            setProgress(catalogueVersions(setId), emptySet(), level, off.map { raritySwitch(it) }.toSet())
+
+        // Cosmic Eclipse: 271 cards, 464 versions, numbered /236.
+        assertEquals(
+            listOf("pokemon-gx" to 16, "full-art" to 23, "alt-art" to 4, "character" to 12, "rainbow" to 14, "secret" to 9),
+            groups("sm12"),
+        )
+        assertEquals(271 - 14, without("sm12", Set, "rainbow").total, "everything but the rainbow cards")
+        assertEquals(464 - 14, without("sm12", Master, "rainbow").total, "each has one print")
+        assertEquals(271 - 4, without("sm12", Set, "alt-art").total)
+        assertEquals(236, without("sm12", Set, "character", "rainbow", "secret").cards, "the set as numbered, /236")
+        assertEquals("alt-art", group("sm12", "215"), "a TAG TEAM's alternate art, among the full arts")
+        assertEquals("full-art", group("sm12", "216"))
+        assertEquals("character", group("sm12", "237"), "a Pokémon with its Trainer")
+        assertEquals("rainbow", group("sm12", "249"))
+        assertEquals("secret", group("sm12", "263"), "a gold card")
+
+        // Evolving Skies: 237 cards, 369 versions, /203. Its alternate arts are of two kinds.
+        assertEquals(237 - 16, without("swsh7", Set, "rainbow").total)
+        assertEquals(237 - 17, without("swsh7", Set, "alt-art", "alt-art-secret").total, "without either kind of alt art")
+        assertEquals(369 - 17, without("swsh7", Master, "alt-art", "alt-art-secret").total)
+        assertEquals(237 - 12, without("swsh7", Set, "secret").total, "\"Secret rares\" is its gold cards now")
+        assertEquals("alt-art", group("swsh7", "189"), "an alternate-art V, numbered inside the set")
+        assertEquals("alt-art-secret", group("swsh7", "215"), "Umbreon VMAX's alternate art, a secret rare")
+        assertEquals("rainbow", group("swsh7", "214"))
+        assertEquals("secret", group("swsh7", "226"))
+
+        // Brilliant Stars: 186 cards, 310 versions, /172. No alternate-art VMAX.
+        assertEquals(listOf("pokemon-v" to 27, "full-art" to 17, "alt-art" to 4, "rainbow" to 8, "secret" to 6), groups("swsh9"))
+        assertEquals(186 - 8, without("swsh9", Set, "rainbow").total)
+        assertEquals(310 - 4, without("swsh9", Master, "alt-art").total)
+        assertEquals(172, without("swsh9", Set, "rainbow", "secret").cards, "the set as numbered, /172")
+
+        // Fusion Strike, /264: the four sets with alternate-art VMAX are Battle Styles to Fusion Strike.
+        assertEquals(
+            listOf("pokemon-v" to 27, "full-art" to 15, "alt-art" to 5, "rainbow" to 11, "alt-art-secret" to 4, "secret" to 5),
+            groups("swsh8"),
+        )
+        assertEquals(264, without("swsh8", Set, "rainbow", "alt-art-secret", "secret").cards)
+
+        // Unbroken Bonds' 197 and 199: alternate arts by Bulbapedia's card pages, plain full arts in TCGplayer's names.
+        assertEquals("alt-art", group("sm10", "197"))
+        assertEquals("alt-art", group("sm10", "199"))
+        // Secret rares that are neither rainbow nor gold stay secret rares: Shining Legends' Mewtwo-GX, Champion's
+        // Path's Charizard V, Crown Zenith's Pikachu. So do Celebrations' gold Mew and Champion's Path's gold card.
+        assertEquals("secret", group("sm3.5", "78"))
+        assertEquals("secret", group("swsh3.5", "79"))
+        assertEquals("secret", group("swsh3.5", "80"))
+        assertEquals("secret", group("swsh12.5", "160"))
+        assertEquals("secret", group("cel25", "25"))
+        // A set whose only secret rare is a rainbow card has no "Secret rares" switch left.
+        assertEquals(listOf("pokemon-gx" to 9, "full-art" to 3, "rainbow" to 1), groups("sm115"), "Hidden Fates")
     }
 
     @Test
@@ -205,7 +274,11 @@ class SetProgressTest {
         assertEquals("pokemon-ex-caps", group("xy7", "7"), "the regular Sceptile-EX")
         assertEquals("full-art", group("xy7", "84"), "its full art")
         assertEquals(listOf("pokemon-ex-caps" to 8, "break" to 6, "full-art" to 10, "secret" to 2), groups("xy8"), "BREAKthrough")
-        assertEquals(listOf("pokemon-gx" to 16, "full-art" to 27, "secret" to 35), groups("sm12"))
+        assertEquals(
+            listOf("pokemon-gx" to 16, "full-art" to 23, "alt-art" to 4),
+            groups("sm12").take(3),
+            "Cosmic Eclipse: its block of 27 full arts, four of them alternate arts",
+        )
         assertEquals(emptyList<Pair<String, Int>>(), groups("det1"), "Detective Pikachu's four Ultra Rares aren't GX cards")
         assertEquals(listOf("pokemon-ex-caps" to 12), groups("g1"), "Generations' full arts are its Radiant Collection, a subset")
         // A number past the set's own is a secret rare, whatever the rarity.
@@ -214,7 +287,11 @@ class SetProgressTest {
         assertEquals(listOf("holo" to 32, "secret" to 6), groups("ecard3"), "Skyridge's H holos, and its Crystal Pokémon past /144")
         assertEquals(emptyList<Pair<String, Int>>(), groups("si1"), "Southern Islands has no rarities")
         // Set by hand, where TCGdex's rarity doesn't say it (Kevin, 2026-12-16).
-        assertEquals(listOf("pokemon-gx" to 4, "shining" to 6, "full-art" to 3, "secret" to 5), groups("sm3.5"), "Shining Legends' Shining Pokémon")
+        assertEquals(
+            listOf("pokemon-gx" to 4, "shining" to 6, "full-art" to 3, "rainbow" to 4, "secret" to 1),
+            groups("sm3.5"),
+            "Shining Legends' Shining Pokémon",
+        )
         assertEquals("shining", group("sm3.5", "40"), "Shining Mew")
         assertEquals("pokemon-gx", group("sm3.5", "39"), "the regular Mewtwo-GX beside it")
         assertEquals("pokemon-gx", group("sm3.5", "10"), "Entei-GX, a Holo Rare in TCGdex")
@@ -261,11 +338,11 @@ class SetProgressTest {
 
     @Test
     fun switchingAGroupOffAndOnAgainBringsItsTicksBack() {
-        // Someone tracking Evolving Skies ticks a secret rare, leaves the secret rares out, then wants them again.
+        // Someone tracking Evolving Skies ticks Umbreon VMAX's alt art, leaves those out, then wants them again.
         val evolvingSkies = catalogueVersions("swsh7")
         val ticks = setOf("swsh7-1:normal", "swsh7-215:holo")
         val before = setProgress(evolvingSkies, ticks, Master, emptySet())
-        val off = setProgress(evolvingSkies, ticks, Master, setOf(raritySwitch("secret")))
+        val off = setProgress(evolvingSkies, ticks, Master, setOf(raritySwitch("alt-art-secret")))
         assertEquals(2, before.ticked)
         assertEquals(1, off.ticked)
         assertEquals(before, setProgress(evolvingSkies, ticks, Master, emptySet()), "the ticks never changed, only what's counted")
