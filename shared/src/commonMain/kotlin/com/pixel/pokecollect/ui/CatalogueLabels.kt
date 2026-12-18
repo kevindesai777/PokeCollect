@@ -46,9 +46,13 @@ internal fun rarityGroupLabel(group: String): String = when (group) {
     "pikachu" -> "Pikachu rares"
     "illustration" -> "Illustration rares"
     "full-art" -> "Full arts"
+    "alt-art" -> "Alt arts"
     "mega-attack" -> "Mega Attack rares"
     "special-illustration" -> "Special illustration rares"
     "futuristic" -> "Futuristic rares"
+    "character" -> "Character rares"
+    "rainbow" -> "Rainbow rares"
+    "alt-art-secret" -> "Alt art secret rares"
     "secret" -> "Secret rares"
     else -> group.replace('-', ' ').replaceFirstChar { it.uppercase() }
 }

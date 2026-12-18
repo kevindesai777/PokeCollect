@@ -632,13 +632,48 @@ class CatalogueFilesTest {
     }
 
     @Test
+    fun sunAndMoonsAndSwordAndShieldsSplitGroupsAreWhereTheirNumbersPutThem() {
+        // SPLIT_GROUPS (catalogue build 30, Kevin, 2026-12-18): cards moved out of "full-art" and "secret" by hand.
+        val sets = index.sets.filter { it.kind == SetKind.Main || it.kind == SetKind.Special }
+        val cards = sets.flatMap { set -> CatalogueFiles.parseSet(set, catalogueFileText("${set.id}.json")).map { set to it } }
+        fun group(card: CatalogueCard) = card.versions.first().rarityGroup
+        fun of(group: String) = cards.filter { group(it.second) == group }
+
+        assertEquals(listOf(66, 15, 12, 309), listOf("alt-art", "alt-art-secret", "character", "rainbow").map { of(it).size })
+        val split = setOf("alt-art", "alt-art-secret", "character", "rainbow")
+        assertEquals(setOf("sm", "swsh"), cards.filter { group(it.second) in split }.map { it.first.eraId }.toSet())
+        assertEquals(setOf("sm9", "sm10", "sm11", "sm12"), of("alt-art").map { it.first.id }.filter { it.startsWith("sm") }.toSet())
+        assertEquals(setOf("swsh5", "swsh6", "swsh7", "swsh8"), of("alt-art-secret").map { it.first.id }.toSet())
+        assertEquals(setOf("sm12"), of("character").map { it.first.id }.toSet())
+        assertEquals(30, of("rainbow").map { it.first.id }.toSet().size)
+        // 184 stay "secret": the 181 gold cards and three of their own.
+        assertEquals(184, of("secret").count { it.first.eraId in setOf("sm", "swsh") })
+
+        // An alternate-art full art is numbered inside its set; the other three groups are past its number.
+        assertTrue(of("alt-art").all { (set, card) -> card.number.toInt() <= set.printedTotal })
+        assertTrue((split - "alt-art").flatMap { of(it) }.all { (set, card) -> card.number.toInt() > set.printedTotal })
+        // So with every group past the number off, a set is the cards it numbers. Only Sun & Moon's nine
+        // unnumbered Energies sit past it without a group.
+        val pastTheNumber = setOf("character", "rainbow", "alt-art-secret", "secret")
+        val left = cards.filter { (set, card) ->
+            set.eraId in setOf("sm", "swsh") && group(card) !in pastTheNumber && (card.number.toIntOrNull() ?: 0) > set.printedTotal
+        }
+        assertEquals((164..172).map { "sm1-$it" }, left.map { it.second.id })
+        // And none of those groups takes a numbered card with it, but Celebrations' gold Mew, 25 of its 25.
+        val inside = cards.filter { (set, card) ->
+            set.eraId in setOf("sm", "swsh") && group(card) in pastTheNumber && (card.number.toIntOrNull() ?: 0) <= set.printedTotal
+        }
+        assertEquals(listOf("cel25-25"), inside.map { it.second.id })
+    }
+
+    @Test
     fun rarityGroupIdsNeverChange() {
         // Stored in people's switches as "rarity:<id>" once a release has them. Add to this list; never rename or remove.
         assertEquals(
             listOf(
                 "holo", "pokemon-ex", "lv-x", "prime", "legend", "pokemon-ex-caps", "break", "pokemon-gx", "pokemon-v",
-                "double-rare", "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art",
-                "mega-attack", "special-illustration", "futuristic", "secret",
+                "double-rare", "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art", "alt-art",
+                "mega-attack", "special-illustration", "futuristic", "character", "rainbow", "alt-art-secret", "secret",
             ),
             RarityGroups,
         )

@@ -280,18 +280,22 @@ class SetViewTest {
         val evolvingSkies = set("swsh7")
         val all = sections(evolvingSkies, cards("swsh7")).associate { it.title to it.cards.size }
         assertEquals(mapOf<String?, Int>("Main set" to 203, "Secret rares" to 34), all)
-        val withoutSecrets = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")))
-        assertEquals(203, withoutSecrets.single().cards.size, "one section, so no title")
-        val regularOnly = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret"), raritySwitch("full-art")))
+        // "Secret rares" off leaves the gold cards out; the section keeps the rainbow cards and alternate-art VMAX.
+        val withoutGold = sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret"))).associate { it.title to it.cards.size }
+        assertEquals(mapOf<String?, Int>("Main set" to 203, "Secret rares" to 22), withoutGold)
+        val pastTheNumber = setOf(raritySwitch("rainbow"), raritySwitch("alt-art-secret"), raritySwitch("secret"))
+        val asNumbered = sections(evolvingSkies, cards("swsh7"), off = pastTheNumber)
+        assertEquals(203, asNumbered.single().cards.size, "one section, so no title")
+        val regularOnly = sections(evolvingSkies, cards("swsh7"), off = pastTheNumber + raritySwitch("full-art") + raritySwitch("alt-art"))
         assertEquals((1..165).map { "$it" }, regularOnly.single().cards.map { it.number })
         // Search doesn't find a card that isn't counted.
-        assertEquals(0, sections(evolvingSkies, cards("swsh7"), off = setOf(raritySwitch("secret")), query = "215").single().cards.size)
+        assertEquals(0, sections(evolvingSkies, cards("swsh7"), off = pastTheNumber, query = "215").single().cards.size)
     }
 
     @Test
     fun tickingAtTheSetLevelNeverTouchesASwitchedOffGroup() {
         val umbreonVmaxAlt = cards("swsh7").single { it.number == "215" }
-        val off = setOf(raritySwitch("secret"))
+        val off = setOf(raritySwitch("alt-art-secret"))
         val ticked = setOf("swsh7-215:holo")
         assertEquals(0, umbreonVmaxAlt.countedVersions(off).size)
         assertEquals(null, umbreonVmaxAlt.ownPrint(off))

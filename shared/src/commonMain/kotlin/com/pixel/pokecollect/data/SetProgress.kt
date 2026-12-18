@@ -55,14 +55,20 @@ fun isMasterSwitch(key: String): Boolean = key.startsWith("reverse-") || key in 
 /**
  * A set's rarity groups, in the order the level step lists them ("Set includes", Kevin, 2026-12-16): the cards
  * above its regular ones, each group a switch. The catalogue gives a card its group (scripts/build_catalogue.py,
- * RARITY_GROUPS); the IDs are stored with a person's switches, so they never change.
+ * RARITY_GROUPS and SPLIT_GROUPS); the IDs are stored with a person's switches, so they never change.
  */
 val RarityGroups: List<String> = listOf(
     // Each era's top regular cards (Kevin, 2026-12-16): vintage holo rares, Pokémon-ex, LV.X, Primes, LEGENDs,
     // Pokémon-EX, BREAK, Pokémon-GX, Pokémon V, and the Double Rares.
     "holo", "pokemon-ex", "lv-x", "prime", "legend", "pokemon-ex-caps", "break", "pokemon-gx", "pokemon-v", "double-rare",
-    "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art", "mega-attack",
-    "special-illustration", "futuristic", "secret",
+    // Sun & Moon's and Sword & Shield's alternate arts sit beside the full arts they're numbered among.
+    "shining", "gold-star", "shiny", "shiny-ex", "pikachu", "illustration", "full-art", "alt-art", "mega-attack",
+    "special-illustration", "futuristic",
+    // The cards past a set's number, "secret" last. In Sun & Moon and Sword & Shield (Kevin, 2026-12-18) they are
+    // Cosmic Eclipse's Pokémon with their Trainers, the rainbow cards, the alternate-art VMAX, and what's left under
+    // "secret": the gold cards. Leaving all of them out gives the set as numbered (but Celebrations' gold Mew is
+    // "secret" and numbered 25 of its 25).
+    "character", "rainbow", "alt-art-secret", "secret",
 )
 
 private const val RARITY_SWITCH = "rarity:"
