@@ -236,6 +236,22 @@ abstract class IllustratorScreensTest {
         assertTrue(shown.sections.all { it.subtitle == null })
     }
 
+    /** Evolving Skies' "Set includes" as the level step gets it: the groups the catalogue lists by hand (build 30). */
+    @Test
+    fun aSwordAndShieldSetsSwitchesAreItsAltArtsRainbowAndGoldCards() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        val level = LevelViewModel(ChallengeSubject.OfSet("swsh7"), catalogue, challenges).kept()
+        val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
+        assertEquals(
+            listOf(
+                "Pokémon V, VMAX, VSTAR" to "33 cards", "Full arts" to "27 cards", "Alt arts" to "11 cards",
+                "Rainbow rares" to "16 cards", "Alt art secret rares" to "6 cards", "Secret rares" to "12 cards",
+            ),
+            ready.rarities.map { it.label to it.count },
+        )
+        assertTrue(ready.rarities.all { it.on }, "every group counts until it's switched off")
+    }
+
     @Test
     fun theChallengeShowsASectionPerSetAndCountsItsOwnTicks() = runTest(timeout = 60.seconds) {
         val catalogue = backgroundScope.catalogue()

@@ -659,6 +659,11 @@ class CatalogueFilesTest {
             set.eraId in setOf("sm", "swsh") && group(card) !in pastTheNumber && (card.number.toIntOrNull() ?: 0) > set.printedTotal
         }
         assertEquals((164..172).map { "sm1-$it" }, left.map { it.second.id })
+        // And none of those groups takes a numbered card with it, but Celebrations' gold Mew, 25 of its 25.
+        val inside = cards.filter { (set, card) ->
+            set.eraId in setOf("sm", "swsh") && group(card) in pastTheNumber && (card.number.toIntOrNull() ?: 0) <= set.printedTotal
+        }
+        assertEquals(listOf("cel25-25"), inside.map { it.second.id })
     }
 
     @Test

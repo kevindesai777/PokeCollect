@@ -66,7 +66,8 @@ val RarityGroups: List<String> = listOf(
     "special-illustration", "futuristic",
     // The cards past a set's number, "secret" last. In Sun & Moon and Sword & Shield (Kevin, 2026-12-18) they are
     // Cosmic Eclipse's Pokémon with their Trainers, the rainbow cards, the alternate-art VMAX, and what's left under
-    // "secret": the gold cards. Leaving all of them out gives the set as numbered.
+    // "secret": the gold cards. Leaving all of them out gives the set as numbered (but Celebrations' gold Mew is
+    // "secret" and numbered 25 of its 25).
     "character", "rainbow", "alt-art-secret", "secret",
 )
 
