@@ -1,4 +1,3 @@
-- Sets from every era: 165 of them, from Base Set to Mega Evolution, Black Star Promos and McDonald's collections included.
-- Base, Gym and Neo sets count 1st Edition and Shadowless prints at Master. Switch them off if you don't collect them.
-- Preview a set before you track it, rarest cards first if you like.
-- A back-to-top button on a set's list and binder pages.
+- Track an illustrator: their cards from every set, set by set.
+- Choose what a set counts. Under "Set includes", switch off secret rares, full arts, alt arts, rainbow rares and the other rarity groups you don't collect.
+- Bug fixes.
