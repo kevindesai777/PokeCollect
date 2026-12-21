@@ -1,7 +1,6 @@
 package com.pixel.pokecollect.ui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.BulkTickSource
 import com.pixel.pokecollect.analytics.RecordingAnalytics
@@ -19,7 +18,6 @@ import com.pixel.pokecollect.settings.MemorySettingsStore
 import com.pixel.pokecollect.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -61,7 +59,7 @@ abstract class BulkTickFlowTest {
 
     @AfterTest
     fun close() {
-        viewModels.forEach { it.viewModelScope.cancel() }
+        stopViewModels(viewModels)
         Dispatchers.resetMain()
         appDb.close()
         catalogueDb.close()

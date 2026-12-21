@@ -1,7 +1,6 @@
 package com.pixel.pokecollect.ui
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.RecordingAnalytics
 import com.pixel.pokecollect.catalogue.CatalogueDatabase
@@ -21,7 +20,6 @@ import com.pixel.pokecollect.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -59,7 +57,7 @@ abstract class IllustratorScreensTest {
 
     @AfterTest
     fun close() {
-        viewModels.forEach { it.viewModelScope.cancel() }
+        stopViewModels(viewModels)
         Dispatchers.resetMain()
         appDb.close()
         catalogueDb.close()

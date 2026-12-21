@@ -24,6 +24,15 @@ kotlin {
             isStatic = true
         }
     }
+
+    // For tests only, never shipped: the screens' tests and the Room-backed tests run on the Mac's JVM, where
+    // the bundled SQLite driver works as it is (docs/research/testing/strategy.md, E5). Its platformModule is
+    // empty: tests bring their own.
+    jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
     
     android {
        namespace = "com.pixel.pokecollect.shared"
@@ -87,11 +96,17 @@ kotlin {
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
             implementation(libs.androidx.testExt.junit)
+            implementation(libs.androidx.compose.uiTestManifest) // ComponentActivity, for runComposeUiTest
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.room.testing) // MigrationTestHelper: iOS simulator and phone only (Android's needs Instrumentation)
+            implementation(libs.compose.uiTest) // runComposeUiTest: the screens' tests
+        }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs) // Skia's native library for this Mac
+            implementation(libs.kotlinx.coroutines.swing) // Dispatchers.Main, for viewModelScope
         }
     }
 }
@@ -101,6 +116,7 @@ dependencies {
     add("kspAndroid", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
+    add("kspJvm", libs.room.compiler)
 }
 
 room {
@@ -110,6 +126,11 @@ room {
 // iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them
 // as test assets from the Room plugin) and the bundled catalogue. simctl passes SIMCTL_CHILD_-prefixed
 // variables into the simulator.
+// The JVM's migration tests read the schemas by path (Gradle runs tests in shared/), so a change to them reruns the tests.
+tasks.named<Test>("jvmTest") {
+    inputs.dir(layout.projectDirectory.dir("schemas")).withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     val folders = mapOf(
         "ROOM_SCHEMA_DIR" to layout.projectDirectory.dir("schemas"),
@@ -143,4 +164,14 @@ val iosLicenseTexts = tasks.register<Sync>("iosLicenseTexts") {
 compose.resources {
     customDirectory("androidMain", layout.dir(licenseTexts.map { it.destinationDir.parentFile.parentFile }))
     customDirectory("iosMain", layout.dir(iosLicenseTexts.map { it.destinationDir.parentFile.parentFile }))
+}
+
+// Not on the Android host, where Room can't open (no bundled SQLite library for the Mac there) and a saved state's
+// Bundle is only a stub: the screens' tests and the route-saving test. They run on the JVM target, in the iOS simulator
+// and on the phone (docs/research/testing/strategy.md).
+tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
+    filter {
+        excludeTestsMatching("com.pixel.pokecollect.screens.*")
+        excludeTestsMatching("com.pixel.pokecollect.ui.RouteSavingTest")
+    }
 }
