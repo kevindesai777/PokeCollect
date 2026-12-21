@@ -24,4 +24,4 @@ internal expect fun SystemAppearance(appearance: Appearance, dark: Boolean)
  * Whether the app sets the OS's appearance ([SystemAppearance]). Off in the screens' tests: their test window has no
  * bars or window style to set, and an iOS test binary has no UIApplication at all (reading its scenes crashed it).
  */
-val LocalSetsSystemAppearance = staticCompositionLocalOf { true }
+internal val LocalSetsSystemAppearance = staticCompositionLocalOf { true }

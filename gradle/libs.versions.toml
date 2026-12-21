@@ -57,8 +57,9 @@ compose-components-resources = { module = "org.jetbrains.compose.components:comp
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 # Compose UI tests (runComposeUiTest) in commonTest: the desktop JVM, the iOS simulator and the phone.
 compose-uiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
-# The Activity the screens' tests run in on the phone. Jetpack Compose's version is Compose Multiplatform's here (1.12.1).
-androidx-compose-uiTestManifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "composeMultiplatform" }
+# The Activity the screens' tests run in on the phone. No version: Jetpack Compose's ui-test, which Compose
+# Multiplatform's brings in, sets it.
+androidx-compose-uiTestManifest = { module = "androidx.compose.ui:ui-test-manifest" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }

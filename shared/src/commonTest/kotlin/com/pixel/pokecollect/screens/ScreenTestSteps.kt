@@ -127,16 +127,22 @@ fun ComposeUiTest.cutOffTexts(): List<String> {
             val results = mutableListOf<TextLayoutResult>()
             layout.action?.invoke(results)
             val result = results.firstOrNull()
-            // Wider than it was given, with no line left to wrap onto. (Skia's test window reports neither ellipsis
-            // nor overflow reliably, so this compares widths.)
-            if (result != null && result.lineCount >= result.layoutInput.maxLines &&
-                result.multiParagraph.intrinsics.maxIntrinsicWidth > result.size.width + 1
-            ) {
-                cut += text
-            }
+            if (result != null && result.isCutOff()) cut += text
         }
         node.children.forEach(::visit)
     }
     onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::visit)
     return cut
+}
+
+/**
+ * Cut short: its last line ends before the text does (an ellipsis, or lines left out), or a line that can't wrap needs
+ * more width than it was allowed. Skia's test window reports neither ellipsis nor overflow reliably, so this reads the
+ * lines and compares widths.
+ */
+private fun TextLayoutResult.isCutOff(): Boolean {
+    val length = layoutInput.text.length
+    if (lineCount > 0 && getLineEnd(lineCount - 1, visibleEnd = true) < length) return true
+    val oneLine = layoutInput.maxLines == 1 || !layoutInput.softWrap
+    return oneLine && multiParagraph.intrinsics.maxIntrinsicWidth > layoutInput.constraints.maxWidth + 1
 }

@@ -58,7 +58,7 @@ private object SpriteCache {
  * Whether sprites load at all. The screens' tests turn them off, so no test image ever shows artwork, whatever is in
  * files/sprites/ on the machine running them (docs/research/testing/strategy.md, E4).
  */
-val LocalSpritesShown = staticCompositionLocalOf { true }
+internal val LocalSpritesShown = staticCompositionLocalOf { true }
 
 @Composable
 fun rememberSprite(id: Int): State<Sprite?> {

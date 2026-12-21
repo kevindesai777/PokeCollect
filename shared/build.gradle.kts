@@ -126,6 +126,11 @@ room {
 // iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them
 // as test assets from the Room plugin) and the bundled catalogue. simctl passes SIMCTL_CHILD_-prefixed
 // variables into the simulator.
+// The JVM's migration tests read the schemas by path (Gradle runs tests in shared/), so a change to them reruns the tests.
+tasks.named<Test>("jvmTest") {
+    inputs.dir(layout.projectDirectory.dir("schemas")).withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     val folders = mapOf(
         "ROOM_SCHEMA_DIR" to layout.projectDirectory.dir("schemas"),

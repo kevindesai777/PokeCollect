@@ -18,7 +18,6 @@ import com.pixel.pokecollect.App
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.RecordingAnalytics
 import com.pixel.pokecollect.catalogue.CatalogueLoader
-import com.pixel.pokecollect.catalogue.CatalogueRepository
 import com.pixel.pokecollect.catalogue.CatalogueSource
 import com.pixel.pokecollect.di.dataModule
 import com.pixel.pokecollect.di.viewModelModule
@@ -32,14 +31,8 @@ import com.pixel.pokecollect.settings.SettingsStore
 import com.pixel.pokecollect.ui.LocalSpritesShown
 import com.pixel.pokecollect.ui.theme.LocalSetsSystemAppearance
 import com.pixel.pokecollect.voice.SpeechToText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -55,6 +48,10 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Runs on the JVM, in the iOS simulator and on the phone ([openTestDatabases]); never on the Android host, which
  * can't open Room (shared/build.gradle.kts leaves the screens package out there).
+ *
+ * Room answers on its own threads, so wait for what a screen shows (`waitForText`), never a fixed time. Each wait moves
+ * the test's clock on a frame at a time, faster than real time (about 9×, measured 2026-12-21): a timer on screen, like
+ * the Undo's 5 s, runs out sooner than it would for a person while a test waits for the database.
  */
 @OptIn(ExperimentalTestApi::class)
 abstract class ScreenTest {
@@ -75,7 +72,6 @@ abstract class ScreenTest {
         test: suspend ComposeUiTest.(Koin) -> Unit,
     ) {
         val (appDb, catalogueDb) = openTestDatabases()
-        val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val koin = startKoin {
             allowOverride(true)
             modules(
@@ -91,12 +87,8 @@ abstract class ScreenTest {
                     single { CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics = get(), now = { 0L }) }
                 },
                 dataModule,
-                // After dataModule: the loader reads the test's catalogue, not the app's bundled one, in a scope the
-                // test stops before it closes the databases.
-                module {
-                    single { CatalogueLoader(get(), catalogue) }
-                    single { CatalogueRepository(get(), get(), background) }
-                },
+                // After dataModule: the loader reads the test's catalogue, not the app's bundled one.
+                module { single { CatalogueLoader(get(), catalogue) } },
                 viewModelModule,
             )
         }.koin
@@ -110,10 +102,9 @@ abstract class ScreenTest {
             }
         } finally {
             owner.close()
-            runBlocking { background.coroutineContext.job.cancelAndJoin() }
             stopKoin()
-            appDb.close()
-            catalogueDb.close()
+            // The databases stay open, in memory, until they're collected: the screens' ViewModels are only cancelled,
+            // and closing a database while one of their queries still runs could crash native SQLite (iOS).
         }
     }
 }

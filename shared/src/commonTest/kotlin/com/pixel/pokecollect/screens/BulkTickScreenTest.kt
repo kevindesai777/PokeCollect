@@ -1,11 +1,11 @@
 package com.pixel.pokecollect.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.data.ChallengeLevel
 import kotlinx.coroutines.flow.first
@@ -28,8 +27,8 @@ import kotlin.test.assertTrue
 
 /**
  * Tick in bulk (Kevin, 2026-12-21; unreleased) through its screens: the card on a new set, the rows, the write, the
- * note and the Undo, and the reviewers' findings (`f385e0c`): a double tap on the card's × reported twice, a bulk tick
- * set off catch effects, a full set could still be ticked in bulk.
+ * note and the Undo, and two of the reviewers' findings (`f385e0c`): a double tap on the card's × reported twice, and
+ * a full set could still be ticked in bulk. (That a bulk tick plays no catch effects is BulkTickFlowTest's.)
  */
 @OptIn(ExperimentalTestApi::class)
 class BulkTickScreenTest : ScreenTest() {
@@ -57,7 +56,7 @@ class BulkTickScreenTest : ScreenTest() {
         waitForText("Ticked 5 cards")
         assertEquals(5, koin.ticks())
         assertEquals(1, analytics.events.count { it is AnalyticsEvent.BulkTicked })
-        // A bulk tick plays no catch effects and reports no catches.
+        // A bulk tick reports no catches.
         assertEquals(0, analytics.events.count { it is AnalyticsEvent.CardsCaught })
         assertAccessible("The set after a bulk tick, with the note and the Undo")
 
@@ -71,10 +70,12 @@ class BulkTickScreenTest : ScreenTest() {
     @Test
     fun aDoubleTapOnTheCardsCloseReportsOnceAndTheCardStaysClosed() = runAppTest(given = { trackIt() }) {
         waitForText("Already collecting this set?")
-        // Two taps before the screen can answer the first.
-        onNodeWithContentDescription("Close Tick in bulk").performTouchInput {
-            click()
-            click()
+        // Two taps with no frame between them: the second finds the card still on screen. (Two clicks sent as touches
+        // let Compose recompose in between, and the second lands elsewhere.)
+        val close = onNodeWithContentDescription("Close Tick in bulk").fetchSemanticsNode().config[SemanticsActions.OnClick]
+        runOnIdle {
+            close.action?.invoke()
+            close.action?.invoke()
         }
         waitForTextGone("Already collecting this set?")
         assertEquals(1, analytics.events.count { it is AnalyticsEvent.BulkTickClosed })
@@ -101,6 +102,7 @@ class BulkTickScreenTest : ScreenTest() {
         val completed = analytics.events.filterIsInstance<AnalyticsEvent.ChallengeCompleted>()
         assertEquals(1, completed.size, "${analytics.events}")
         assertTrue(completed.single().bulk)
+        assertEquals(1, analytics.events.count { it is AnalyticsEvent.BulkTicked })
         val order = analytics.events.map { it::class }
         assertTrue(order.indexOf(AnalyticsEvent.BulkTicked::class) < order.indexOf(AnalyticsEvent.ChallengeCompleted::class))
         assertEquals(0, analytics.events.count { it is AnalyticsEvent.CardsCaught })
