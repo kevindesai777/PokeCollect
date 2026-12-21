@@ -30,6 +30,12 @@ sealed interface BulkPieceOf {
 
     /** One version kind beside the cards' own prints ("reverse-energy", "1st-edition"). */
     data class Kind(val kind: String) : BulkPieceOf
+
+    /**
+     * A second print of a card's own kind: a promo's Cosmos or Cracked Ice holo beside its holo, XY Vivillon's High
+     * Plains wings. One row for them all, as "Holos" would say nothing about which.
+     */
+    data object SecondPrints : BulkPieceOf
 }
 
 /**
@@ -50,6 +56,7 @@ data class BulkPiece(
         is BulkPieceOf.Group -> "group:${of.group}"
         is BulkPieceOf.Subset -> "subset:${of.setId}"
         is BulkPieceOf.Kind -> "kind:${of.kind}"
+        BulkPieceOf.SecondPrints -> "second-prints"
     }
 
     /** Nothing left to tick: the row is shown done, and can't be chosen. */
@@ -93,15 +100,16 @@ fun bulkPieces(
         .sortedWith(compareBy({ subsetOrder.indexOf(it.key).let { i -> if (i < 0) subsetOrder.size else i } }, { it.key }))
         .mapNotNull { (setId, members) -> cardsPiece(BulkPieceOf.Subset(setId), members) }
     val kinds = if (level == ChallengeLevel.Master) {
-        counted.flatMap { card ->
+        val (second, others) = counted.flatMap { card ->
             val own = card.ownPrint(switchedOff)
             card.countedVersions(switchedOff).filter { it != own }
-        }
-            .groupBy { it.kind }.entries
-            .sortedWith(compareBy({ bulkKindOrder.indexOf(it.key).let { i -> if (i < 0) bulkKindOrder.size else i } }, { it.key }))
-            .map { (kind, versions) ->
-                BulkPiece(BulkPieceOf.Kind(kind), BulkBox.Versions, versions, versions.mapTo(HashSet()) { it.cardId }.size, versions.count { it.id in ticks })
-            }
+        }.partition { it.kind == "normal" || it.kind == "holo" }
+        fun versionsPiece(of: BulkPieceOf, versions: List<CatalogueVersion>) =
+            BulkPiece(of, BulkBox.Versions, versions, versions.mapTo(HashSet()) { it.cardId }.size, versions.count { it.id in ticks })
+        listOfNotNull(second.takeIf { it.isNotEmpty() }?.let { versionsPiece(BulkPieceOf.SecondPrints, it) }) +
+            others.groupBy { it.kind }.entries
+                .sortedWith(compareBy({ bulkKindOrder.indexOf(it.key).let { i -> if (i < 0) bulkKindOrder.size else i } }, { it.key }))
+                .map { (kind, versions) -> versionsPiece(BulkPieceOf.Kind(kind), versions) }
     } else {
         emptyList()
     }
@@ -109,7 +117,7 @@ fun bulkPieces(
 }
 
 /** Editions first (an Unlimited and a Shadowless binder are the commonest vintage pair), then the reverses. */
-private val bulkKindOrder = listOf("holo") + EditionKinds + listOf("reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
+private val bulkKindOrder = EditionKinds + listOf("reverse", "reverse-pokeball", "reverse-masterball", "reverse-energy")
 
 /**
  * What ticking [chosen] adds: at Master each of their versions not ticked yet; at the Set level each card's own print

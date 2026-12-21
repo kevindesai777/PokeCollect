@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,9 +100,13 @@ private fun CheckRow(row: BulkRowUi, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(row.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+            Text(
+                row.label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (row.done) LocalMutedContentColor.current else LocalContentColor.current,
+            )
             Text(row.count, style = MaterialTheme.typography.bodySmall, color = LocalMutedContentColor.current)
         }
-        PokeCollectCheckbox(row.chosen || row.done, onCheckedChange = null)
+        PokeCollectCheckbox(row.chosen || row.done, onCheckedChange = null, enabled = !row.done)
     }
 }

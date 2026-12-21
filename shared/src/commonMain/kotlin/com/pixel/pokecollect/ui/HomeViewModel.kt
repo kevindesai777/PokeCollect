@@ -71,7 +71,7 @@ class StartViewModel(private val repository: ChallengeRepository, private val se
     fun undoBulkTick(challengeId: Long) {
         viewModelScope.launch {
             val removed = repository.undoBulkTick(challengeId)
-            if (removed > 0 && settings.bulkCard(challengeId).first() == BulkCard.Used) settings.setBulkCard(challengeId, BulkCard.Offered)
+            if (removed > 0 && settings.bulkCardNow(challengeId) == BulkCard.Used) settings.setBulkCard(challengeId, BulkCard.Offered)
         }
     }
 }

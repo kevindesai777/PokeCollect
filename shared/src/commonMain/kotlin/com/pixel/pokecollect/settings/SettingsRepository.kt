@@ -80,6 +80,9 @@ class SettingsRepository(private val store: SettingsStore) {
     fun bulkCard(challengeId: Long): Flow<BulkCard> =
         bulkCards.map { it[challengeId] ?: readBulkCard(challengeId) }.distinctUntilChanged()
 
+    /** [bulkCard] now. */
+    fun bulkCardNow(challengeId: Long): BulkCard = bulkCards.value[challengeId] ?: readBulkCard(challengeId)
+
     fun setBulkCard(challengeId: Long, state: BulkCard) {
         store.putString(bulkCardKey(challengeId), state.name)
         bulkCards.update { it + (challengeId to state) }

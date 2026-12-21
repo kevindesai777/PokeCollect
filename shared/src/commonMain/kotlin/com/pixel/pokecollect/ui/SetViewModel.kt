@@ -136,8 +136,19 @@ class SetViewModel(
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
-    /** The bulk tick undoable when this visit began: the note is for one made during the visit, not before it. */
-    private val bulkAtStart = challenges.bulkTickNow(challengeId)
+    /**
+     * This visit to the screen, until the person leaves it for another ([leftScreen]).
+     * - The note after a bulk tick shows for one made during the visit: not for the bulk tick undoable when it began.
+     *   [noteGoneFor] is the last bulk tick it's gone for.
+     * - Once the bulk tick card has shown ([cardShown]) it stays for the visit, unless used or closed, even once the set
+     *   passes 5%: the rows don't jump up under the finger of someone ticking by hand.
+     */
+    private data class Visit(val noteGoneFor: Long?, val cardShown: Boolean = false)
+
+    private val visit = MutableStateFlow(Visit(challenges.bulkTickNow(challengeId)))
+
+    /** The last bulk tick whose ticks this screen has shown: see [SetUiState.Ready.bulkStamp]. */
+    private var bulkShown: Long? = null
 
     private class SetData(
         /** The set, or null for an illustrator's challenge. */
@@ -203,9 +214,9 @@ class SetViewModel(
                         shown,
                         snapshotFlow { query },
                         challenges.observeBulkTick(challengeId),
-                        settings.bulkCard(challengeId),
-                    ) { ticks, (view, keep), text, bulk, card ->
-                        build(challenge, data, ticks, view, keep, text, bulk, card)
+                        combine(settings.bulkCard(challengeId), visit, ::Pair),
+                    ) { ticks, (view, keep), text, bulk, (card, visit) ->
+                        build(challenge, data, ticks, view, keep, text, bulk, card, visit)
                     },
                 )
             }
@@ -219,8 +230,9 @@ class SetViewModel(
         view: SetViewOptions,
         keep: Set<String>,
         text: String,
-        bulk: Long? = null,
+        bulk: ChallengeRepository.UndoableBulkTick? = null,
         card: BulkCard = BulkCard.New,
+        visit: Visit = Visit(noteGoneFor = null),
     ): SetUiState.Ready {
         val level = challenge.level ?: ChallengeLevel.Set
         val off = counted(challenge, data)
@@ -268,10 +280,10 @@ class SetViewModel(
             orders = orders,
             // Sets only for now: an illustrator's challenge shares this screen, and gets it later.
             offerBulk = data.set != null && (card == BulkCard.New || card == BulkCard.Offered) &&
-                progress.total > 0 && progress.ticked * 20 < progress.total,
+                progress.total > 0 && (progress.ticked * 20 < progress.total || visit.cardShown),
             canBulkTick = data.set != null && progress.ticked < progress.total,
-            afterBulk = data.set != null && bulk != null && bulk != bulkAtStart,
-            bulkStamp = bulk,
+            afterBulk = data.set != null && bulk != null && bulk.id != visit.noteGoneFor,
+            bulkStamp = bulkStamp(bulk, ticks),
         )
     }
 
@@ -311,21 +323,41 @@ class SetViewModel(
         }
     }
 
+    /**
+     * Changes in the one state that first holds a new bulk tick's ticks, and only then. Room tells of the ticks a moment
+     * after the bulk tick is recorded, so a stamp sent with the record would reach the screen before the ticks, and the
+     * rows would play their effects when the ticks came.
+     */
+    private fun bulkStamp(bulk: ChallengeRepository.UndoableBulkTick?, ticks: Set<String>): Long? {
+        if (bulk == null) bulkShown = null else if (bulk.versions.all { it in ticks }) bulkShown = bulk.id
+        return bulkShown
+    }
+
+    /**
+     * The person left the set's screen for another (the level step, About, a bulk tick…), not just its card page: the note
+     * after a bulk tick goes, and the bulk tick card is judged afresh when they're back.
+     */
+    fun leftScreen() {
+        visit.value = Visit(noteGoneFor = challenges.bulkTickNow(challengeId))
+    }
+
     /** The bulk tick card is on screen: its first showing on this set (again after Start fresh) is reported. */
     fun bulkCardShown() {
+        if (!visit.value.cardShown) visit.update { it.copy(cardShown = true) }
         val ready = uiState.value as? SetUiState.Ready ?: return
         val setId = ready.setId ?: return
-        viewModelScope.launch {
-            if (settings.bulkCard(challengeId).first() != BulkCard.New) return@launch
-            settings.setBulkCard(challengeId, BulkCard.Offered)
-            analytics.track(AnalyticsEvent.BulkTickOffered(setId, ready.level, ready.ticked, ready.total))
-        }
+        if (settings.bulkCardNow(challengeId) != BulkCard.New) return
+        settings.setBulkCard(challengeId, BulkCard.Offered)
+        analytics.track(AnalyticsEvent.BulkTickOffered(setId, ready.level, ready.ticked, ready.total))
     }
 
     /** The bulk tick card's ×: gone for good on this set, until Start fresh. The ⋯ menu still has it. */
     fun closeBulkCard() {
         val ready = uiState.value as? SetUiState.Ready ?: return
         val setId = ready.setId ?: return
+        // A quick second tap on × finds it closed already: one report.
+        val card = settings.bulkCardNow(challengeId)
+        if (card == BulkCard.Closed || card == BulkCard.Used) return
         settings.setBulkCard(challengeId, BulkCard.Closed)
         analytics.track(AnalyticsEvent.BulkTickClosed(setId, ready.level, ready.ticked, ready.total))
     }

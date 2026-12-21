@@ -87,6 +87,11 @@ class AnalyticsEventTest {
             mapOf("kind" to "set", "set_id" to "me02.5", "level" to "master", "bulk" to true),
             AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "me02.5", ChallengeLevel.Master, bulk = true).properties,
         )
+        // By hand it looks as it always has, so "bulk isn't true" counts completions before and after alike.
+        assertEquals(
+            mapOf("kind" to "set", "set_id" to "me02.5", "level" to "master"),
+            AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "me02.5", ChallengeLevel.Master, bulk = false).properties,
+        )
     }
 
     /** Tick in bulk (Kevin, 2026-12-21): what was offered and chosen, never which cards. */
@@ -101,32 +106,25 @@ class AnalyticsEventTest {
         assertEquals(mapOf("source" to "card", "set_id" to "me02.5", "level" to "master", "ticks" to 5, "total" to 613), opened.properties)
         assertEquals("menu", AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "me02.5", ChallengeLevel.Set, 0, 295).properties["source"])
 
+        // Counts only: which rows were chosen would say which cards someone has (Team Rocket's one secret rare).
         val ticked = AnalyticsEvent.BulkTicked(
-            BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, rows = 17, rowsChosen = 12,
-            groupsChosen = listOf("illustration", "double-rare"), kindsChosen = listOf("reverse-pokeball", "reverse-energy"),
-            versionsAdded = 553, ticksBefore = 5, total = 613,
+            BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, rows = 17, rowsChosen = 12, raritiesChosen = 3, groupsChosen = 2,
+            subsetsChosen = 0, versionRowsChosen = 7, versionsAdded = 553, ticksBefore = 5, total = 613,
         )
         assertEquals("bulk_ticked", ticked.name)
         assertEquals(
             mapOf(
                 "source" to "menu", "set_id" to "me02.5", "level" to "master", "rows" to 17, "rows_chosen" to 12, "all_chosen" to false,
-                "groups_chosen" to "double-rare,illustration", "kinds_chosen" to "reverse-energy,reverse-pokeball",
+                "rarities_chosen" to 3, "groups_chosen" to 2, "subsets_chosen" to 0, "version_rows_chosen" to 7,
                 "versions_added" to 553, "ticks_before" to 5, "total" to 613,
             ),
             ticked.properties,
         )
-        val everything = AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, 1, 1, emptyList(), emptyList(), 15, 0, 15)
-        assertEquals(
-            mapOf(
-                "source" to "card", "set_id" to "2024sv", "level" to "set", "rows" to 1, "rows_chosen" to 1, "all_chosen" to true,
-                "versions_added" to 15, "ticks_before" to 0, "total" to 15,
-            ),
-            everything.properties,
-        )
+        assertEquals(true, AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, 1, 1, 1, 0, 0, 0, 15, 0, 15).properties["all_chosen"])
 
-        val undone = AnalyticsEvent.BulkTickUndone("me02.5", ChallengeLevel.Master, versionsRemoved = 550)
+        val undone = AnalyticsEvent.BulkTickUndone("me02.5", ChallengeLevel.Master, versionsRemoved = 550, undidCompletion = true)
         assertEquals("bulk_tick_undone", undone.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "versions_removed" to 550), undone.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "versions_removed" to 550, "undid_completion" to true), undone.properties)
 
         val closed = AnalyticsEvent.BulkTickClosed("me02.5", ChallengeLevel.Set, ticks = 2, total = 295)
         assertEquals("bulk_tick_closed", closed.name)

@@ -77,12 +77,12 @@ dashboard.
   which cards or sets), or a backup image server sent them instead, and how the main one failed;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
-- a set was ticked in bulk: that its "Already collecting this set?" card was shown or closed, that
-  the bulk tick screen was opened (from that card or the menu), and for a bulk tick how many rows it
-  offered and how many were chosen, which rarity groups and kinds of version were chosen (like
-  secret rares or Energy reverses), how many versions it added, and how many were ticked before,
-  out of how many; and whether it was undone, and how many came off. With the set code and the
-  level, never which cards;
+- a set was ticked in bulk: that its "Already collecting this set?" card was shown or closed, or
+  the bulk tick screen was opened (from that card or the menu), each with how many of the set's
+  cards were ticked, out of how many; for a bulk tick, how many rows it offered and how many of
+  each kind were chosen (counts only, never which: a set's secret rares can be a single card), how
+  many versions it added, and how many were ticked before; and whether it was undone, how many came
+  off, and whether it had completed the set. With the set code and the level, never which cards;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was
   needed, and how long the answer took;
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;

@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -187,6 +189,20 @@ internal fun CardsPage() {
                     color = LocalMutedContentColor.current,
                 )
                 PokeCollectButton("Tick in bulk", {}, size = ButtonSize.Small, icon = Icons.Outlined.DoneAll)
+            }
+            // And after a bulk tick, the note in its place until the person leaves the screen.
+            PokeCollectCard(size = CardSize.Small) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Untick any you don't have", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                        Text(
+                            "To see what's left to find, switch All cards to Missing.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalMutedContentColor.current,
+                        )
+                    }
+                }
             }
         }
     }

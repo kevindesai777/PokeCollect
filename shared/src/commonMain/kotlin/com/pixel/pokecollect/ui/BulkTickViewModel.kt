@@ -24,6 +24,7 @@ import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.data.subsetTitle
 import com.pixel.pokecollect.settings.BulkCard
 import com.pixel.pokecollect.settings.SettingsRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +33,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A row on the bulk tick screen: what it is, how many cards, and whether it's chosen or all ticked already. */
 data class BulkRowUi(val key: String, val label: String, val count: String, val done: Boolean, val chosen: Boolean)
@@ -129,8 +132,9 @@ class BulkTickViewModel(
 
     /**
      * Ticks what the chosen rows add, in one write under the repository's tick lock, then [onDone]: the screen goes
-     * back only once it's written, so the set's rows never see the ticks arrive (no catch effects), and leaving
-     * can't cancel the write.
+     * back only once it's written, so the set's rows never see the ticks arrive (no catch effects). Leaving meanwhile
+     * doesn't cancel the write or its reports, which finish on their own; [onDone] is then skipped, as the set's screen
+     * is already back (with its note, without the snackbar).
      */
     fun confirm(onDone: (BulkTickResult) -> Unit) {
         val data = loaded.value ?: return
@@ -138,32 +142,41 @@ class BulkTickViewModel(
         if (confirming || ready.adding == 0) return
         confirming = true
         viewModelScope.launch {
-            val ticks = challenges.observeTicks(challengeId).first()
-            val pieces = pieces(data, ticks)
-            val picked = pieces.filter { it.key in chosen.value && !it.done }
-            val before = progress(data, ticks)
-            val added = challenges.bulkTick(challengeId, bulkAdds(picked, data.cards, ticks, data.level, data.off)) { challenge, now ->
-                isComplete(data.cards, now, challenge.level ?: ChallengeLevel.Set, challenge.countedOff)
-            }
+            val added = withContext(NonCancellable) { write(data) }
+            if (isActive) onDone(BulkTickResult(added, data.level))
+        }
+    }
+
+    private suspend fun write(data: Loaded): Int {
+        val ticks = challenges.observeTicks(challengeId).first()
+        val pieces = pieces(data, ticks)
+        val picked = pieces.filter { it.key in chosen.value && !it.done }
+        val before = progress(data, ticks)
+        fun countOf(of: (BulkPieceOf) -> Boolean) = picked.count { of(it.of) }
+        val complete = { challenge: ChallengeEntity, now: Set<String> ->
+            isComplete(data.cards, now, challenge.level ?: ChallengeLevel.Set, challenge.countedOff)
+        }
+        return challenges.bulkTick(challengeId, bulkAdds(picked, data.cards, ticks, data.level, data.off), complete) { added ->
             // Used, so the set's card goes; one closed with × stays closed.
-            if (settings.bulkCard(challengeId).first() != BulkCard.Closed) settings.setBulkCard(challengeId, BulkCard.Used)
-            data.challenge.setId?.let { setId ->
-                analytics.track(
-                    AnalyticsEvent.BulkTicked(
-                        source = source,
-                        setId = setId,
-                        level = data.level,
-                        rows = pieces.count { !it.done },
-                        rowsChosen = picked.size,
-                        groupsChosen = picked.mapNotNull { (it.of as? BulkPieceOf.Group)?.group },
-                        kindsChosen = picked.mapNotNull { (it.of as? BulkPieceOf.Kind)?.kind },
-                        versionsAdded = added,
-                        ticksBefore = before.ticked,
-                        total = before.total,
-                    ),
-                )
-            }
-            onDone(BulkTickResult(added, data.level))
+            if (settings.bulkCardNow(challengeId) != BulkCard.Closed) settings.setBulkCard(challengeId, BulkCard.Used)
+            // Before challenge_completed, which the repository reports next if this filled the set.
+            val setId = data.challenge.setId ?: return@bulkTick
+            analytics.track(
+                AnalyticsEvent.BulkTicked(
+                    source = source,
+                    setId = setId,
+                    level = data.level,
+                    rows = pieces.count { !it.done },
+                    rowsChosen = picked.size,
+                    raritiesChosen = countOf { it is BulkPieceOf.Rarity },
+                    groupsChosen = countOf { it is BulkPieceOf.Group },
+                    subsetsChosen = countOf { it is BulkPieceOf.Subset },
+                    versionRowsChosen = countOf { it is BulkPieceOf.Kind || it == BulkPieceOf.SecondPrints },
+                    versionsAdded = added,
+                    ticksBefore = before.ticked,
+                    total = before.total,
+                ),
+            )
         }
     }
 
@@ -181,6 +194,7 @@ class BulkTickViewModel(
         is BulkPieceOf.Subset -> data.subsets.firstOrNull { it.id == of.setId }?.let { subsetTitle(it.name, data.set.name) } ?: of.setId
         // As the level step names them: "Energy reverses", "1st Edition".
         is BulkPieceOf.Kind -> kindLabel(of.kind).long.let { if (of.kind in EditionKinds) it else it + "s" }
+        BulkPieceOf.SecondPrints -> "Second prints"
     }
 
     /** "84 cards", "84 cards · 12 ticked", "84 cards · all ticked". At Master a "Versions" row counts versions. */

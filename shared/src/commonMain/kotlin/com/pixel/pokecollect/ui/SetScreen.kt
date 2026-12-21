@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -238,7 +240,7 @@ fun SetScreen(
                         BulkTickCard(onTick = { onBulkTick(true) }, onClose = onCloseBulkCard)
                     }
                 }
-                if (ready?.afterBulk == true) full(2, OnSwitch.Stays) { AfterBulkNote() }
+                if (ready?.afterBulk == true) full(2, OnSwitch.Stays) { AfterBulkNote(ready.view.show) }
                 if (ready != null) full(3, OnSwitch.Stays) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
             if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4, OnSwitch.Stays) { NothingHere(ready, query) }
@@ -362,7 +364,7 @@ private fun BulkTickCard(onTick: () -> Unit, onClose: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),
             )
-            PokeCollectIconButton(Icons.Outlined.Close, "Close", onClose, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
+            PokeCollectIconButton(Icons.Outlined.Close, "Close Tick in bulk", onClose, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
         }
         Text(
             "Tick what you have in a few taps, then untick what you're missing.",
@@ -373,19 +375,28 @@ private fun BulkTickCard(onTick: () -> Unit, onClose: () -> Unit) {
     }
 }
 
-/** After a bulk tick, until the screen goes (Kevin, 2026-12-21): what to do next. The Undo is the snackbar's. */
+/**
+ * After a bulk tick, until the person leaves the screen (Kevin, 2026-12-21): what to do next. The Undo is the
+ * snackbar's. The view stays as it was (Kevin), so the words follow the Show menu: with Missing on, the cards just
+ * ticked have left the list.
+ */
 @Composable
-private fun AfterBulkNote() {
+private fun AfterBulkNote(show: SetShow) {
     PokeCollectCard(size = CardSize.Small) {
         Row(
             // One node, read out when it appears.
             modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(20.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Untick any you don't have", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                 Text(
-                    "To see what's left to find, switch All cards to Missing.",
+                    when (show) {
+                        SetShow.All -> "To see what's left to find, switch All cards to Missing."
+                        SetShow.Have -> "To see what's left to find, switch Have to Missing."
+                        SetShow.Missing -> "They've left this list, which shows what's left to find. Switch Missing to All cards to see them."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalMutedContentColor.current,
                 )

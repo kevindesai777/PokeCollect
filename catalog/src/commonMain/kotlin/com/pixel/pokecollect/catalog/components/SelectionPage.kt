@@ -60,6 +60,9 @@ internal fun SelectionPage() {
             Specimen("Small", "22 dp · tick 16", "A mark beside text: Have, in the Show menu.") {
                 PokeCollectCheckbox(small, { small = it }, size = CheckboxSize.Small)
             }
+            Specimen("Disabled", "page colour · muted tick", "A row of Tick in bulk that's all ticked already. Taps do nothing.") {
+                PokeCollectCheckbox(true, onCheckedChange = {}, enabled = false)
+            }
         }
     }
     Section(

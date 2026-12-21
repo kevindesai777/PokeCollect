@@ -121,10 +121,12 @@ abstract class BulkTickFlowTest {
                 listOf(
                     AnalyticsEvent.BulkTickOffered("2024sv", ChallengeLevel.Set, ticks = 0, total = 15),
                     AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, ticks = 0, total = 15),
-                    AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, 1, 1, emptyList(), emptyList(), 15, 0, 15),
+                    AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, 1, 1, 1, 0, 0, 0, 15, 0, 15),
                 ),
                 analytics.events.filter { it.name.startsWith("bulk_") },
             )
+            val names = analytics.events.map { it.name }
+            assertTrue(names.indexOf("bulk_ticked") < names.indexOf("challenge_completed"), "what was ticked, then that it completed the set")
             assertTrue(analytics.events.none { it is AnalyticsEvent.CardsCaught }, "a bulk tick is never in cards_caught")
 
             val after = screen.ready { it.ticked == 15 }
@@ -133,10 +135,102 @@ abstract class BulkTickFlowTest {
             assertFalse(after.canBulkTick, "everything is ticked")
             assertFalse(SetViewModel(id, catalogue, challenges, analytics, settings).kept().ready().afterBulk, "a later visit has no note")
 
-            assertEquals(15, challenges.undoBulkTick(id))
-            val undone = screen.ready { it.ticked == 0 }
+            // The snackbar's Undo, as the app runs it: the card comes back with the set under 5% again.
+            StartViewModel(challenges, settings).kept().undoBulkTick(id)
+            val undone = screen.ready { it.ticked == 0 && it.offerBulk }
             assertFalse(undone.afterBulk)
-            assertEquals(BulkCard.Used, settings.bulkCard(id).first(), "the Undo's snackbar gives the card back, not the repository")
+            assertEquals(BulkCard.Offered, settings.bulkCard(id).first())
+            assertEquals(
+                AnalyticsEvent.BulkTickUndone("2024sv", ChallengeLevel.Set, versionsRemoved = 15, undidCompletion = true),
+                analytics.events.filterIsInstance<AnalyticsEvent.BulkTickUndone>().single(),
+            )
+        }
+    }
+
+    /** The card: closed is for good, a bulk tick from the menu and its Undo don't bring it back, Start fresh does. */
+    @Test
+    fun aClosedCardStaysClosedUntilStartFresh() = runTest(timeout = 60.seconds) {
+        val (catalogue, challenges) = repositories()
+        val id = challenges.addSetChallenge("2024sv", ChallengeLevel.Set)
+        val screen = SetViewModel(id, catalogue, challenges, analytics, settings).kept()
+
+        withContext(Dispatchers.Default) {
+            assertTrue(screen.ready().offerBulk)
+            screen.bulkCardShown()
+            screen.closeBulkCard()
+            screen.closeBulkCard()
+            assertEquals(1, analytics.events.count { it is AnalyticsEvent.BulkTickClosed }, "a double tap on × is one close")
+            assertFalse(screen.ready { !it.offerBulk }.offerBulk)
+
+            val bulk = BulkTickViewModel(id, BulkTickSource.Menu, catalogue, challenges, settings, analytics).kept()
+            bulk.toggle(bulk.ready().cards.single().key)
+            bulk.ready { it.adding == 15 }
+            var done = false
+            bulk.confirm { done = true }
+            waitUntil { done }
+            StartViewModel(challenges, settings).kept().undoBulkTick(id)
+            screen.ready { it.ticked == 0 }
+            assertEquals(BulkCard.Closed, settings.bulkCard(id).first(), "closed with ×, closed for good")
+
+            screen.startFresh()
+            assertTrue(screen.ready { it.offerBulk }.offerBulk, "Start fresh brings it back")
+            assertEquals(BulkCard.New, settings.bulkCard(id).first())
+        }
+    }
+
+    /** Kevin, 2026-12-21: the note lasts until the person leaves the screen; the card stays put for the visit. */
+    @Test
+    fun theNoteGoesWithTheVisitAndTheCardStaysForIt() = runTest(timeout = 60.seconds) {
+        val (catalogue, challenges) = repositories()
+        val id = challenges.addSetChallenge("2024sv", ChallengeLevel.Set)
+        val screen = SetViewModel(id, catalogue, challenges, analytics, settings).kept()
+
+        withContext(Dispatchers.Default) {
+            // One card by hand is 1 of 15, past 5%: the card shown this visit stays, so the rows don't jump.
+            val cards = screen.ready().cards
+            screen.bulkCardShown()
+            screen.setCardTicked(cards[0].id, ticked = true)
+            assertTrue(screen.ready { it.ticked == 1 }.offerBulk, "shown this visit, it stays")
+            screen.leftScreen()
+            assertFalse(screen.ready { it.ticked == 1 && !it.offerBulk }.offerBulk, "judged afresh on the next visit")
+
+            val bulk = BulkTickViewModel(id, BulkTickSource.Menu, catalogue, challenges, settings, analytics).kept()
+            bulk.toggle(bulk.ready().cards.single().key)
+            bulk.ready { it.adding == 14 }
+            var done = false
+            bulk.confirm { done = true }
+            waitUntil { done }
+            assertTrue(screen.ready { it.ticked == 15 }.afterBulk)
+            assertTrue(screen.ready().bulkStamp != null, "the stamp comes with the ticks")
+            screen.leftScreen()
+            assertFalse(screen.ready { !it.afterBulk }.afterBulk, "the note goes once the person has left the screen")
+        }
+    }
+
+    /** Every write shares the repository's lock: a hand tick racing a bulk tick for the last cards reports one fill. */
+    @Test
+    fun aHandTickRacingABulkTickCompletesOnce() = runTest(timeout = 60.seconds) {
+        val (catalogue, challenges) = repositories()
+        val id = challenges.addSetChallenge("2024sv", ChallengeLevel.Set)
+        val screen = SetViewModel(id, catalogue, challenges, analytics, settings).kept()
+
+        withContext(Dispatchers.Default) {
+            val cards = screen.ready().cards
+            repeat(5) { round ->
+                val bulk = BulkTickViewModel(id, BulkTickSource.Menu, catalogue, challenges, settings, analytics).kept()
+                bulk.toggle(bulk.ready().cards.single().key)
+                bulk.ready { it.adding > 0 }
+                var done = false
+                bulk.confirm { done = true }
+                screen.setCardTicked(cards.last().id, ticked = true)
+                waitUntil { done }
+                challenges.observeTicks(id).first { it.size == 15 }
+                delay(200.milliseconds)
+                assertEquals(round + 1, analytics.events.count { it is AnalyticsEvent.ChallengeCompleted }, "round $round")
+                challenges.undoBulkTick(id)
+                cards.forEach { screen.setCardTicked(it.id, ticked = false) }
+                challenges.observeTicks(id).first { it.isEmpty() }
+            }
         }
     }
 

@@ -477,6 +477,11 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entry<SetChallenge> { key ->
             val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            // To another screen (not the card page, which is part of this one): the note after a bulk tick goes.
+            fun leaving(go: () -> Unit): () -> Unit = {
+                viewModel.leftScreen()
+                go()
+            }
             SetScreen(
                 challengeId = key.challengeId,
                 state = state,
@@ -491,18 +496,18 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onLayoutSwitch = viewModel::layoutSwitched,
                 onCardOpen = viewModel::cardOpened,
                 onBackToTop = viewModel::backToTop,
-                onLevel = {
+                onLevel = leaving {
                     (state as? SetUiState.Ready)?.let { ready ->
                         ready.setId?.let { nav.open(ChooseLevel(it)) } ?: ready.illustratorId?.let { nav.open(ChooseIllustratorLevel(it)) }
                     }
                 },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
                 onStartFresh = viewModel::startFresh,
-                onBulkTick = { fromCard -> nav.open(BulkTick(key.challengeId, fromCard)) },
+                onBulkTick = { fromCard -> leaving { nav.open(BulkTick(key.challengeId, fromCard)) }() },
                 onCloseBulkCard = viewModel::closeBulkCard,
                 onBulkCardShown = viewModel::bulkCardShown,
                 onBack = if (nav.isRoot(key)) null else nav::back,
-                rootActions = nav.rootActions(key),
+                rootActions = nav.rootActions(key)?.let { root -> RootActions(onTrack = leaving(root.onTrack), onAbout = leaving(root.onAbout)) },
             )
         }
         entry<BulkTick> { key ->
@@ -516,7 +521,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                     // Written before going back, so the set's rows never see the ticks arrive. The Undo outlives
                     // this screen, as Remove from home's does.
                     viewModel.confirm { result ->
-                        nav.back()
+                        // Back already (the write outlives the screen): don't go back from the set's screen too.
+                        if (backStack.lastOrNull() == key) nav.back()
                         if (result.added > 0) scope.launch { nav.offerUndo(result.message) { starter.undoBulkTick(key.challengeId) } }
                     }
                 },

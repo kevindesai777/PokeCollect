@@ -297,7 +297,7 @@ abstract class ChallengeIndependenceTest {
         repository.setTicked(sugimori, duo, ticked = true)
         repository.setTicked(set, other, ticked = true)
 
-        assertEquals(2, repository.bulkTick(set, listOf(duo, duoReverse, other)) { _, _ -> false }, "what was ticked already isn't added")
+        assertEquals(2, repository.bulkTick(set, listOf(duo, duoReverse, other), complete = { _, _ -> false }), "what was ticked already isn't added")
         assertEquals(setOf(duo.id, duoReverse.id, other.id), ticks(set))
         assertEquals(setOf(duo.id), ticks(sugimori), "the same card in an illustrator's challenge")
 
@@ -321,7 +321,7 @@ abstract class ChallengeIndependenceTest {
     fun startFreshForgetsTheBulkTick() = runTest {
         val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
         val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
-        repository.bulkTick(set, listOf(duo, other)) { _, _ -> false }
+        repository.bulkTick(set, listOf(duo, other), complete = { _, _ -> false })
         assertNotEquals(null, repository.bulkTickNow(set))
         assertEquals(null, repository.bulkTickNow(sugimori))
 
@@ -352,6 +352,10 @@ abstract class ChallengeIndependenceTest {
 
         // Undone, then filled by hand: a completion, not a bulk one.
         repository.undoBulkTick(set)
+        assertEquals(
+            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master, versionsRemoved = 2, undidCompletion = true)),
+            analytics.events.filterIsInstance<AnalyticsEvent.BulkTickUndone>(),
+        )
         analytics.clear()
         repository.writeTicks(set, adds = true, complete = complete) {
             repository.setTicked(set, listOf(TickChange(duo, ticked = true), TickChange(duoReverse, ticked = true)))

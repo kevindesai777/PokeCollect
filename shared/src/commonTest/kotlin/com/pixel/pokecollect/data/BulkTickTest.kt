@@ -135,6 +135,35 @@ class BulkTickTest {
         assertFalse(pieces(ticks).single { it.key == "kind:reverse-pokeball" }.done)
     }
 
+    /** Promos and XY Vivillon: a second print of the card's own kind is one row, not "Holos". */
+    @Test
+    fun secondPrintsOfACardsOwnKindAreOneRow() {
+        val promos = listOf(
+            CatalogueCard(
+                id = "t1-13", setId = "t1", fromSetId = null, number = "13", sortKey = 13, printedNumber = null, name = "Minccino",
+                suffix = null, rarity = "Promo", category = CardCategory.Pokemon, types = listOf("colorless"), subtype = null,
+                dexIds = emptyList(), illustrator = null,
+                versions = listOf(
+                    CatalogueVersion("t1-13:holo-cosmos", "t1-13", "t1", "holo"),
+                    CatalogueVersion("t1-13:holo-cracked-ice", "t1-13", "t1", "holo"),
+                ),
+            ),
+            card("14", "Promo", "normal", "holo"),
+        )
+        val pieces = bulkPieces(main, emptyList(), promos, emptySet(), ChallengeLevel.Master, emptySet())
+        assertEquals(listOf("rarity:Promo", "second-prints"), pieces.map { it.key })
+        assertEquals(listOf("t1-13:holo-cosmos", "t1-14:normal"), pieces.first().versions.map { it.id })
+        assertEquals(listOf("t1-13:holo-cracked-ice", "t1-14:holo"), pieces.last().versions.map { it.id })
+        assertEquals(BulkPieceOf.SecondPrints, pieces.last().of)
+    }
+
+    /** The Set level ignores Master's switches (any edition or pattern is the card there) but keeps the rest. */
+    @Test
+    fun theSetLevelKeepsItsOwnSwitches() {
+        val keys = pieces(level = ChallengeLevel.Set, off = setOf("rarity:secret", "t1tg", "reverse-pokeball")).map { it.key }
+        assertEquals(listOf("rarity:Common", "rarity:Uncommon", "rarity:Holo Rare", "rarity:ACE SPEC Rare", "group:illustration"), keys)
+    }
+
     @Test
     fun completeIsEverythingCountedTicked() {
         val all = cards.flatMap { it.versions }.mapTo(HashSet()) { it.id }
