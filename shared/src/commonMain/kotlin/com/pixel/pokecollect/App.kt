@@ -81,6 +81,10 @@ import com.pixel.pokecollect.ui.Route
 import com.pixel.pokecollect.ui.RouteSaving
 import com.pixel.pokecollect.ui.PreviewSet
 import com.pixel.pokecollect.ui.SetChallenge
+import com.pixel.pokecollect.ui.BulkTick
+import com.pixel.pokecollect.ui.BulkTickScreen
+import com.pixel.pokecollect.ui.BulkTickViewModel
+import com.pixel.pokecollect.analytics.BulkTickSource
 import com.pixel.pokecollect.ui.SetRow
 import com.pixel.pokecollect.ui.SetPreviewScreen
 import com.pixel.pokecollect.ui.SetPreviewViewModel
@@ -246,15 +250,15 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             starter.removeFromHome(challengeId) { left ->
                 move = Move(moving(ScreenChange.Slide), forward = false)
                 backStack.replaceWith(*startRoutes(left).toTypedArray())
-                scope.launch { offerUndo(challengeId, title) }
+                scope.launch { offerUndo(removedMessage(title)) { putBack(challengeId) } }
             }
         }
 
         /**
-         * "… removed from home", with Undo, for [UNDO_MILLIS] (longer when the phone's accessibility
-         * settings ask for more time). A new one replaces it.
+         * [message] with Undo, for [UNDO_MILLIS] (longer when the phone's accessibility settings ask for
+         * more time): after Remove from home, and after a bulk tick (Kevin, 2026-12-21). A new one replaces it.
          */
-        suspend fun offerUndo(challengeId: Long, title: String) {
+        suspend fun offerUndo(message: String, onUndo: () -> Unit) {
             snackbars.currentSnackbarData?.dismiss()
             val timeout = accessibility?.calculateRecommendedTimeoutMillis(
                 UNDO_MILLIS,
@@ -263,9 +267,9 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 containsControls = true,
             ) ?: UNDO_MILLIS
             val result = withTimeoutOrNull(timeout) {
-                snackbars.showSnackbar(removedMessage(title), "Undo", duration = SnackbarDuration.Indefinite)
+                snackbars.showSnackbar(message, "Undo", duration = SnackbarDuration.Indefinite)
             }
-            if (result == SnackbarResult.ActionPerformed) putBack(challengeId)
+            if (result == SnackbarResult.ActionPerformed) onUndo()
         }
 
         /** Undo: the challenge is back on home, and the back stack starts again, now counting it. */
@@ -473,6 +477,11 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
         entry<SetChallenge> { key ->
             val viewModel = koinViewModel<SetViewModel> { parametersOf(key.challengeId) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            // To another screen (not the card page, which is part of this one): the note after a bulk tick goes.
+            fun leaving(go: () -> Unit): () -> Unit = {
+                viewModel.leftScreen()
+                go()
+            }
             SetScreen(
                 challengeId = key.challengeId,
                 state = state,
@@ -487,15 +496,37 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onLayoutSwitch = viewModel::layoutSwitched,
                 onCardOpen = viewModel::cardOpened,
                 onBackToTop = viewModel::backToTop,
-                onLevel = {
+                onLevel = leaving {
                     (state as? SetUiState.Ready)?.let { ready ->
                         ready.setId?.let { nav.open(ChooseLevel(it)) } ?: ready.illustratorId?.let { nav.open(ChooseIllustratorLevel(it)) }
                     }
                 },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
                 onStartFresh = viewModel::startFresh,
+                onBulkTick = { fromCard -> leaving { nav.open(BulkTick(key.challengeId, fromCard)) }() },
+                onCloseBulkCard = viewModel::closeBulkCard,
+                onBulkCardShown = viewModel::bulkCardShown,
                 onBack = if (nav.isRoot(key)) null else nav::back,
-                rootActions = nav.rootActions(key),
+                rootActions = nav.rootActions(key)?.let { root -> RootActions(onTrack = leaving(root.onTrack), onAbout = leaving(root.onAbout)) },
+            )
+        }
+        entry<BulkTick> { key ->
+            val source = if (key.fromCard) BulkTickSource.Card else BulkTickSource.Menu
+            val viewModel = koinViewModel<BulkTickViewModel> { parametersOf(key.challengeId, source) }
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            BulkTickScreen(
+                state = state,
+                onToggle = viewModel::toggle,
+                onConfirm = {
+                    // Written before going back, so the set's rows never see the ticks arrive. The Undo outlives
+                    // this screen, as Remove from home's does.
+                    viewModel.confirm { result ->
+                        // Back already (the write outlives the screen): don't go back from the set's screen too.
+                        if (backStack.lastOrNull() == key) nav.back()
+                        if (result.added > 0) scope.launch { nav.offerUndo(result.message) { starter.undoBulkTick(key.challengeId) } }
+                    }
+                },
+                onBack = nav::back,
             )
         }
     }

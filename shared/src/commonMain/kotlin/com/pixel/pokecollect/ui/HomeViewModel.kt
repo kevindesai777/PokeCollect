@@ -13,6 +13,8 @@ import com.pixel.pokecollect.data.countedOff
 import com.pixel.pokecollect.data.withSetKinds
 import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.images.TcgdexAssets
+import com.pixel.pokecollect.settings.BulkCard
+import com.pixel.pokecollect.settings.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * Where the app opens, from how many challenges are tracked (Kevin, 2026-11-24): none → home with
  * the first question; one → that challenge; two or more → home. Read once per launch.
  */
-class StartViewModel(private val repository: ChallengeRepository) : ViewModel() {
+class StartViewModel(private val repository: ChallengeRepository, private val settings: SettingsRepository) : ViewModel() {
 
     val start: StateFlow<List<Route>?> = flow { emit(startRoutes(repository.observeChallenges().first())) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -58,6 +60,18 @@ class StartViewModel(private val repository: ChallengeRepository) : ViewModel() 
         viewModelScope.launch {
             repository.putBackOnHome(challengeId)
             onDone(repository.observeChallenges().first())
+        }
+    }
+
+    /**
+     * The Undo after a bulk tick: exactly what it added comes off, less anything touched by hand since. A card the bulk
+     * tick used comes back too (if the set is under 5% again): the person may want another go. One closed with × stays
+     * closed. App-wide, as the snackbar is.
+     */
+    fun undoBulkTick(challengeId: Long) {
+        viewModelScope.launch {
+            val removed = repository.undoBulkTick(challengeId)
+            if (removed > 0 && settings.bulkCardNow(challengeId) == BulkCard.Used) settings.setBulkCard(challengeId, BulkCard.Offered)
         }
     }
 }

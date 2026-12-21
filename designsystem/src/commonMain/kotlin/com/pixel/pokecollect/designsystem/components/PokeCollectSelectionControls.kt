@@ -35,6 +35,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeElevation
 import com.pixel.pokecollect.designsystem.theme.PokeShapes
 import com.pixel.pokecollect.designsystem.theme.brutal
 import com.pixel.pokecollect.designsystem.theme.contentColorOn
+import com.pixel.pokecollect.designsystem.theme.mutedColorOn
 import com.pixel.pokecollect.designsystem.theme.inside
 
 /** How big a [PokeCollectCheckbox] is. */
@@ -48,11 +49,12 @@ enum class CheckboxSize {
 
 /**
  * A tick box: green with a black tick when [checked], the surface colour when not. Flat, Tick
- * corners.
+ * corners. Not [enabled], it's the page colour with a muted tick, like a disabled button: a row of
+ * Tick in bulk that's all ticked already.
  *
  * With [onCheckedChange] it toggles itself and keeps a 48 dp touch target. Pass null when it sits
  * in a row that toggles: the row is then the touch target and a screen reader hears one checkbox
- * (make the row `toggleable` with `Role.Checkbox`).
+ * (make the row `toggleable` with `Role.Checkbox`, and pass the row's enabled here too).
  */
 @Composable
 fun PokeCollectCheckbox(
@@ -60,8 +62,13 @@ fun PokeCollectCheckbox(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     size: CheckboxSize = CheckboxSize.Medium,
+    enabled: Boolean = true,
 ) {
-    val fill = if (checked) PokeColors.Tertiary else PokeColors.Surface
+    val fill = when {
+        !enabled -> PokeColors.Background
+        checked -> PokeColors.Tertiary
+        else -> PokeColors.Surface
+    }
     val (box, tick) = when (size) {
         CheckboxSize.Small -> 22.dp to 16.dp
         CheckboxSize.Medium -> 30.dp to 22.dp
@@ -73,7 +80,7 @@ fun PokeCollectCheckbox(
                     Modifier
                         .minimumInteractiveComponentSize()
                         // No ripple: it would fill the 48 dp touch target, a square around the box.
-                        .toggleable(checked, interactionSource = null, indication = null, role = Role.Checkbox, onValueChange = onCheckedChange)
+                        .toggleable(checked, enabled = enabled, interactionSource = null, indication = null, role = Role.Checkbox, onValueChange = onCheckedChange)
                 } else {
                     Modifier
                 },
@@ -82,7 +89,9 @@ fun PokeCollectCheckbox(
             .brutal(fill, PokeShapes.Tick, PokeElevation.Flat),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(tick), tint = contentColorOn(fill))
+        if (checked) {
+            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(tick), tint = if (enabled) contentColorOn(fill) else mutedColorOn(fill))
+        }
     }
 }
 

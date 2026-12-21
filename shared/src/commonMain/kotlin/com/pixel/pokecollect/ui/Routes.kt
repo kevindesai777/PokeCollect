@@ -47,6 +47,10 @@ data class PreviewSet(val setId: String) : Route
 @Serializable
 data class SetChallenge(val challengeId: Long) : Route
 
+/** "What do you already have?": tick a set's challenge in bulk, opened from its card ([fromCard]) or its ⋯ menu. */
+@Serializable
+data class BulkTick(val challengeId: Long, val fromCard: Boolean) : Route
+
 /** Search plus everyone, most cards first (Kevin, 2026-12-17). */
 @Serializable
 data object PickIllustrator : Route
@@ -73,6 +77,7 @@ internal val RouteSaving = SavedStateConfiguration {
             subclass(ChooseLevel::class, ChooseLevel.serializer())
             subclass(PreviewSet::class, PreviewSet.serializer())
             subclass(SetChallenge::class, SetChallenge.serializer())
+            subclass(BulkTick::class, BulkTick.serializer())
             subclass(PickIllustrator::class, PickIllustrator.serializer())
             subclass(ChooseIllustratorLevel::class, ChooseIllustratorLevel.serializer())
             subclass(PreviewIllustrator::class, PreviewIllustrator.serializer())

@@ -22,7 +22,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeShapes
 
 /** How big a [PokeCollectIconButton] is: the box and its icon. */
 enum class IconButtonSize {
-    /** 40 dp box, 20 dp icon: top bars, and Plain buttons inside a field. */
+    /** 40 dp box, 20 dp icon: top bars, and Plain buttons inside a field or a card. */
     Small,
 
     /** 48 dp box, 24 dp icon: buttons inside a field. */

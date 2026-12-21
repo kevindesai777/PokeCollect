@@ -6,7 +6,13 @@ import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.analytics.NoAnalytics
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 /**
@@ -94,7 +100,10 @@ class ChallengeRepository(
 
     /** Start fresh for a set: every tick in [challengeId] goes, switched-off versions' too. */
     suspend fun clearTicks(challengeId: Long) {
-        dao.deleteTicks(challengeId)
+        tickLock.withLock {
+            dao.deleteTicks(challengeId)
+            forgetBulkTick(challengeId)
+        }
         trackMenu(MenuChoice.StartFresh, challengeId)
     }
 
@@ -137,20 +146,144 @@ class ChallengeRepository(
         return RarityGroups.filter { it in off }
     }
 
+    /** A tick or untick by hand. Run it inside [writeTicks]. */
     suspend fun setTicked(challengeId: Long, version: CatalogueVersion, ticked: Boolean) {
         if (ticked) {
             dao.insertTick(SetTickEntity(challengeId, version.id, version.kind))
         } else {
             dao.deleteTick(challengeId, version.id)
         }
+        touchedByHand(challengeId, setOf(version.id))
     }
 
-    /** Ticks and unticks several versions in one transaction. */
+    /** Ticks and unticks several versions by hand, in one transaction. Run it inside [writeTicks]. */
     suspend fun setTicked(challengeId: Long, changes: List<TickChange>) {
         dao.changeTicks(
             challengeId,
             tick = changes.filter { it.ticked }.map { SetTickEntity(challengeId, it.version.id, it.version.kind) },
             untick = changes.filter { !it.ticked }.map { it.version.id },
         )
+        touchedByHand(challengeId, changes.mapTo(HashSet()) { it.version.id })
+    }
+
+    /**
+     * One lock for every write to a set's or illustrator's ticks, from any screen: the set's rows, its card page, the
+     * bulk tick and its Undo. Two writes can't both see the last version go in, so a fill is reported once.
+     */
+    private val tickLock = Mutex()
+
+    /**
+     * Runs [write] (ticks or unticks in [challengeId]) under the tick lock. When [adds] and the challenge goes from
+     * not complete to complete, reports challenge_completed, with [bulk] for a bulk tick. [complete] says whether
+     * everything the challenge counts is in its ticks; null when it can't tell yet (the catalogue hasn't loaded):
+     * then nothing is reported.
+     */
+    suspend fun writeTicks(
+        challengeId: Long,
+        adds: Boolean,
+        bulk: Boolean = false,
+        complete: (ChallengeEntity, Set<String>) -> Boolean?,
+        write: suspend () -> Unit,
+    ) {
+        tickLock.withLock { writeLocked(challengeId, adds, bulk, complete, write) }
+    }
+
+    /** [writeTicks] inside the lock; true when it reported the challenge completed. */
+    private suspend fun writeLocked(
+        challengeId: Long,
+        adds: Boolean,
+        bulk: Boolean,
+        complete: (ChallengeEntity, Set<String>) -> Boolean?,
+        write: suspend () -> Unit,
+    ): Boolean {
+        suspend fun completeNow(): Pair<ChallengeEntity, Boolean?>? = dao.get(challengeId)?.let { it to complete(it, observeTicks(challengeId).first()) }
+        val before = if (adds) completeNow() else null
+        write()
+        if (before?.second != false) return false
+        val (challenge, after) = completeNow() ?: return false
+        if (after != true || (challenge.setId == null && challenge.illustratorId == null)) return false
+        analytics.track(
+            AnalyticsEvent.ChallengeCompleted(challenge.kind, challenge.setId, challenge.level ?: ChallengeLevel.Set, challenge.illustratorId, bulk = bulk),
+        )
+        return true
+    }
+
+    /** The last bulk tick that can still be undone: its versions, less any ticked or unticked by hand since. */
+    private data class BulkTickRecord(val id: Long, val challengeId: Long, val versions: Set<String>, val completed: Boolean = false)
+
+    /** A bulk tick that can still be undone: [id] changes with each one; [versions] are its own, less any touched by hand since. */
+    data class UndoableBulkTick(val id: Long, val versions: Set<String>)
+
+    private val lastBulkTick = MutableStateFlow<BulkTickRecord?>(null)
+    private var bulkTicks = 0L
+
+    /**
+     * The last bulk tick in [challengeId] that can still be undone; null when there's none (never, undone, or Start
+     * fresh). The set's screen shows its note while it's one made during its visit, and plays no catch effects for the
+     * ticks it brings.
+     */
+    fun observeBulkTick(challengeId: Long): Flow<UndoableBulkTick?> =
+        lastBulkTick.map { record -> record?.takeIf { it.challengeId == challengeId }?.let { UndoableBulkTick(it.id, it.versions) } }
+            .distinctUntilChanged()
+
+    /** The [observeBulkTick] number now. */
+    fun bulkTickNow(challengeId: Long): Long? = lastBulkTick.value?.takeIf { it.challengeId == challengeId }?.id
+
+    /**
+     * Tick in bulk: ticks [versions] in [challengeId] in one transaction, those not ticked already, and keeps them for
+     * [undoBulkTick]. [onWritten] runs once they're written, with how many there were, before challenge_completed is
+     * reported (with `bulk`) if it fills the challenge ([complete] as in [writeTicks]): so bulk_ticked comes first.
+     * Returns how many versions it added.
+     */
+    suspend fun bulkTick(
+        challengeId: Long,
+        versions: List<CatalogueVersion>,
+        complete: (ChallengeEntity, Set<String>) -> Boolean?,
+        onWritten: (added: Int) -> Unit = {},
+    ): Int = tickLock.withLock {
+        var added = emptyList<CatalogueVersion>()
+        var record: BulkTickRecord? = null
+        val completed = writeLocked(challengeId, adds = true, bulk = true, complete) {
+            val ticks = observeTicks(challengeId).first()
+            added = versions.distinctBy { it.id }.filter { it.id !in ticks }
+            dao.changeTicks(challengeId, tick = added.map { SetTickEntity(challengeId, it.id, it.kind) }, untick = emptyList())
+            if (added.isNotEmpty()) {
+                record = BulkTickRecord(++bulkTicks, challengeId, added.mapTo(HashSet()) { it.id }).also { lastBulkTick.value = it }
+            }
+            onWritten(added.size)
+        }
+        if (completed) record?.let { done -> lastBulkTick.update { if (it?.id == done.id) it.copy(completed = true) else it } }
+        added.size
+    }
+
+    /**
+     * The Undo after a bulk tick: unticks exactly what it added, less anything ticked or unticked by hand since, and
+     * nothing else. Returns how many versions came off (0 when there's nothing to undo).
+     */
+    suspend fun undoBulkTick(challengeId: Long): Int {
+        val record = tickLock.withLock {
+            val record = lastBulkTick.value?.takeIf { it.challengeId == challengeId } ?: return 0
+            dao.changeTicks(challengeId, tick = emptyList(), untick = record.versions.toList())
+            lastBulkTick.value = null
+            record
+        }
+        val challenge = dao.get(challengeId)
+        if (challenge?.setId != null) {
+            analytics.track(
+                AnalyticsEvent.BulkTickUndone(challenge.setId, challenge.level ?: ChallengeLevel.Set, record.versions.size, undidCompletion = record.completed),
+            )
+        }
+        return record.versions.size
+    }
+
+    /** A version ticked or unticked by hand is no longer the bulk tick's to undo. */
+    private fun touchedByHand(challengeId: Long, versionIds: Set<String>) {
+        lastBulkTick.update { record ->
+            if (record?.challengeId == challengeId && record.versions.any { it in versionIds }) record.copy(versions = record.versions - versionIds) else record
+        }
+    }
+
+    private fun forgetBulkTick(challengeId: Long) {
+        lastBulkTick.update { record -> record?.takeIf { it.challengeId != challengeId } }
     }
 }
