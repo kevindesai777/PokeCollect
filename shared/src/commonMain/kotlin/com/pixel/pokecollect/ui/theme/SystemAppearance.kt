@@ -2,6 +2,7 @@ package com.pixel.pokecollect.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.pixel.pokecollect.settings.Appearance
 
 /** Whether [this] appearance means dark right now: the person's choice, or the phone's setting for System. */
@@ -18,3 +19,9 @@ fun Appearance.isDark(): Boolean = when (this) {
  */
 @Composable
 internal expect fun SystemAppearance(appearance: Appearance, dark: Boolean)
+
+/**
+ * Whether the app sets the OS's appearance ([SystemAppearance]). Off in the screens' tests: their test window has no
+ * bars or window style to set, and an iOS test binary has no UIApplication at all (reading its scenes crashed it).
+ */
+val LocalSetsSystemAppearance = staticCompositionLocalOf { true }

@@ -3,6 +3,7 @@ package com.pixel.pokecollect.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -53,6 +54,14 @@ private object SpriteCache {
     }
 }
 
+/**
+ * Whether sprites load at all. The screens' tests turn them off, so no test image ever shows artwork, whatever is in
+ * files/sprites/ on the machine running them (docs/research/testing/strategy.md, E4).
+ */
+val LocalSpritesShown = staticCompositionLocalOf { true }
+
 @Composable
-fun rememberSprite(id: Int): State<Sprite?> =
-    produceState<Sprite?>(initialValue = null, id) { value = SpriteCache.get(id) }
+fun rememberSprite(id: Int): State<Sprite?> {
+    val shown = LocalSpritesShown.current
+    return produceState<Sprite?>(initialValue = null, id, shown) { value = if (shown) SpriteCache.get(id) else null }
+}

@@ -21,6 +21,14 @@ kotlin {
         browser()
     }
 
+    // For tests only, never shipped: the tests run on the Mac's JVM (docs/research/testing/strategy.md, E5).
+    // Compose draws with Skia here as on iOS, so it shares skikoMain.
+    jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
+
     android {
         namespace = "com.pixel.pokecollect.designsystem"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -41,14 +49,15 @@ kotlin {
         }
     }
 
-    // skikoMain: what iOS and the web share because Compose draws with Skia on both (the effect
-    // shaders' SkSL). Android draws with its own canvas and compiles them as AGSL.
+    // skikoMain: what iOS, the web and the test JVM share because Compose draws with Skia on all three
+    // (the effect shaders' SkSL). Android draws with its own canvas and compiles them as AGSL.
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
         common {
             group("skiko") {
                 group("ios")
                 withWasmJs()
+                withJvm()
             }
         }
     }
@@ -67,6 +76,9 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs) // Skia's native library for this Mac
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)

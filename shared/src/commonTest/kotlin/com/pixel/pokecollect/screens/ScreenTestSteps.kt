@@ -1,0 +1,142 @@
+package com.pixel.pokecollect.screens
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.unit.dp
+import kotlin.test.fail
+
+/**
+ * Waits until [text] is on screen. The databases answer on their own threads, so a screen's data arrives in real time,
+ * not on the test's clock.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.waitForText(text: String, timeoutMillis: Long = 10_000) =
+    waitUntil("“$text” on screen", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+/** Waits until nothing on screen reads [text]. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.waitForTextGone(text: String, timeoutMillis: Long = 10_000) =
+    waitUntil("“$text” gone", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+/**
+ * Waits until [parts] are on screen one after another, as separate pieces of text: the Dex Challenge's "1" then
+ * " / 1,025 caught".
+ */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.waitForTexts(vararg parts: String, timeoutMillis: Long = 10_000) =
+    waitUntil("“${parts.joinToString("")}” on screen", timeoutMillis) {
+        screenTexts().windowed(parts.size).any { it == parts.toList() }
+    }
+
+/** Every piece of text on screen, in order. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.screenTexts(): List<String> {
+    val texts = mutableListOf<String>()
+    fun visit(node: SemanticsNode) {
+        node.config.getOrNull(SemanticsProperties.Text)?.forEach { texts += it.text }
+        node.children.forEach(::visit)
+    }
+    onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::visit)
+    return texts
+}
+
+/** Waits until something on screen is described as [description] (an icon button: "More", "Back"). */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.waitForDescription(description: String, timeoutMillis: Long = 10_000) =
+    waitUntil("“$description” on screen", timeoutMillis) {
+        onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+    }
+
+/** The smallest touch target allowed: Material's and Android's 48 dp (Apple asks for 44 pt). */
+private val MinTouch = 48.dp
+
+/**
+ * What a finger and a screen reader need from what's on screen now (docs/research/testing/strategy.md, L3), with every
+ * problem listed at once ([where] names the screen):
+ * - anything that takes a tap, or ticks, has a name a screen reader can say;
+ * - a finger gets 48 × 48 dp of it. Compose widens a smaller target's touch area to 48 dp by itself, but where another
+ *   target sits inside that area, touches there go to the other one: that's the problem this looks for.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.assertAccessible(where: String) {
+    waitForIdle()
+    // Each window: the screen, and a dialog or menu over it.
+    val roots = onAllNodes(isRoot()).fetchSemanticsNodes()
+    // The test's density: a node's own layoutInfo.density reads 1 on Skia's test window.
+    val minPx = with(density) { MinTouch.toPx() } - 0.5f
+    fun Float.dp() = with(density) { toDp().value.toInt() }
+    val targets = mutableListOf<SemanticsNode>()
+    fun collect(node: SemanticsNode) {
+        val config = node.config
+        val acts = SemanticsActions.OnClick in config || SemanticsProperties.ToggleableState in config
+        if (acts && SemanticsProperties.HideFromAccessibility !in config) targets += node
+        node.children.forEach(::collect)
+    }
+    roots.forEach(::collect)
+
+    val problems = mutableListOf<String>()
+    for (node in targets) {
+        val name = node.spokenName()
+        val what = node.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "tappable"
+        if (name.isBlank()) problems += "$what with no name at ${node.boundsInRoot}"
+        // Only what's wholly on screen: a list composes rows past its edge, cut off or not shown at all.
+        val shown = node.boundsInRoot
+        if (shown.width < node.size.width - 1 || shown.height < node.size.height - 1) continue
+        val touch = node.touchBoundsInRoot
+        if (touch.width < minPx || touch.height < minPx) {
+            problems += "“$name” ($what) takes touches over ${touch.width.dp()} × ${touch.height.dp()} dp, under 48 × 48"
+            continue
+        }
+        if (shown.width >= minPx && shown.height >= minPx) continue
+        val crowding = targets.filter { it !== node && it.boundsInRoot.overlaps(touch) && !it.boundsInRoot.overlaps(shown) }
+        for (other in crowding) {
+            problems += "“$name” ($what, ${shown.width.dp()} × ${shown.height.dp()} dp) has “${other.spokenName()}” inside its 48 dp touch area"
+        }
+    }
+    if (problems.isNotEmpty()) fail("$where:\n" + problems.joinToString("\n") { "  - $it" })
+}
+
+/** What a screen reader says for [this]: its description, else its text. */
+private fun SemanticsNode.spokenName(): String {
+    val description = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+    val text = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    val editable = listOfNotNull(config.getOrNull(SemanticsProperties.EditableText)?.text)
+    return (description + text + editable).joinToString(" ").trim()
+}
+
+/**
+ * The texts on screen now that don't fit: cut short with an ellipsis, or drawn past their box. A screen reader still
+ * reads them whole, so only their layout shows it (a set's title was "Perfect …" with four title-bar icons).
+ */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.cutOffTexts(): List<String> {
+    waitForIdle()
+    val cut = mutableListOf<String>()
+    fun visit(node: SemanticsNode) {
+        val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+        val layout = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)
+        if (text != null && layout != null) {
+            val results = mutableListOf<TextLayoutResult>()
+            layout.action?.invoke(results)
+            val result = results.firstOrNull()
+            // Wider than it was given, with no line left to wrap onto. (Skia's test window reports neither ellipsis
+            // nor overflow reliably, so this compares widths.)
+            if (result != null && result.lineCount >= result.layoutInput.maxLines &&
+                result.multiParagraph.intrinsics.maxIntrinsicWidth > result.size.width + 1
+            ) {
+                cut += text
+            }
+        }
+        node.children.forEach(::visit)
+    }
+    onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::visit)
+    return cut
+}

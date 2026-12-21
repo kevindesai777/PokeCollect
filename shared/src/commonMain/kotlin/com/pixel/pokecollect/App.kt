@@ -96,6 +96,7 @@ import com.pixel.pokecollect.ui.Track
 import com.pixel.pokecollect.ui.TrackScreen
 import com.pixel.pokecollect.ui.TrackUiState
 import com.pixel.pokecollect.ui.TrackViewModel
+import com.pixel.pokecollect.ui.theme.LocalSetsSystemAppearance
 import com.pixel.pokecollect.ui.theme.SystemAppearance
 import com.pixel.pokecollect.ui.theme.isDark
 import com.pixel.pokecollect.data.ChallengeKind
@@ -126,7 +127,7 @@ fun App() {
     val settings = koinViewModel<SettingsViewModel>()
     val appearance by settings.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark()
-    SystemAppearance(appearance, dark)
+    if (LocalSetsSystemAppearance.current) SystemAppearance(appearance, dark)
     val catchEffects by settings.catchEffects.collectAsStateWithLifecycle()
     val reducedMotion = rememberSystemReducedMotion()
     val playCatchEffects = catchEffectsSupported && catchEffects && !reducedMotion

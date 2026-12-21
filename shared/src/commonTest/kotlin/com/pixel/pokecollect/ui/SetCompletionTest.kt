@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.ui
 
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.RecordingAnalytics
@@ -50,8 +51,11 @@ abstract class SetCompletionTest {
     @BeforeTest
     fun mainOnRealThreads() = Dispatchers.setMain(Dispatchers.Default)
 
+    private val viewModels = mutableListOf<ViewModel>()
+
     @AfterTest
     fun close() {
+        stopViewModels(viewModels)
         Dispatchers.resetMain()
         appDb.close()
         catalogueDb.close()
@@ -64,7 +68,7 @@ abstract class SetCompletionTest {
         val challenges = ChallengeRepository(appDb.challengeDao(), analytics)
         // McDonald's Collection 2024: 15 cards, one version each.
         val id = challenges.addSetChallenge("2024sv", ChallengeLevel.Set)
-        val viewModel = SetViewModel(id, catalogue, challenges, analytics, SettingsRepository(MemorySettingsStore()))
+        val viewModel = SetViewModel(id, catalogue, challenges, analytics, SettingsRepository(MemorySettingsStore())).also { viewModels += it }
         val completed = AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "2024sv", ChallengeLevel.Set, bulk = false)
         val completions = { analytics.events.count { it == completed } }
 
