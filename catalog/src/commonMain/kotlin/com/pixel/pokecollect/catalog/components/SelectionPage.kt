@@ -53,7 +53,7 @@ internal fun SelectionPage() {
     ) {
         SpecimenRow {
             var medium by remember { mutableStateOf(true) }
-            Specimen("Medium", "30 dp · tick 22", "On a card row.") {
+            Specimen("Medium", "30 dp · tick 22", "On a card row, and each row of Tick in bulk.") {
                 PokeCollectCheckbox(medium, { medium = it })
             }
             var small by remember { mutableStateOf(true) }
@@ -65,8 +65,9 @@ internal fun SelectionPage() {
     Section(
         "In a row",
         "Pass null for onCheckedChange and make the row toggleable instead: the whole row is the touch target, " +
-            "and a screen reader hears one checkbox named by the row's text. PokeCollectCardRow is built this way; " +
-            "the switch row is sketched here until it's a component.",
+            "and a screen reader hears one checkbox named by the row's text. PokeCollectCardRow is built this way, " +
+            "and so are Tick in bulk's check box rows and the level step's switch rows (inside a section, no box of " +
+            "their own); the switch row is sketched here until it's a component.",
     ) {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             var caught by remember { mutableStateOf(false) }

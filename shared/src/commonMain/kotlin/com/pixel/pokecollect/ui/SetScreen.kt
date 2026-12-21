@@ -18,12 +18,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -33,20 +36,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.SetOrder
 import com.pixel.pokecollect.data.SetShow
+import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
 import com.pixel.pokecollect.designsystem.catcheffects.rememberCatchEffectPlayer
+import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.CardImageSize
+import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.CardRowSharedKeys
 import com.pixel.pokecollect.designsystem.components.CardStyle
 import com.pixel.pokecollect.designsystem.components.ChoiceMark
 import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.IconButtonStyle
 import com.pixel.pokecollect.designsystem.components.MenuAction
 import com.pixel.pokecollect.designsystem.components.MenuChoice
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardImage
 import com.pixel.pokecollect.designsystem.components.PokeCollectCardRow
@@ -73,6 +86,9 @@ import com.pixel.pokecollect.images.rememberRemoteImage
  * A set challenge: progress and breakdown, Have / Missing / All, a version filter, order, search,
  * and the cards as a list (the default, with catch effects) or a binder page (Kevin, 2026-11-23).
  * Tapping a card opens its page, a pager over the cards on screen.
+ *
+ * A set under 5% ticked offers a bulk tick under its progress (Kevin, 2026-12-21), and the ⋯ menu always does;
+ * after one, a note says what to do next until the screen goes.
  */
 @Composable
 fun SetScreen(
@@ -97,10 +113,26 @@ fun SetScreen(
     onLevel: () -> Unit,
     onRemoveFromHome: () -> Unit,
     onStartFresh: () -> Unit,
+    /** Opens the bulk tick screen, from the card ([fromCard]) or the ⋯ menu. */
+    onBulkTick: (fromCard: Boolean) -> Unit,
+    /** The bulk tick card's ×. */
+    onCloseBulkCard: () -> Unit,
+    /** The bulk tick card is on screen. For analytics. */
+    onBulkCardShown: () -> Unit,
     onBack: (() -> Unit)?,
     rootActions: RootActions?,
 ) {
     ReportFullyDrawnWhen { state is SetUiState.Ready }
+    // A bulk tick's ticks arrive in one go while this screen comes back: none of them plays its catch effect. Quiet
+    // for the frames in which a new bulk tick (bulkStamp) arrives, so the rows note their ticks without playing.
+    val stamp = (state as? SetUiState.Ready)?.bulkStamp
+    var seenStamp by remember { mutableStateOf(stamp) }
+    LaunchedEffect(stamp) {
+        withFrameNanos {}
+        withFrameNanos {}
+        seenStamp = stamp
+    }
+    val quiet = stamp != seenStamp
     // View-only state: the layout and the open card. What shapes the data lives in SetViewModel.
     var binder by rememberSaveable { mutableStateOf(false) }
     // As a switch between the list and the binder begins: the layout it leaves, and that layout's cards
@@ -161,7 +193,13 @@ fun SetScreen(
                             progress = setProgressToClear(ready.ticked, ready.total, ready.level),
                             onRemoveFromHome = onRemoveFromHome,
                             onStartFresh = onStartFresh,
-                            more = listOf(MenuAction("Level and switches", onLevel, Icons.Outlined.Tune, startsGroup = true)),
+                            // The set's own group (Kevin, 2026-12-18): Tick in bulk above Level and switches. Sets only, for now.
+                            more = listOfNotNull(
+                                ready.setId?.let {
+                                    MenuAction("Tick in bulk", { onBulkTick(false) }, Icons.Outlined.DoneAll, enabled = ready.canBulkTick, startsGroup = true)
+                                },
+                                MenuAction("Level and switches", onLevel, Icons.Outlined.Tune, startsGroup = ready.setId == null),
+                            ),
                         )
                     }
                 },
@@ -194,6 +232,13 @@ fun SetScreen(
             if (imageTrouble != null) full(2, OnSwitch.Stays) { ImageTroubleNote(imageTrouble) }
             if (ready?.searching != true) {
                 full(2, OnSwitch.Stays) { ProgressCard(header, challenge, shared) }
+                if (ready?.offerBulk == true) {
+                    full(2, OnSwitch.Stays) {
+                        LaunchedEffect(Unit) { onBulkCardShown() }
+                        BulkTickCard(onTick = { onBulkTick(true) }, onClose = onCloseBulkCard)
+                    }
+                }
+                if (ready?.afterBulk == true) full(2, OnSwitch.Stays) { AfterBulkNote() }
                 if (ready != null) full(3, OnSwitch.Stays) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
             if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4, OnSwitch.Stays) { NothingHere(ready, query) }
@@ -221,56 +266,59 @@ fun SetScreen(
         val binderState = rememberLazyGridState()
         val gridState = { asBinder: Boolean -> if (asBinder) binderState else listState }
         // The cards and a card's page are two stages of this screen: the card's image travels between them.
-        SharedStage(shownCard, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageCard ->
-            if (stageCard != null) {
-                CardPage(
-                    cards = cards,
-                    startId = stageCard,
-                    onTick = onTick,
-                    onShowing = { travelling = it },
-                    onClose = { openCard = null },
-                )
-            } else {
-                // The list and the binder page switch in place (Kevin, 2026-12-09): each card on screen in both
-                // flies from one to the other, and the new layout opens where you were.
-                SharedSwitch(
-                    binder,
-                    Modifier.fillMaxSize(),
-                    beforeSwitch = { fromBinder, toBinder ->
-                        val from = gridState(fromBinder)
-                        switchFrom = fromBinder
-                        travellers = cardsOnScreen(from)
-                        gridState(toBinder).requestScrollToItem(from.firstVisibleItemIndex, from.firstVisibleItemScrollOffset)
-                    },
-                ) { asBinder, switching ->
-                    SideEffect { switchingNow = switching }
-                    val leaving = switching && asBinder == switchFrom
-                    // While switching, the pictures that travel have keys: the old layout's cards on screen, and
-                    // every card the new layout composes (only those on screen). Otherwise only the card that
-                    // travels to its page has them: keys on every row made each row three shared things.
-                    val keys = { card: SetCardUi ->
-                        when {
-                            card.id == travelling -> card.rowSharedKeys()
-                            switching && (!leaving || card.id in travellers) -> CardRowSharedKeys(image = card.imageKey())
-                            else -> null
+        val effects = LocalCatchEffects.current && !quiet
+        CompositionLocalProvider(LocalCatchEffects provides effects) {
+            SharedStage(shownCard, Modifier.fillMaxSize(), forward = { _, to -> to != null }) { stageCard ->
+                if (stageCard != null) {
+                    CardPage(
+                        cards = cards,
+                        startId = stageCard,
+                        onTick = onTick,
+                        onShowing = { travelling = it },
+                        onClose = { openCard = null },
+                    )
+                } else {
+                    // The list and the binder page switch in place (Kevin, 2026-12-09): each card on screen in both
+                    // flies from one to the other, and the new layout opens where you were.
+                    SharedSwitch(
+                        binder,
+                        Modifier.fillMaxSize(),
+                        beforeSwitch = { fromBinder, toBinder ->
+                            val from = gridState(fromBinder)
+                            switchFrom = fromBinder
+                            travellers = cardsOnScreen(from)
+                            gridState(toBinder).requestScrollToItem(from.firstVisibleItemIndex, from.firstVisibleItemScrollOffset)
+                        },
+                    ) { asBinder, switching ->
+                        SideEffect { switchingNow = switching }
+                        val leaving = switching && asBinder == switchFrom
+                        // While switching, the pictures that travel have keys: the old layout's cards on screen, and
+                        // every card the new layout composes (only those on screen). Otherwise only the card that
+                        // travels to its page has them: keys on every row made each row three shared things.
+                        val keys = { card: SetCardUi ->
+                            when {
+                                card.id == travelling -> card.rowSharedKeys()
+                                switching && (!leaving || card.id in travellers) -> CardRowSharedKeys(image = card.imageKey())
+                                else -> null
+                            }
                         }
-                    }
-                    // The list is a one-column grid, so the header code is shared with the binder page. Both have
-                    // the same gaps, so the header stays put as they switch; a binder line adds its own below.
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (asBinder) 3 else 1),
-                        modifier = Modifier.fillMaxSize(),
-                        state = gridState(asBinder),
-                        contentPadding = padding,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        top(!leaving)
-                        cardsIn { card ->
-                            if (asBinder) {
-                                BinderTile(card, level, sharedKey = keys(card)?.image, onOpen = { open(card.id) })
-                            } else {
-                                SetCardRow(card, level, keys(card), onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                        // The list is a one-column grid, so the header code is shared with the binder page. Both have
+                        // the same gaps, so the header stays put as they switch; a binder line adds its own below.
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(if (asBinder) 3 else 1),
+                            modifier = Modifier.fillMaxSize(),
+                            state = gridState(asBinder),
+                            contentPadding = padding,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            top(!leaving)
+                            cardsIn { card ->
+                                if (asBinder) {
+                                    BinderTile(card, level, sharedKey = keys(card)?.image, onOpen = { open(card.id) })
+                                } else {
+                                    SetCardRow(card, level, keys(card), onTick = onTick, onCardTick = onCardTick, onOpen = { open(card.id) })
+                                }
                             }
                         }
                     }
@@ -299,6 +347,51 @@ private fun cardsOnScreen(state: LazyGridState): Set<String> {
     return info.visibleItemsInfo
         .filter { item -> item.key is String && item.offset.y + item.size.height / 2 in info.viewportStartOffset..info.viewportEndOffset }
         .mapTo(mutableSetOf()) { it.key as String }
+}
+
+/**
+ * "Already collecting this set?" (Kevin, 2026-12-21): under the progress while the set is under 5% ticked, until
+ * it's used or closed. The × closes it for good on this set; the ⋯ menu keeps the bulk tick.
+ */
+@Composable
+private fun BulkTickCard(onTick: () -> Unit, onClose: () -> Unit) {
+    PokeCollectCard(size = CardSize.Small) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Already collecting this set?",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.weight(1f),
+            )
+            PokeCollectIconButton(Icons.Outlined.Close, "Close", onClose, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
+        }
+        Text(
+            "Tick what you have in a few taps, then untick what you're missing.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalMutedContentColor.current,
+        )
+        PokeCollectButton("Tick in bulk", onTick, size = ButtonSize.Small, icon = Icons.Outlined.DoneAll)
+    }
+}
+
+/** After a bulk tick, until the screen goes (Kevin, 2026-12-21): what to do next. The Undo is the snackbar's. */
+@Composable
+private fun AfterBulkNote() {
+    PokeCollectCard(size = CardSize.Small) {
+        Row(
+            // One node, read out when it appears.
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Untick any you don't have", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    "To see what's left to find, switch All cards to Missing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalMutedContentColor.current,
+                )
+            }
+        }
+    }
 }
 
 /** The set's progress: where its card on home opens into. From [state] even while the set loads (see [ChallengePreview]). */

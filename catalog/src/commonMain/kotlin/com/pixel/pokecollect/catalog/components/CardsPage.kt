@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,9 +27,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.catalog.PageIntro
 import com.pixel.pokecollect.catalog.Section
+import com.pixel.pokecollect.designsystem.components.ButtonSize
 import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.CardStyle
+import com.pixel.pokecollect.designsystem.components.IconButtonSize
+import com.pixel.pokecollect.designsystem.components.IconButtonStyle
+import com.pixel.pokecollect.designsystem.components.PokeCollectButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
+import com.pixel.pokecollect.designsystem.components.PokeCollectIconButton
 import com.pixel.pokecollect.designsystem.components.PokeCollectIconTile
 import com.pixel.pokecollect.designsystem.components.PokeCollectProgressBar
 import com.pixel.pokecollect.designsystem.components.PokeCollectSection
@@ -69,7 +76,11 @@ internal fun CardsPage() {
         "Large, the default, is a block on its own: Large corners and the style's elevation. Small is one of a " +
             "list, with Medium corners and Raised whatever the style.",
     ) {
-        Specimen("Small", "Medium corners · Raised · 16 × 12 dp", "Each name heard on Ask: Plain when sure, Caution when it needs a check.") {
+        Specimen(
+            "Small",
+            "Medium corners · Raised · 16 × 12 dp",
+            "Each name heard on Ask: Plain when sure, Caution when it needs a check. A set's Tick in bulk card and the note after it.",
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PokeCollectCard(size = CardSize.Small) {
                     Text("Pikachu", style = MaterialTheme.typography.titleSmall)
@@ -159,6 +170,23 @@ internal fun CardsPage() {
                     "Try naming a generation, a type, or whether you have it.",
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = monoFontFamily()),
                 )
+            }
+            // A set's screen under 5% ticked: the bulk tick card, under the progress.
+            PokeCollectCard(size = CardSize.Small) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Already collecting this set?",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f),
+                    )
+                    PokeCollectIconButton(Icons.Outlined.Close, "Close", {}, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
+                }
+                Text(
+                    "Tick what you have in a few taps, then untick what you're missing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalMutedContentColor.current,
+                )
+                PokeCollectButton("Tick in bulk", {}, size = ButtonSize.Small, icon = Icons.Outlined.DoneAll)
             }
         }
     }

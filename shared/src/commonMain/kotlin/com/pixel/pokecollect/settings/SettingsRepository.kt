@@ -1,11 +1,28 @@
 package com.pixel.pokecollect.settings
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** Light or dark: follow the phone, or the person's choice. */
 enum class Appearance { System, Light, Dark }
+
+/**
+ * Where a set challenge's "Already collecting this set?" card stands (tick in bulk, Kevin 2026-12-21). It shows
+ * while [New] or [Offered] and the set is under 5% ticked; [Closed] (its ×) and [Used] hide it for good, until Start
+ * fresh makes it [New] again. Stored by name: never rename.
+ */
+enum class BulkCard {
+    /** Never shown yet: the first showing is reported. */
+    New,
+    Offered,
+    Closed,
+    Used,
+}
 
 /**
  * A few small values kept across launches: SharedPreferences on Android, NSUserDefaults on iOS.
@@ -53,9 +70,29 @@ class SettingsRepository(private val store: SettingsStore) {
         _shareUsage.value = on
     }
 
+    // Each challenge's, read once and then kept here: the store has no change listener.
+    private val bulkCards = MutableStateFlow<Map<Long, BulkCard>>(emptyMap())
+
+    /**
+     * Where [challengeId]'s bulk tick card stands. In the settings store, not pokecollect.db: no migration, and if
+     * it's ever lost the card just shows again. Challenge IDs are never reused (challenges are never deleted).
+     */
+    fun bulkCard(challengeId: Long): Flow<BulkCard> =
+        bulkCards.map { it[challengeId] ?: readBulkCard(challengeId) }.distinctUntilChanged()
+
+    fun setBulkCard(challengeId: Long, state: BulkCard) {
+        store.putString(bulkCardKey(challengeId), state.name)
+        bulkCards.update { it + (challengeId to state) }
+    }
+
+    private fun readBulkCard(challengeId: Long): BulkCard =
+        store.getString(bulkCardKey(challengeId))?.let { saved -> BulkCard.entries.firstOrNull { it.name == saved } } ?: BulkCard.New
+
     private companion object {
         const val APPEARANCE = "appearance"
         const val CATCH_EFFECTS = "catch_effects"
         const val SHARE_USAGE = "share_usage"
+
+        fun bulkCardKey(challengeId: Long) = "bulk_card_$challengeId"
     }
 }

@@ -289,6 +289,80 @@ abstract class ChallengeIndependenceTest {
         )
     }
 
+    /** Tick in bulk (Kevin, 2026-12-21): a set's bulk tick and its Undo touch that set's challenge alone. */
+    @Test
+    fun aBulkTickAndItsUndoAreOneChallengesAlone() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        repository.setTicked(sugimori, duo, ticked = true)
+        repository.setTicked(set, other, ticked = true)
+
+        assertEquals(2, repository.bulkTick(set, listOf(duo, duoReverse, other)) { _, _ -> false }, "what was ticked already isn't added")
+        assertEquals(setOf(duo.id, duoReverse.id, other.id), ticks(set))
+        assertEquals(setOf(duo.id), ticks(sugimori), "the same card in an illustrator's challenge")
+
+        // The same version in another challenge is no touch of the set's bulk tick; in the set, by hand, it is.
+        repository.setTicked(sugimori, duoReverse, ticked = true)
+        repository.setTicked(set, duo, ticked = false)
+        repository.setTicked(set, duo, ticked = true)
+
+        assertEquals(0, repository.undoBulkTick(sugimori), "the illustrator had no bulk tick")
+        assertEquals(1, repository.undoBulkTick(set))
+        assertEquals(setOf(duo.id, other.id), ticks(set), "the tick by hand since, and the one from before, stay")
+        assertEquals(setOf(duo.id, duoReverse.id), ticks(sugimori))
+        assertEquals(0, repository.undoBulkTick(set), "an Undo undoes once")
+        assertEquals(
+            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master, versionsRemoved = 1)),
+            analytics.events.filterIsInstance<AnalyticsEvent.BulkTickUndone>(),
+        )
+    }
+
+    @Test
+    fun startFreshForgetsTheBulkTick() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        repository.bulkTick(set, listOf(duo, other)) { _, _ -> false }
+        assertNotEquals(null, repository.bulkTickNow(set))
+        assertEquals(null, repository.bulkTickNow(sugimori))
+
+        repository.clearTicks(sugimori)
+        assertNotEquals(null, repository.bulkTickNow(set), "another challenge's Start fresh")
+        repository.clearTicks(set)
+        assertEquals(null, repository.bulkTickNow(set))
+        assertEquals(0, repository.undoBulkTick(set))
+        assertEquals(emptySet(), ticks(set))
+    }
+
+    /** Kevin, 2026-12-18: a bulk tick that fills a set completes it, and says so (`bulk`). */
+    @Test
+    fun aBulkTickThatFillsTheSetCompletesIt() = runTest {
+        val set = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        val everything = listOf(duo, duoReverse, other)
+        val complete = { _: ChallengeEntity, ticks: Set<String> -> everything.all { it.id in ticks } }
+        repository.writeTicks(set, adds = true, complete = complete) { repository.setTicked(set, other, ticked = true) }
+        repository.bulkTick(sugimori, everything, complete)
+        analytics.clear()
+
+        repository.bulkTick(set, listOf(duo, duoReverse), complete)
+        assertEquals(
+            listOf(AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "sm12", ChallengeLevel.Master, bulk = true)),
+            analytics.events.filterIsInstance<AnalyticsEvent.ChallengeCompleted>(),
+        )
+
+        // Undone, then filled by hand: a completion, not a bulk one.
+        repository.undoBulkTick(set)
+        analytics.clear()
+        repository.writeTicks(set, adds = true, complete = complete) {
+            repository.setTicked(set, listOf(TickChange(duo, ticked = true), TickChange(duoReverse, ticked = true)))
+        }
+        assertEquals(
+            listOf(AnalyticsEvent.ChallengeCompleted(ChallengeKind.Set, "sm12", ChallengeLevel.Master, bulk = false)),
+            analytics.events.filterIsInstance<AnalyticsEvent.ChallengeCompleted>(),
+        )
+        assertEquals(setOf(duo.id, duoReverse.id, other.id), ticks(sugimori), "the illustrator's bulk tick wasn't undone")
+    }
+
     private suspend fun storedTicks(): List<Pair<Long, String>> = db.useReaderConnection { connection ->
         connection.usePrepared("SELECT challengeId, versionId FROM set_tick ORDER BY challengeId, versionId") { statement ->
             buildList { while (statement.step()) add(statement.getLong(0) to statement.getText(1)) }

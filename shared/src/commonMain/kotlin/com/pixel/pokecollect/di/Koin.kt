@@ -1,6 +1,7 @@
 package com.pixel.pokecollect.di
 
 import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.BulkTickSource
 import com.pixel.pokecollect.catalogue.CatalogueDatabase
 import com.pixel.pokecollect.catalogue.CatalogueLoader
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -10,6 +11,7 @@ import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.query.QueryPlanner
 import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.AskViewModel
+import com.pixel.pokecollect.ui.BulkTickViewModel
 import com.pixel.pokecollect.ui.CollectionViewModel
 import com.pixel.pokecollect.ui.SettingsViewModel
 import com.pixel.pokecollect.ui.StartViewModel
@@ -59,7 +61,8 @@ val viewModelModule = module {
     viewModelOf(::IllustratorPickerViewModel)
     viewModel { (subject: ChallengeSubject) -> LevelViewModel(subject, get(), get()) }
     viewModel { (subject: ChallengeSubject) -> SetPreviewViewModel(subject, get(), get()) }
-    viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get()) }
+    viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get(), get()) }
+    viewModel { (challengeId: Long, source: BulkTickSource) -> BulkTickViewModel(challengeId, source, get(), get(), get(), get()) }
     viewModelOf(::CollectionViewModel)
     viewModelOf(::AskViewModel)
     viewModelOf(::SettingsViewModel)

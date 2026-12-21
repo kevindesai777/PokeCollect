@@ -191,7 +191,7 @@ private val ButtonSize.specLine: String
 
 private val ButtonSize.use: String
     get() = when (this) {
-        ButtonSize.Small -> "Inside a field or a card."
+        ButtonSize.Small -> "Inside a field or a card: a set's Tick in bulk."
         ButtonSize.Medium -> "Not used by a screen yet."
         ButtonSize.Large -> "A screen's main action."
     }

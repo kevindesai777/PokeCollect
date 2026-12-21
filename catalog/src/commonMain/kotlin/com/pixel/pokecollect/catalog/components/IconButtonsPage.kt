@@ -67,7 +67,7 @@ internal fun IconButtonsPage() {
             Specimen("Stop", "PokeColors.Error", "Stops something that's running: the mic while it listens.") {
                 PokeCollectIconButton(Icons.Default.Stop, "Done", {}, style = IconButtonStyle.Stop)
             }
-            Specimen("Plain", "no box", "A small action inside a field: clear. A ripple, since there's no shadow.") {
+            Specimen("Plain", "no box", "A small action inside a field or a card: clear, close. A ripple, since there's no shadow.") {
                 PokeCollectIconButton(Icons.Default.Close, "Clear search", {}, size = IconButtonSize.Small, style = IconButtonStyle.Plain)
             }
         }
@@ -163,7 +163,7 @@ private fun Specimen(title: String, spec: String?, use: String?, content: @Compo
 
 private val IconButtonSize.use: String
     get() = when (this) {
-        IconButtonSize.Small -> "Top bars; Plain inside a field."
+        IconButtonSize.Small -> "Top bars; Plain inside a field or a card."
         IconButtonSize.Medium -> "Inside the question field."
         IconButtonSize.Large -> "Not used by a screen yet."
     }

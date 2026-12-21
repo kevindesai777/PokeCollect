@@ -36,6 +36,8 @@ import com.pixel.pokecollect.data.illustratorSections
 import com.pixel.pokecollect.data.setSections
 import com.pixel.pokecollect.data.withSetKinds
 import com.pixel.pokecollect.images.TcgdexAssets
+import com.pixel.pokecollect.settings.BulkCard
+import com.pixel.pokecollect.settings.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +53,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** One version on a card: its sleeve in a row, its line on the card page. */
 data class VersionUi(val version: CatalogueVersion, val label: String, val name: String, val ticked: Boolean)
@@ -107,6 +107,17 @@ sealed interface SetUiState {
         val searching: Boolean,
         /** The orders the menu offers: a set's ([SetOrders]) or an illustrator's ([IllustratorOrders]). */
         val orders: List<SetOrder> = SetOrders,
+        /**
+         * The "Already collecting this set?" card (tick in bulk, Kevin 2026-12-21): a set under 5% ticked, until the card
+         * is used or closed. Never for an illustrator's challenge, yet.
+         */
+        val offerBulk: Boolean = false,
+        /** The ⋯ menu's "Tick in bulk": a set's, while something it counts isn't ticked. */
+        val canBulkTick: Boolean = false,
+        /** A bulk tick made during this visit and not undone: the note saying what to do next shows until the screen goes. */
+        val afterBulk: Boolean = false,
+        /** Changes with each bulk tick: ticks that arrive with a new one play no catch effects. */
+        val bulkStamp: Long? = null,
     ) : SetUiState {
         /** Every card on screen, in order: what the card page swipes through. */
         val cards: List<SetCardUi> get() = sections.flatMap { it.cards }
@@ -122,7 +133,11 @@ class SetViewModel(
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,
     private val analytics: Analytics,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
+
+    /** The bulk tick undoable when this visit began: the note is for one made during the visit, not before it. */
+    private val bulkAtStart = challenges.bulkTickNow(challengeId)
 
     private class SetData(
         /** The set, or null for an illustrator's challenge. */
@@ -183,8 +198,14 @@ class SetViewModel(
             flow {
                 val data = load(challenge)
                 emitAll(
-                    combine(challenges.observeTicks(challengeId), shown, snapshotFlow { query }) { ticks, (view, keep), text ->
-                        build(challenge, data, ticks, view, keep, text)
+                    combine(
+                        challenges.observeTicks(challengeId),
+                        shown,
+                        snapshotFlow { query },
+                        challenges.observeBulkTick(challengeId),
+                        settings.bulkCard(challengeId),
+                    ) { ticks, (view, keep), text, bulk, card ->
+                        build(challenge, data, ticks, view, keep, text, bulk, card)
                     },
                 )
             }
@@ -198,6 +219,8 @@ class SetViewModel(
         view: SetViewOptions,
         keep: Set<String>,
         text: String,
+        bulk: Long? = null,
+        card: BulkCard = BulkCard.New,
     ): SetUiState.Ready {
         val level = challenge.level ?: ChallengeLevel.Set
         val off = counted(challenge, data)
@@ -243,6 +266,12 @@ class SetViewModel(
             counts = Triple(has.size, has.count { it }, has.count { !it }),
             searching = text.isNotBlank(),
             orders = orders,
+            // Sets only for now: an illustrator's challenge shares this screen, and gets it later.
+            offerBulk = data.set != null && (card == BulkCard.New || card == BulkCard.Offered) &&
+                progress.total > 0 && progress.ticked * 20 < progress.total,
+            canBulkTick = data.set != null && progress.ticked < progress.total,
+            afterBulk = data.set != null && bulk != null && bulk != bulkAtStart,
+            bulkStamp = bulk,
         )
     }
 
@@ -273,10 +302,32 @@ class SetViewModel(
         if (ticked) analytics.track(AnalyticsEvent.CardsCaught(data?.kind ?: ChallengeKind.Set, CatchSource.List, count = 1))
     }
 
-    /** Start fresh: every tick in this set goes (the screen asked first). */
+    /** Start fresh: every tick in this set goes (the screen asked first), and the bulk tick card comes back. */
     fun startFresh() {
         shown.update { it.copy(keep = emptySet()) }
-        viewModelScope.launch { challenges.clearTicks(challengeId) }
+        viewModelScope.launch {
+            challenges.clearTicks(challengeId)
+            settings.setBulkCard(challengeId, BulkCard.New)
+        }
+    }
+
+    /** The bulk tick card is on screen: its first showing on this set (again after Start fresh) is reported. */
+    fun bulkCardShown() {
+        val ready = uiState.value as? SetUiState.Ready ?: return
+        val setId = ready.setId ?: return
+        viewModelScope.launch {
+            if (settings.bulkCard(challengeId).first() != BulkCard.New) return@launch
+            settings.setBulkCard(challengeId, BulkCard.Offered)
+            analytics.track(AnalyticsEvent.BulkTickOffered(setId, ready.level, ready.ticked, ready.total))
+        }
+    }
+
+    /** The bulk tick card's ×: gone for good on this set, until Start fresh. The ⋯ menu still has it. */
+    fun closeBulkCard() {
+        val ready = uiState.value as? SetUiState.Ready ?: return
+        val setId = ready.setId ?: return
+        settings.setBulkCard(challengeId, BulkCard.Closed)
+        analytics.track(AnalyticsEvent.BulkTickClosed(setId, ready.level, ready.ticked, ready.total))
     }
 
     /** The Set level's one tick on a card: ticks its own print, or unticks every version (setLevelTick). */
@@ -296,37 +347,21 @@ class SetViewModel(
         shown.update { Shown(change(it.view), keep = emptySet()) }
     }
 
-    /** One tick at a time, so two quick ones can't both see the last version go in. */
-    private val ticking = Mutex()
-
-    /** Writes a tick (or untick); the tick that fills the set reports it completed. */
+    /**
+     * Writes a tick (or untick) under the repository's tick lock, which every screen's writes share (the bulk tick's
+     * too); the tick that fills the set reports it completed.
+     */
     private fun tick(ticked: Boolean, write: suspend () -> Unit) {
-        viewModelScope.launch {
-            ticking.withLock {
-                val before = if (ticked) completion() else null
-                write()
-                if (before?.second == false) {
-                    val (challenge, complete) = completion() ?: return@withLock
-                    if (complete && (challenge.setId != null || challenge.illustratorId != null)) {
-                        analytics.track(
-                            AnalyticsEvent.ChallengeCompleted(
-                                challenge.kind, challenge.setId, challenge.level ?: ChallengeLevel.Set, challenge.illustratorId,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
+        viewModelScope.launch { challenges.writeTicks(challengeId, adds = ticked, complete = ::isComplete, write = write) }
     }
 
     private suspend fun current(): ChallengeEntity? = challenges.observeChallenges().first().firstOrNull { it.id == challengeId }
 
-    /** The challenge, and whether everything it counts is ticked; null until the set has loaded. */
-    private suspend fun completion(): Pair<ChallengeEntity, Boolean>? {
+    /** Whether everything [challenge] counts is in [ticks]; null until the set has loaded. */
+    private fun isComplete(challenge: ChallengeEntity, ticks: Set<String>): Boolean? {
         val data = data ?: return null
-        val challenge = current() ?: return null
-        val progress = progress(data, challenge, challenges.observeTicks(challengeId).first())
-        return challenge to (progress.total > 0 && progress.ticked >= progress.total)
+        val progress = progress(data, challenge, ticks)
+        return progress.total > 0 && progress.ticked >= progress.total
     }
 
     /** The screen's list ↔ binder button. The layout itself is view state, kept by the screen. */

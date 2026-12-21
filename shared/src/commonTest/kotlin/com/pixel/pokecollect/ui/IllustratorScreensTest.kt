@@ -16,6 +16,8 @@ import com.pixel.pokecollect.data.ChallengeRepository
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.data.IllustratorOrders
 import com.pixel.pokecollect.data.SetOrder
+import com.pixel.pokecollect.settings.MemorySettingsStore
+import com.pixel.pokecollect.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -227,7 +229,7 @@ abstract class IllustratorScreensTest {
         assertEquals(216, ready.setTotal)
 
         val id = challenges.addSetChallenge("swsh9", ChallengeLevel.Set)
-        val screen = SetViewModel(id, catalogue, challenges, analytics).kept()
+        val screen = SetViewModel(id, catalogue, challenges, analytics, SettingsRepository(MemorySettingsStore())).kept()
         val shown = screen.uiState.ready { it is SetUiState.Ready } as SetUiState.Ready
         assertEquals("swsh9" to null, shown.setId to shown.illustratorId)
         assertEquals(com.pixel.pokecollect.data.SetOrders, shown.orders)
@@ -258,7 +260,7 @@ abstract class IllustratorScreensTest {
         val set = challenges.addSetChallenge("hgss2", ChallengeLevel.Set)
         val higuchi = challenges.addIllustratorChallenge("shinji-higuchi", ChallengeLevel.Set)
         val eba = challenges.addIllustratorChallenge("sachiko-eba", ChallengeLevel.Set)
-        val screen = SetViewModel(eba, catalogue, challenges, analytics).kept()
+        val screen = SetViewModel(eba, catalogue, challenges, analytics, SettingsRepository(MemorySettingsStore())).kept()
         val ready = screen.uiState.ready { it is SetUiState.Ready } as SetUiState.Ready
         assertEquals("Sachiko Eba", ready.title)
         assertEquals(null to "sachiko-eba", ready.setId to ready.illustratorId)
@@ -289,7 +291,7 @@ abstract class IllustratorScreensTest {
         val catalogue = backgroundScope.catalogue()
         // Acorviart: one card, one version.
         val id = challenges.addIllustratorChallenge("acorviart", ChallengeLevel.Set)
-        val screen = SetViewModel(id, catalogue, challenges, analytics).kept()
+        val screen = SetViewModel(id, catalogue, challenges, analytics, SettingsRepository(MemorySettingsStore())).kept()
         val card = (screen.uiState.ready { it is SetUiState.Ready } as SetUiState.Ready).cards.single()
         withContext(Dispatchers.Default) {
             screen.setCardTicked(card.id, ticked = true)
@@ -298,7 +300,7 @@ abstract class IllustratorScreensTest {
             }
         }
         assertEquals(
-            AnalyticsEvent.ChallengeCompleted(ChallengeKind.Illustrator, null, ChallengeLevel.Set, "acorviart"),
+            AnalyticsEvent.ChallengeCompleted(ChallengeKind.Illustrator, null, ChallengeLevel.Set, "acorviart", bulk = false),
             analytics.events.single { it is AnalyticsEvent.ChallengeCompleted },
         )
     }

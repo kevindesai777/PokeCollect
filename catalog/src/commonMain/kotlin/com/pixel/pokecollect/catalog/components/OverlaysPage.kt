@@ -1,11 +1,13 @@
 package com.pixel.pokecollect.catalog.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Tune
@@ -53,7 +55,8 @@ internal fun OverlaysPage() {
                 listOf(
                     MenuAction("Remove from home", { last = "Remove from home" }, Icons.Outlined.Home),
                     MenuAction("Start fresh", { last = "Start fresh" }, Icons.Outlined.RestartAlt),
-                    MenuAction("Level and switches", { last = "Level and switches" }, Icons.Outlined.Tune, startsGroup = true),
+                    MenuAction("Tick in bulk", { last = "Tick in bulk" }, Icons.Outlined.DoneAll, startsGroup = true),
+                    MenuAction("Level and switches", { last = "Level and switches" }, Icons.Outlined.Tune),
                 ),
             )
         }
@@ -85,10 +88,12 @@ internal fun OverlaysPage() {
     Section(
         "Snackbar",
         "PokeCollectSnackbar: what just happened, with one action that takes it back. Ink in both themes, Medium " +
-            "corners, Lifted. The screen places it at the bottom and takes it away after a few seconds.",
+            "corners, Lifted. The screen places it at the bottom and takes it away after a few seconds: after " +
+            "Remove from home, and after a bulk tick.",
     ) {
-        Column(Modifier.widthIn(max = 420.dp)) {
+        Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PokeCollectSnackbar("Perfect Order removed from home. Your progress stays.", "Undo", { last = "Undo" })
+            PokeCollectSnackbar("Ticked 558 versions", "Undo", { last = "Undo" })
         }
     }
     Text(
