@@ -1,0 +1,9 @@
+Button “Close”
+Text “1 of 15”
+Button “Bulbasaur”
+Text “Bulbasaur”
+Text “001/010 · Common”
+Text “GRASS”
+Text “Illustrated by Ada Fixture”
+Checkbox “Normal Normal” · off
+Checkbox “Reverse Reverse holo” · off

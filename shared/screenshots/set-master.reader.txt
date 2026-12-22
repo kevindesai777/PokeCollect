@@ -1,0 +1,25 @@
+Text “Fixture Expedition” · heading
+Button “Show as a binder page”
+Button “Track something”
+Button “About”
+DropdownList “More”
+TextField “Name or number”
+Text “0”
+Text “/ 24 · Master”
+Text “0%”
+Progress (no name) · 0%
+Text “Cards 0/15 · Reverse 0/9”
+Text “Already collecting this set?”
+Button “Close Tick in bulk”
+Text “Tick what you have in a few taps, then untick what you're missing.”
+Button “Tick in bulk”
+DropdownList “Show All cards”
+DropdownList “Version: all All versions”
+DropdownList “Order 1–9”
+Text “Main set · 10”
+Button “Bulbasaur 001/010 · Common”
+Checkbox “Normal” · off
+Checkbox “Reverse” · off
+Button “Ivysaur 002/010 · Uncommon”
+Checkbox “Normal” · off
+Checkbox “Reverse” · off

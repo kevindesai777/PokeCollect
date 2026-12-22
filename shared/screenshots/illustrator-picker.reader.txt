@@ -1,0 +1,7 @@
+Button “Back”
+Text “Track an illustrator” · heading
+TextField “Illustrator name”
+DropdownList “Order Most cards”
+Button “Ada Fixture 11 cards · 18 versions · 1999–2026”
+Button “Ben Fixture 7 cards · 11 versions · 1999–2026”
+Button “Cy Sample 6 cards · 11 versions · 1999–2026”

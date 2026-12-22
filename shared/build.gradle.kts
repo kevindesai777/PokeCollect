@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -107,6 +108,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs) // Skia's native library for this Mac
             implementation(libs.kotlinx.coroutines.swing) // Dispatchers.Main, for viewModelScope
+            implementation(libs.roborazzi.composeDesktop) // the screenshot tests
         }
     }
 }
@@ -121,6 +123,11 @@ dependencies {
 
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// The screenshot tests' saved pictures, committed (docs/research/testing/strategy.md, L2).
+roborazzi {
+    outputDir.set(layout.projectDirectory.dir("screenshots"))
 }
 
 // iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them

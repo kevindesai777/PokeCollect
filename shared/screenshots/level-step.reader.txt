@@ -1,0 +1,10 @@
+Button “Back”
+Text “Fixture Expedition” · heading
+Text “How do you want to collect it?”
+Button “Set One of each card. 15 cards” · selected
+Button “Set includes Every card” · heading · Closed
+Button “Master Every version from packs: each card and its reverse holo. 24 versions”
+Text “Also collect” · heading
+Switch “Gallery 3 cards” · on
+Button “Preview the set”
+Button “Start tracking”

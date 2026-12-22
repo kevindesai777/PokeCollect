@@ -6,5 +6,5 @@ import kotlin.time.Duration
 
 // Not run here: see TestDatabases.androidHost.kt.
 @OptIn(ExperimentalTestApi::class)
-actual fun runPhoneComposeUiTest(timeout: Duration, block: suspend ComposeUiTest.() -> Unit): Unit =
+actual fun runPhoneComposeUiTest(screen: TestScreen, timeout: Duration, block: suspend ComposeUiTest.() -> Unit): Unit =
     error("The screens' tests don't run on the Android host: run :shared:jvmTest")

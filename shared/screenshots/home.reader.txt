@@ -1,0 +1,7 @@
+Text “PokeCollect” · heading
+Button “About”
+Button “FXE Fixture Expedition Set · FXE 0% 0 / 15”
+Progress (no name) · 0%
+Button “Dex Challenge 1,025 Pokémon 0% 1 / 1,025”
+Progress (no name) · 0%
+Button “Track something”
