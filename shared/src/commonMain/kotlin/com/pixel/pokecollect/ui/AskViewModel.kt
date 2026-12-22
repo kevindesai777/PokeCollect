@@ -101,7 +101,15 @@ data class AskUiState(
     /** How many cards the last "Mark caught" saved. */
     val marked: Int? = null,
     val failure: AskFailure? = null,
-)
+    /** Asked before the model was here: [input] needs it. The download stays on screen, and the question in the field. */
+    val needsModel: Boolean = false,
+) {
+    /** Android: the model is still coming from Google Play. */
+    val gettingModel: Boolean get() = delivery != DeliveryState.Delivered && modelStatus == ModelStatus.Loading
+
+    /** What was asked or said has something to show: an answer, cards, or why there's neither. */
+    val hasResult: Boolean get() = answer != null || cards != null || failure != null || marked != null
+}
 
 /** A heard name and what the person has made of it so far. */
 private data class Pick(val heard: HeardCard, val card: CardName?, val selected: Boolean)
@@ -122,6 +130,7 @@ private data class Session(
     val cards: CardsFound? = null,
     val marked: Int? = null,
     val failure: AskFailure? = null,
+    val needsModel: Boolean = false,
 )
 
 /**
@@ -181,6 +190,7 @@ class AskViewModel(
                 cards = s.cards?.toUi(collection),
                 marked = s.marked,
                 failure = s.failure,
+                needsModel = s.needsModel,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AskUiState(model.displayName))
 
@@ -274,7 +284,7 @@ class AskViewModel(
     /** Leaving the screen: the microphone goes off and nothing is handled. */
     fun leave() {
         listeningJob?.cancel()
-        session.update { it.copy(listening = null) }
+        session.update { it.copy(listening = null, needsModel = false) }
         storeQuestion.value = StoreQuestion.None
     }
 
@@ -354,8 +364,13 @@ class AskViewModel(
                 val result = if (modelStatus.value != ModelStatus.Ready) QuestionResult.ModelUnavailable else QuestionResult.Failed
                 analytics.track(AnalyticsEvent.QuestionAsked(method, result))
             }
-            val reason = unavailable?.reason ?: e.message ?: e::class.simpleName.orEmpty()
-            session.update { it.copy(failure = AskFailure(input, reason, null)) }
+            if (e is ModelUnavailableException && modelStatus.value == ModelStatus.Loading) {
+                // Still on its way, so nothing failed: an error here would hide the download and its button.
+                session.update { it.copy(needsModel = true) }
+            } else {
+                val reason = unavailable?.reason ?: e.message ?: e::class.simpleName.orEmpty()
+                session.update { it.copy(failure = AskFailure(input, reason, null)) }
+            }
         } finally {
             session.update { it.copy(thinking = false) }
         }

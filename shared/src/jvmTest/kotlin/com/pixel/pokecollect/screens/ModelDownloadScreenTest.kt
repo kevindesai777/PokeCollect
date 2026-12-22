@@ -16,7 +16,10 @@ import androidx.compose.ui.test.performTextInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
+import com.pixel.pokecollect.model.ModelUnavailableException
+import com.pixel.pokecollect.query.RulesOnlyModel
 import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.StoreAnswer
@@ -271,10 +274,25 @@ class FakeDelivery : ModelDelivery {
     override fun request() {}
 }
 
-/** From the Dex Challenge's list, with a question in the field: Ask opens with it, not asked yet. */
+/** Gemma as the app has it on Android: it answers (with the rules, here) once [delivery] has brought it. */
+class LateGemma(private val delivery: ModelDelivery) : LocalModel {
+    private val rules = RulesOnlyModel()
+    override val displayName = "Gemma 3 1B"
+
+    override suspend fun load() {
+        if (delivery.state.value != DeliveryState.Delivered) throw ModelUnavailableException("$displayName isn't on this phone yet.")
+    }
+
+    override suspend fun generateJson(instructions: String, input: String, jsonSchema: String): String {
+        load()
+        return rules.generateJson(instructions, input, jsonSchema)
+    }
+}
+
+/** From the Dex Challenge's list, with a [question] in the field: Ask opens with it, not asked yet. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openAskFromTheList() {
+internal fun ComposeUiTest.openAskFromTheList(question: String = "how many fire cards do I have") {
     waitForText("Bulbasaur")
-    onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
+    onNode(hasSetTextAction()).performTextInput(question)
     onNodeWithText("Ask").performClick()
 }

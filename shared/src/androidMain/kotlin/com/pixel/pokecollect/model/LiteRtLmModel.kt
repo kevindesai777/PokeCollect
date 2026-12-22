@@ -60,7 +60,7 @@ class LiteRtLmModel(
             if (engine != null) return
             val file = withContext(Dispatchers.IO) { modelFile() }
                 ?: throw ModelUnavailableException(
-                    "$displayName isn't on this phone yet: Google Play downloads it when Ask opens." +
+                    "$displayName isn't on this phone yet." +
                         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                             " Development build: adb push $MODEL_FILE /data/local/tmp/llm/$MODEL_FILE"
                         } else {
