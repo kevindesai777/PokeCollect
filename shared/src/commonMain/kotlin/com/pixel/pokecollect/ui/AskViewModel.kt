@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -86,6 +87,8 @@ data class AskUiState(
     val modelName: String,
     /** Android: the model is still on its way from Google Play until this is [DeliveryState.Delivered]. */
     val delivery: DeliveryState = DeliveryState.Checking,
+    /** The download's own button was tapped: the store is being asked, or its question didn't open. */
+    val storeQuestion: StoreQuestion = StoreQuestion.None,
     val modelStatus: ModelStatus = ModelStatus.Loading,
     /** The live transcript while the microphone is on; null when it's off. */
     val listening: String? = null,
@@ -138,6 +141,7 @@ class AskViewModel(
 ) : ViewModel() {
 
     private val modelStatus = MutableStateFlow<ModelStatus>(ModelStatus.Loading)
+    private val storeQuestion = MutableStateFlow(StoreQuestion.None)
     private val session = MutableStateFlow(Session())
     private val planned = MutableStateFlow<PlannedQuery?>(null)
     private var listeningJob: Job? = null
@@ -157,10 +161,17 @@ class AskViewModel(
     }
 
     val uiState: StateFlow<AskUiState> =
-        combine(delivery.state, modelStatus, session, answer, repository.observeCollection()) { delivered, status, s, currentAnswer, collection ->
+        combine(
+            combine(delivery.state, storeQuestion, ::Pair),
+            modelStatus,
+            session,
+            answer,
+            repository.observeCollection(),
+        ) { (delivered, question), status, s, currentAnswer, collection ->
             AskUiState(
                 modelName = model.displayName,
                 delivery = delivered,
+                storeQuestion = question,
                 modelStatus = status,
                 listening = s.listening,
                 recognizerName = speech.displayName,
@@ -175,6 +186,12 @@ class AskViewModel(
 
     init {
         trackDelivery()
+        viewModelScope.launch {
+            // "Didn't open" is about the wait it was tapped in: not a later one, once the download has moved on.
+            delivery.state.distinctUntilChangedBy { it::class }.drop(1).collect {
+                storeQuestion.compareAndSet(StoreQuestion.DidNotOpen, StoreQuestion.None)
+            }
+        }
         viewModelScope.launch {
             delivery.request()
             delivery.state.first { it == DeliveryState.Delivered }
@@ -192,19 +209,31 @@ class AskViewModel(
     /** After a failed download: ask Google Play again. */
     fun retryDownload() = delivery.request()
 
-    /** The download's own button was tapped: "Download on mobile data", or "Continue". */
-    fun downloadConfirmTapped() {
+    /**
+     * The download's own button was tapped: "Download now", or "Continue" ("Try again" when the question didn't open).
+     * False when there's nothing to open: the store is being asked already (a quick second tap), or the download moved on.
+     */
+    fun downloadConfirmTapped(): Boolean {
+        if (storeQuestion.value == StoreQuestion.Asking) return false
         // What's on screen, not where the download has got to since: that's the button they tapped.
         val step = when (uiState.value.delivery) {
             is DeliveryState.WaitingForWifi -> DownloadStep.MobileDataTapped
             DeliveryState.NeedsConfirmation -> DownloadStep.ContinueTapped
-            else -> return
+            else -> return false
         }
+        storeQuestion.value = StoreQuestion.Asking
         analytics.track(AnalyticsEvent.ModelDownload(step))
+        return true
     }
 
     /** What became of the store's dialog after that tap. */
-    fun downloadConfirmed(result: DownloadConfirmation) = analytics.track(AnalyticsEvent.ModelDownload(result.step()))
+    fun downloadConfirmed(result: DownloadConfirmation) {
+        val waiting = delivery.state.value.let { it is DeliveryState.WaitingForWifi || it == DeliveryState.NeedsConfirmation }
+        // While the store was asked again, the download went on by itself (Wi-Fi came back) or failed, which says why.
+        val movedOn = result == DownloadConfirmation.NotShown && !waiting
+        storeQuestion.value = if (result == DownloadConfirmation.NotShown && waiting) StoreQuestion.DidNotOpen else StoreQuestion.None
+        if (!movedOn) analytics.track(AnalyticsEvent.ModelDownload(result.step()))
+    }
 
     /** Typed, tapped (a suggestion) or said: the same words are handled the same way. */
     fun ask(text: String) {
@@ -246,6 +275,7 @@ class AskViewModel(
     fun leave() {
         listeningJob?.cancel()
         session.update { it.copy(listening = null) }
+        storeQuestion.value = StoreQuestion.None
     }
 
     fun microphoneDenied() {

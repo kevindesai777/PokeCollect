@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -84,7 +87,8 @@ fun AskScreen(
     onMarkCaught: () -> Unit,
     onCaughtChange: (pokemonId: Int, caught: Boolean) -> Unit,
     onRetryDownload: () -> Unit,
-    onDownloadConfirmTapped: () -> Unit,
+    /** False when there's nothing to open: see [AskViewModel.downloadConfirmTapped]. */
+    onDownloadConfirmTapped: () -> Boolean,
     onDownloadConfirmed: (DownloadConfirmation) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -99,10 +103,7 @@ fun AskScreen(
     }
     val listen = rememberMicrophonePermission { granted -> if (granted) onStartListening() else onMicrophoneDenied() }
     val openConfirmation = rememberDownloadConfirmation(onDownloadConfirmed)
-    val confirmDownload = {
-        onDownloadConfirmTapped()
-        openConfirmation()
-    }
+    val confirmDownload = { if (onDownloadConfirmTapped()) openConfirmation() }
     LaunchedEffect(listenOnOpen) {
         if (listenOnOpen) {
             listen()
@@ -261,7 +262,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                     Text(state.listening, style = mono)
                 }
             state.thinking -> PokeCollectSpinner("${state.modelName} is thinking…")
-            delivering -> DeliveryStatus(state.delivery, state.modelName, small, onRetryDownload, onConfirmDownload)
+            delivering -> DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, small, onRetryDownload, onConfirmDownload)
             state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
@@ -303,10 +304,32 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
     }
 }
 
+/** The download waits for the person's answer to Google Play's question: [why], and the [button] that opens it. */
+@Composable
+private fun StoreQuestionStatus(
+    question: StoreQuestion,
+    why: String,
+    button: String,
+    otherWay: String,
+    small: TextStyle,
+    onConfirm: () -> Unit,
+) {
+    val didNotOpen = question == StoreQuestion.DidNotOpen
+    // Read out as they change: the button that was tapped goes away, so a screen reader would say nothing.
+    val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, readOut, style = small)
+    if (question == StoreQuestion.Asking) {
+        PokeCollectSpinner("Asking Google Play…", readOut)
+    } else {
+        PokeCollectButton(if (didNotOpen) "Try again" else button, onConfirm, size = ButtonSize.Small)
+    }
+}
+
 /** The model on its way from Google Play: progress, or what the person can do about it. */
 @Composable
 private fun DeliveryStatus(
     delivery: DeliveryState,
+    question: StoreQuestion,
     modelName: String,
     small: TextStyle,
     onRetry: () -> Unit,
@@ -323,14 +346,25 @@ private fun DeliveryStatus(
             }
             Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
         }
-        is DeliveryState.WaitingForWifi -> {
-            Text("$modelName (${mb(delivery.totalBytes)} MB) is waiting for Wi-Fi.", style = small)
-            PokeCollectButton("Download on mobile data", onConfirm, size = ButtonSize.Small)
-        }
-        DeliveryState.NeedsConfirmation -> {
-            Text("Google Play needs to confirm the $modelName download.", style = small)
-            PokeCollectButton("Continue", onConfirm, size = ButtonSize.Small)
-        }
+        // Also on Wi-Fi with a data limit, so it never says there's no Wi-Fi.
+        is DeliveryState.WaitingForWifi -> StoreQuestionStatus(
+            question,
+            why = "Google Play is waiting for Wi-Fi without a data limit to download $modelName" +
+                (if (delivery.totalBytes > 0) " (${mb(delivery.totalBytes)} MB)" else "") +
+                ". Downloading it now may use your mobile data.",
+            button = "Download now",
+            otherWay = "join Wi-Fi without a data limit and it downloads by itself",
+            small,
+            onConfirm,
+        )
+        DeliveryState.NeedsConfirmation -> StoreQuestionStatus(
+            question,
+            why = "Google Play needs to confirm the $modelName download.",
+            button = "Continue",
+            otherWay = "install PokeCollect from Google Play",
+            small,
+            onConfirm,
+        )
         is DeliveryState.Failed -> {
             Text(delivery.reason, style = small)
             PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)

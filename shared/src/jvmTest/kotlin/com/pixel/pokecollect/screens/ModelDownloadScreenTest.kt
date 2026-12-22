@@ -1,9 +1,15 @@
 package com.pixel.pokecollect.screens
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -13,6 +19,7 @@ import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
+import com.pixel.pokecollect.ui.StoreAnswer
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -25,22 +32,17 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class ModelDownloadScreenTest : ScreenTest() {
-    private val downloadState = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
-
-    override val delivery = object : ModelDelivery {
-        override val state = downloadState
-
-        override fun request() {}
-    }
+    override val delivery = FakeDelivery()
+    private val downloadState get() = delivery.state
 
     private val steps get() = analytics.events.filterIsInstance<AnalyticsEvent.ModelDownload>().map { it.step }
 
     @Test
-    fun downloadOnMobileDataReportsTheTap() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
-        waitForText("Download on mobile data")
+    fun downloadNowReportsTheTap() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
+        waitForText(DownloadNow)
         assertAccessible("Ask, waiting for Wi-Fi")
         assertEquals(listOf(DownloadStep.Requested, DownloadStep.WaitingForWifi), steps)
-        onNodeWithText("Download on mobile data").performClick()
+        onNodeWithText(DownloadNow).performClick()
         waitForIdle()
         assertEquals(listOf(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.MobileDataTapped), steps)
     }
@@ -62,13 +64,104 @@ class ModelDownloadScreenTest : ScreenTest() {
         )
         assertEquals(DownloadConfirmation.entries.toSet(), expected.keys)
         expected.forEach { (answer, step) ->
-            openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer) {
-                waitForText("Download on mobile data")
-                onNodeWithText("Download on mobile data").performClick()
+            openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { answer }) {
+                waitForText(DownloadNow)
+                onNodeWithText(DownloadNow).performClick()
                 waitForIdle()
                 assertEquals(listOf(DownloadStep.MobileDataTapped, step), steps.takeLast(2))
             }
         }
+    }
+
+    @Test
+    fun aTapSaysTheStoreIsBeingAsked() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForText("Asking Google Play…")
+        onNodeWithText("Asking Google Play…").assert(readOut)
+        onNodeWithText(DownloadNow).assertDoesNotExist()
+        // Left and opened again: not still asking.
+        onNodeWithContentDescription("Back").performClick()
+        waitForDescription("Say your cards")
+        onNodeWithText("Ask").performClick()
+        waitForText(DownloadNow)
+    }
+
+    /** Both taps in one frame, before the button has gone. */
+    @Test
+    fun aDoubleTapAsksOnce() {
+        var asked = 0
+        openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { asked++; null }) {
+            waitForText(DownloadNow)
+            val tap = onNodeWithText(DownloadNow).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            runOnIdle { repeat(2) { tap() } }
+            waitForText("Asking Google Play…")
+            assertEquals(1, asked)
+            waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.MobileDataTapped)
+        }
+    }
+
+    @Test
+    fun aCopyNotFromPlayIsToldWhereToGetIt() = openAsk(DeliveryState.NeedsConfirmation, answer = { DownloadConfirmation.NotShown }) {
+        waitForText("Continue")
+        onNodeWithText("Continue").performClick()
+        waitForText("Google Play didn't open its question. Try again, or install PokeCollect from Google Play.")
+    }
+
+    @Test
+    fun didNotOpenIsForgottenOnceTheDownloadMovesOn() = openAsk(
+        DeliveryState.WaitingForWifi(totalBytes = 584_417_280),
+        answer = { DownloadConfirmation.NotShown },
+    ) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForText("Try again")
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForTextGone("Try again")
+        downloadState.value = DeliveryState.WaitingForWifi(totalBytes = 584_417_280)
+        waitForText(DownloadNow)
+    }
+
+    @Test
+    fun nothingIsCutShortAtTheLargestText() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), screen = Phone.withText(200)) {
+        waitForText(DownloadNow)
+        assertEquals(emptyList(), cutOffTexts().filter { "ownload" in it || "Google Play" in it })
+    }
+
+    @Test
+    fun aQuestionThatDidNotOpenSaysSoAndCanBeTriedAgain() {
+        val answers = ArrayDeque(listOf(DownloadConfirmation.NotShown, DownloadConfirmation.Accepted))
+        openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { answers.removeFirst() }) {
+            waitForText(DownloadNow)
+            onNodeWithText(DownloadNow).performClick()
+            val didNotOpen = "Google Play didn't open its question. Try again, or join Wi-Fi without a data limit and it downloads by itself."
+            waitForText(didNotOpen)
+            onNodeWithText(didNotOpen).assert(readOut)
+            assertAccessible("Ask, Google Play's question didn't open")
+            onNodeWithText("Try again").performClick()
+            waitForText(DownloadNow)
+            assertEquals(
+                listOf(DownloadStep.MobileDataTapped, DownloadStep.DialogNotShown, DownloadStep.MobileDataTapped, DownloadStep.DialogAccepted),
+                steps.takeLast(4),
+            )
+        }
+    }
+
+    /** Wi-Fi came back while the store was being asked: nothing went wrong, so nothing says it did. */
+    @Test
+    fun aDownloadThatStartsMeanwhileNeedsNoQuestion() = openAsk(
+        DeliveryState.WaitingForWifi(totalBytes = 584_417_280),
+        answer = {
+            downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+            DownloadConfirmation.NotShown
+        },
+    ) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForTextGone(DownloadNow)
+        waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.MobileDataTapped)
+        downloadState.value = DeliveryState.WaitingForWifi(totalBytes = 584_417_280)
+        waitForText(DownloadNow) // the usual card again, not "didn't open"
     }
 
     /** 584 MB takes minutes: Play often finishes it after the app has gone. */
@@ -113,9 +206,9 @@ class ModelDownloadScreenTest : ScreenTest() {
     @Test
     fun aDownloadSeenToTheEndIsReportedOnce() {
         openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
-            waitForText("Download on mobile data")
+            waitForText(DownloadNow)
             downloadState.value = DeliveryState.Downloading(bytes = 1, totalBytes = 584_417_280)
-            waitForTextGone("Download on mobile data")
+            waitForTextGone(DownloadNow)
             downloadState.value = DeliveryState.Delivered
             waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.Delivered)
         }
@@ -141,25 +234,47 @@ class ModelDownloadScreenTest : ScreenTest() {
     /** [afterRestart]: the app was closed and opened again, with what it had saved, instead of a fresh install. */
     private fun openAsk(
         state: DeliveryState,
-        answer: DownloadConfirmation? = null,
+        answer: (() -> DownloadConfirmation?)? = null,
+        screen: TestScreen = Phone,
         afterRestart: Boolean = false,
         shareUsage: Boolean = true,
         test: suspend ComposeUiTest.() -> Unit,
     ) {
         val saved = if (afterRestart) settingsStore.values.toMap() else emptyMap() // runAppTest clears the store
         runAppTest(
+            screen = screen,
             given = {
                 settingsStore.values += saved
                 get<SettingsRepository>().setShareUsage(shareUsage)
                 downloadState.value = state
-                if (answer != null) loadModules(listOf(module { single { answer } }))
+                if (answer != null) loadModules(listOf(module { factory { StoreAnswer(answer()) } }))
                 catchBulbasaur()
             },
         ) {
-            waitForText("Bulbasaur")
-            onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
-            onNodeWithText("Ask").performClick()
+            openAskFromTheList()
             test()
         }
     }
+
+    private companion object {
+        const val DownloadNow = "Download now"
+
+        /** A screen reader says it when it appears or changes. */
+        val readOut = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+    }
+}
+
+/** The model's way to the phone, in a test's hands. */
+class FakeDelivery : ModelDelivery {
+    override val state = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
+
+    override fun request() {}
+}
+
+/** From the Dex Challenge's list, with a question in the field: Ask opens with it, not asked yet. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.openAskFromTheList() {
+    waitForText("Bulbasaur")
+    onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
+    onNodeWithText("Ask").performClick()
 }

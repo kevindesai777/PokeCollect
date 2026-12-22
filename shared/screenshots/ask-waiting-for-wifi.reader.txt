@@ -1,0 +1,12 @@
+Button “Back”
+Text “Ask”
+Text “On-device AI”
+TextField “how many fire cards do I have”
+Button “Speak”
+Button “Ask”
+Button “Which Gen 3 cards am I still missing?”
+Button “How many fire types do I have?”
+Button “Show me the water cards from Gen 1”
+Text “GETTING THE MODEL”
+Text “Google Play is waiting for Wi-Fi without a data limit to download rules only (584 MB). Downloading it now may use your mobile data.”
+Button “Download now”

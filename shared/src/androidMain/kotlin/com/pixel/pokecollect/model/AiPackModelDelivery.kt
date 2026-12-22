@@ -11,10 +11,18 @@ import com.google.android.play.core.aipacks.AiPackState
 import com.google.android.play.core.aipacks.AiPackStateUpdateListener
 import com.google.android.play.core.aipacks.model.AiPackErrorCode
 import com.google.android.play.core.aipacks.model.AiPackStatus
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Gets the Gemma file from Google Play: the on-demand AI pack `gemma_pack` (module :gemma_pack),
@@ -30,7 +38,13 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
     private val _state = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
     override val state: StateFlow<DeliveryState> = _state.asStateFlow()
 
-    private val listener = AiPackStateUpdateListener { pack -> if (pack.name() == PACK) update(pack) }
+    private val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val listener = AiPackStateUpdateListener { pack ->
+        if (pack.name() == PACK) {
+            update(pack)
+            updates.tryEmit(Unit)
+        }
+    }
     private var listening = false
 
     /** The model file, or null while it isn't on the phone. Don't cache it: app updates move the pack. */
@@ -56,10 +70,13 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
     }
 
     /**
-     * Play's dialog: download over mobile data now, or get the app from Play first. False when it didn't open: Play
-     * sends the dialog with a pack state update, and without one there's nothing to show.
+     * Play's dialog: download over mobile data now, or get the app from Play first. Play sends the dialog with a pack
+     * state update, so without one yet this asks Play again and waits a moment. False when it still didn't open, or
+     * the app wasn't [visible] when it could have: it never opens over another app, and Play's dialog keeps for the
+     * next try.
      */
-    fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean = manager.showConfirmationDialog(launcher)
+    suspend fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>, visible: () -> Boolean): Boolean =
+        openDialog(show = { visible() && manager.showConfirmationDialog(launcher) }, askAgain = ::request, updates = updates)
 
     private fun update(pack: AiPackState) {
         val next = deliveryState(pack.status(), pack.errorCode(), pack.bytesDownloaded(), pack.totalBytesToDownload())
@@ -78,6 +95,25 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
         const val TAG = "PokeCollect.Delivery"
         const val PACK = "gemma_pack"
     }
+}
+
+/**
+ * Opens the store's dialog with [show], which is false while there's none to open. Then it asks the store again
+ * ([askAgain]) and tries at each of its [updates], for as long as [patience]: someone is waiting on their tap.
+ */
+internal suspend fun openDialog(
+    show: () -> Boolean,
+    askAgain: () -> Unit,
+    updates: SharedFlow<Unit>,
+    patience: Duration = 5.seconds,
+): Boolean {
+    // Kept apart from the wait's own result: running out of patience just as it opens doesn't close it.
+    var opened = show()
+    if (!opened) {
+        // Listening before asking, so an answer that comes at once isn't missed.
+        withTimeoutOrNull(patience) { updates.onSubscription { askAgain() }.first { show().also { opened = it } } }
+    }
+    return opened
 }
 
 /** Play's pack status, in the app's words. */
