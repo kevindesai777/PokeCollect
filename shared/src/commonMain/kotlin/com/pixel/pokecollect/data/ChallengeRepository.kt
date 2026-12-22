@@ -231,15 +231,15 @@ class ChallengeRepository(
 
     /**
      * Tick in bulk: ticks [versions] in [challengeId] in one transaction, those not ticked already, and keeps them for
-     * [undoBulkTick]. [onWritten] runs once they're written, with how many there were, before challenge_completed is
-     * reported (with `bulk`) if it fills the challenge ([complete] as in [writeTicks]): so bulk_ticked comes first.
+     * [undoBulkTick]. [onWritten] runs once they're written, before challenge_completed is reported (with `bulk`) if it
+     * fills the challenge ([complete] as in [writeTicks]): so bulk_ticked comes first.
      * Returns how many versions it added.
      */
     suspend fun bulkTick(
         challengeId: Long,
         versions: List<CatalogueVersion>,
         complete: (ChallengeEntity, Set<String>) -> Boolean?,
-        onWritten: (added: Int) -> Unit = {},
+        onWritten: () -> Unit = {},
     ): Int = tickLock.withLock {
         var added = emptyList<CatalogueVersion>()
         var record: BulkTickRecord? = null
@@ -250,7 +250,7 @@ class ChallengeRepository(
             if (added.isNotEmpty()) {
                 record = BulkTickRecord(++bulkTicks, challengeId, added.mapTo(HashSet()) { it.id }).also { lastBulkTick.value = it }
             }
-            onWritten(added.size)
+            onWritten()
         }
         if (completed) record?.let { done -> lastBulkTick.update { if (it?.id == done.id) it.copy(completed = true) else it } }
         added.size
@@ -270,7 +270,7 @@ class ChallengeRepository(
         val challenge = dao.get(challengeId)
         if (challenge?.setId != null) {
             analytics.track(
-                AnalyticsEvent.BulkTickUndone(challenge.setId, challenge.level ?: ChallengeLevel.Set, record.versions.size, undidCompletion = record.completed),
+                AnalyticsEvent.BulkTickUndone(challenge.setId, challenge.level ?: ChallengeLevel.Set, undidCompletion = record.completed),
             )
         }
         return record.versions.size

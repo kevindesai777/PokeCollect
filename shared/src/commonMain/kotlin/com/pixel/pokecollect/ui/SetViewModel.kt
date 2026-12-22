@@ -348,7 +348,7 @@ class SetViewModel(
         val setId = ready.setId ?: return
         if (settings.bulkCardNow(challengeId) != BulkCard.New) return
         settings.setBulkCard(challengeId, BulkCard.Offered)
-        analytics.track(AnalyticsEvent.BulkTickOffered(setId, ready.level, ready.ticked, ready.total))
+        analytics.track(AnalyticsEvent.BulkTickOffered(setId, ready.level))
     }
 
     /** The bulk tick card's ×: gone for good on this set, until Start fresh. The ⋯ menu still has it. */
@@ -359,7 +359,7 @@ class SetViewModel(
         val card = settings.bulkCardNow(challengeId)
         if (card == BulkCard.Closed || card == BulkCard.Used) return
         settings.setBulkCard(challengeId, BulkCard.Closed)
-        analytics.track(AnalyticsEvent.BulkTickClosed(setId, ready.level, ready.ticked, ready.total))
+        analytics.track(AnalyticsEvent.BulkTickClosed(setId, ready.level))
     }
 
     /** The Set level's one tick on a card: ticks its own print, or unticks every version (setLevelTick). */

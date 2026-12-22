@@ -94,41 +94,49 @@ class AnalyticsEventTest {
         )
     }
 
-    /** Tick in bulk (Kevin, 2026-12-21): what was offered and chosen, never which cards. */
+    /** Tick in bulk (Kevin, 2026-12-21): that it was offered, opened, used, undone or closed, and on which set. */
     @Test
-    fun aBulkTickSaysWhatWasChosen() {
-        val offered = AnalyticsEvent.BulkTickOffered("me02.5", ChallengeLevel.Master, ticks = 5, total = 613)
+    fun aBulkTickSaysThatItWasUsed() {
+        val offered = AnalyticsEvent.BulkTickOffered("me02.5", ChallengeLevel.Master)
         assertEquals("bulk_tick_offered", offered.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "ticks" to 5, "total" to 613), offered.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "master"), offered.properties)
 
-        val opened = AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "me02.5", ChallengeLevel.Master, ticks = 5, total = 613)
+        val opened = AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "me02.5", ChallengeLevel.Master)
         assertEquals("bulk_tick_opened", opened.name)
-        assertEquals(mapOf("source" to "card", "set_id" to "me02.5", "level" to "master", "ticks" to 5, "total" to 613), opened.properties)
-        assertEquals("menu", AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "me02.5", ChallengeLevel.Set, 0, 295).properties["source"])
+        assertEquals(mapOf("source" to "card", "set_id" to "me02.5", "level" to "master"), opened.properties)
+        assertEquals("menu", AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "me02.5", ChallengeLevel.Set).properties["source"])
 
-        // Counts only: which rows were chosen would say which cards someone has (Team Rocket's one secret rare).
-        val ticked = AnalyticsEvent.BulkTicked(
-            BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, rows = 17, rowsChosen = 12, raritiesChosen = 3, groupsChosen = 2,
-            subsetsChosen = 0, versionRowsChosen = 7, versionsAdded = 553, ticksBefore = 5, total = 613,
-        )
+        val ticked = AnalyticsEvent.BulkTicked(BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, allChosen = false)
         assertEquals("bulk_ticked", ticked.name)
-        assertEquals(
-            mapOf(
-                "source" to "menu", "set_id" to "me02.5", "level" to "master", "rows" to 17, "rows_chosen" to 12, "all_chosen" to false,
-                "rarities_chosen" to 3, "groups_chosen" to 2, "subsets_chosen" to 0, "version_rows_chosen" to 7,
-                "versions_added" to 553, "ticks_before" to 5, "total" to 613,
-            ),
-            ticked.properties,
-        )
-        assertEquals(true, AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, 1, 1, 1, 0, 0, 0, 15, 0, 15).properties["all_chosen"])
+        assertEquals(mapOf("source" to "menu", "set_id" to "me02.5", "level" to "master", "all_chosen" to false), ticked.properties)
 
-        val undone = AnalyticsEvent.BulkTickUndone("me02.5", ChallengeLevel.Master, versionsRemoved = 550, undidCompletion = true)
+        val undone = AnalyticsEvent.BulkTickUndone("me02.5", ChallengeLevel.Master, undidCompletion = true)
         assertEquals("bulk_tick_undone", undone.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "versions_removed" to 550, "undid_completion" to true), undone.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "undid_completion" to true), undone.properties)
 
-        val closed = AnalyticsEvent.BulkTickClosed("me02.5", ChallengeLevel.Set, ticks = 2, total = 295)
+        val closed = AnalyticsEvent.BulkTickClosed("me02.5", ChallengeLevel.Set)
         assertEquals("bulk_tick_closed", closed.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "set", "ticks" to 2, "total" to 295), closed.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "set"), closed.properties)
+    }
+
+    /**
+     * No amounts (Kevin, 2026-12-22): with the set, how many rows were chosen or cards added can name a card (Team
+     * Rocket's one secret rare is Dark Raichu), and so can the set's progress before and after.
+     */
+    @Test
+    fun aBulkTickNeverSaysHowMany() {
+        val events = listOf(
+            AnalyticsEvent.BulkTickOffered("base5", ChallengeLevel.Set),
+            AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "base5", ChallengeLevel.Set),
+            AnalyticsEvent.BulkTicked(BulkTickSource.Card, "base5", ChallengeLevel.Set, allChosen = false),
+            AnalyticsEvent.BulkTickUndone("base5", ChallengeLevel.Set),
+            AnalyticsEvent.BulkTickClosed("base5", ChallengeLevel.Set),
+        )
+        // A yes or no, the set, or a choice from a list: no numbers, and none written out as text ("1-10").
+        val words = setOf("base5", "set", "card")
+        events.forEach { event ->
+            assertEquals(emptyMap(), event.properties.filterValues { it !is Boolean && it !in words }, "${event.name} says more than it may")
+        }
     }
 
     @Test

@@ -1,6 +1,6 @@
 # PokeCollect privacy policy
 
-*Last updated: 21 December 2026*
+*Last updated: 22 December 2026*
 
 PokeCollect is a free app for keeping track of a Pokémon card collection. I'm Kevin Desai, and I
 made it. This policy covers the PokeCollect app for Android, as distributed on Google Play, and
@@ -77,12 +77,10 @@ dashboard.
   which cards or sets), or a backup image server sent them instead, and how the main one failed;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
-- a set was ticked in bulk: that its "Already collecting this set?" card was shown or closed, or
-  the bulk tick screen was opened (from that card or the menu), each with how many of the set's
-  cards were ticked, out of how many; for a bulk tick, how many rows it offered and how many of
-  each kind were chosen (counts only, never which: a set's secret rares can be a single card), how
-  many versions it added, and how many were ticked before; and whether it was undone, how many came
-  off, and whether it had completed the set. With the set code and the level, never which cards;
+- ticking a set in bulk: that a set's "Already collecting this set?" card was shown or closed, that
+  the bulk tick screen was opened (from that card or the menu), and that it was used or undone, with
+  the set code and the level; whether everything still unticked was chosen, and whether that
+  completed the set. Beyond that, never which cards or how many;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was
   needed, and how long the answer took;
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;
