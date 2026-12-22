@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -186,6 +187,12 @@ class AskViewModel(
     init {
         trackDelivery()
         viewModelScope.launch {
+            // "Didn't open" is about the wait it was tapped in: not a later one, once the download has moved on.
+            delivery.state.distinctUntilChangedBy { it::class }.drop(1).collect {
+                storeQuestion.compareAndSet(StoreQuestion.DidNotOpen, StoreQuestion.None)
+            }
+        }
+        viewModelScope.launch {
             delivery.request()
             delivery.state.first { it == DeliveryState.Delivered }
             modelStatus.value = try {
@@ -202,16 +209,21 @@ class AskViewModel(
     /** After a failed download: ask Google Play again. */
     fun retryDownload() = delivery.request()
 
-    /** The download's own button was tapped: "Download now", or "Continue" ("Try again" when the question didn't open). */
-    fun downloadConfirmTapped() {
+    /**
+     * The download's own button was tapped: "Download now", or "Continue" ("Try again" when the question didn't open).
+     * False when there's nothing to open: the store is being asked already (a quick second tap), or the download moved on.
+     */
+    fun downloadConfirmTapped(): Boolean {
+        if (storeQuestion.value == StoreQuestion.Asking) return false
         // What's on screen, not where the download has got to since: that's the button they tapped.
         val step = when (uiState.value.delivery) {
             is DeliveryState.WaitingForWifi -> DownloadStep.MobileDataTapped
             DeliveryState.NeedsConfirmation -> DownloadStep.ContinueTapped
-            else -> return
+            else -> return false
         }
         storeQuestion.value = StoreQuestion.Asking
         analytics.track(AnalyticsEvent.ModelDownload(step))
+        return true
     }
 
     /** What became of the store's dialog after that tap. */

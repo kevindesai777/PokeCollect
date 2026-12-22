@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -84,7 +87,8 @@ fun AskScreen(
     onMarkCaught: () -> Unit,
     onCaughtChange: (pokemonId: Int, caught: Boolean) -> Unit,
     onRetryDownload: () -> Unit,
-    onDownloadConfirmTapped: () -> Unit,
+    /** False when there's nothing to open: see [AskViewModel.downloadConfirmTapped]. */
+    onDownloadConfirmTapped: () -> Boolean,
     onDownloadConfirmed: (DownloadConfirmation) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -99,10 +103,7 @@ fun AskScreen(
     }
     val listen = rememberMicrophonePermission { granted -> if (granted) onStartListening() else onMicrophoneDenied() }
     val openConfirmation = rememberDownloadConfirmation(onDownloadConfirmed)
-    val confirmDownload = {
-        onDownloadConfirmTapped()
-        openConfirmation()
-    }
+    val confirmDownload = { if (onDownloadConfirmTapped()) openConfirmation() }
     LaunchedEffect(listenOnOpen) {
         if (listenOnOpen) {
             listen()
@@ -314,9 +315,11 @@ private fun StoreQuestionStatus(
     onConfirm: () -> Unit,
 ) {
     val didNotOpen = question == StoreQuestion.DidNotOpen
-    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, style = small)
+    // Read out as they change: the button that was tapped goes away, so a screen reader would say nothing.
+    val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, readOut, style = small)
     if (question == StoreQuestion.Asking) {
-        PokeCollectSpinner("Asking Google Play…")
+        PokeCollectSpinner("Asking Google Play…", readOut)
     } else {
         PokeCollectButton(if (didNotOpen) "Try again" else button, onConfirm, size = ButtonSize.Small)
     }
@@ -346,9 +349,11 @@ private fun DeliveryStatus(
         // Also on Wi-Fi with a data limit, so it never says there's no Wi-Fi.
         is DeliveryState.WaitingForWifi -> StoreQuestionStatus(
             question,
-            why = "Google Play is waiting for Wi-Fi without a data limit to download $modelName. Downloading it now may use your mobile data.",
-            button = if (delivery.totalBytes > 0) "Download now (${mb(delivery.totalBytes)} MB)" else "Download now",
-            otherWay = "join Wi-Fi and it downloads by itself",
+            why = "Google Play is waiting for Wi-Fi without a data limit to download $modelName" +
+                (if (delivery.totalBytes > 0) " (${mb(delivery.totalBytes)} MB)" else "") +
+                ". Downloading it now may use your mobile data.",
+            button = "Download now",
+            otherWay = "join Wi-Fi without a data limit and it downloads by itself",
             small,
             onConfirm,
         )

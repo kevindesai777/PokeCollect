@@ -9,7 +9,7 @@ enum class DownloadConfirmation {
     /** Turned down, or closed without an answer. */
     Declined,
 
-    /** The store had no question to show, even when asked again. */
+    /** The store's question didn't open: it had none, even asked again, or the one it had no longer worked. */
     NotShown,
 }
 

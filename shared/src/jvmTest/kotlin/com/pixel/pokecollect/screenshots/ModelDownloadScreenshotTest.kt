@@ -12,6 +12,7 @@ import com.pixel.pokecollect.screens.openAskFromTheList
 import com.pixel.pokecollect.screens.waitForText
 import com.pixel.pokecollect.settings.Appearance
 import com.pixel.pokecollect.ui.DownloadConfirmation
+import com.pixel.pokecollect.ui.StoreAnswer
 import org.koin.dsl.module
 import kotlin.test.Test
 
@@ -21,12 +22,12 @@ class ModelDownloadScreenshotTest : ScreenTest() {
     override val delivery = FakeDelivery()
 
     @Test
-    fun waitingForWifi() = shoot("ask-waiting-for-wifi") { waitForText("Download now (584 MB)") }
+    fun waitingForWifi() = shoot("ask-waiting-for-wifi") { waitForText("Download now") }
 
     @Test
     fun theQuestionDidNotOpen() = shoot("ask-question-did-not-open") {
-        waitForText("Download now (584 MB)")
-        onNodeWithText("Download now (584 MB)").performClick()
+        waitForText("Download now")
+        onNodeWithText("Download now").performClick()
         waitForText("Try again")
     }
 
@@ -36,7 +37,7 @@ class ModelDownloadScreenshotTest : ScreenTest() {
                 appearance = appearance,
                 given = {
                     delivery.state.value = DeliveryState.WaitingForWifi(totalBytes = 584_417_280)
-                    loadModules(listOf(module { single { DownloadConfirmation.NotShown } }))
+                    loadModules(listOf(module { single { StoreAnswer(DownloadConfirmation.NotShown) } }))
                     catchBulbasaur()
                 },
             ) {

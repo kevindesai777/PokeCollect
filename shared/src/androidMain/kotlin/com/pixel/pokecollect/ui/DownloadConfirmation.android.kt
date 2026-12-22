@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pixel.pokecollect.model.AiPackModelDelivery
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -25,8 +27,14 @@ actual fun rememberDownloadConfirmation(onResult: (DownloadConfirmation) -> Unit
     }
     // This screen's: leaving it means the dialog shouldn't open any more.
     val scope = rememberCoroutineScope()
-    return remember(delivery, launcher, scope) {
-        { scope.launch { if (!delivery.confirm(launcher)) currentOnResult(DownloadConfirmation.NotShown) } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return remember(delivery, launcher, scope, lifecycle) {
+        {
+            scope.launch {
+                val opened = delivery.confirm(launcher, visible = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) })
+                if (!opened) currentOnResult(DownloadConfirmation.NotShown)
+            }
+        }
     }
 }
 

@@ -1,9 +1,15 @@
 package com.pixel.pokecollect.screens
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -13,6 +19,7 @@ import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
+import com.pixel.pokecollect.ui.StoreAnswer
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -66,13 +73,59 @@ class ModelDownloadScreenTest : ScreenTest() {
         }
     }
 
-    /** The store is asked for its question: one tap is enough, and a second one can't open it twice. */
     @Test
     fun aTapSaysTheStoreIsBeingAsked() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
         waitForText(DownloadNow)
         onNodeWithText(DownloadNow).performClick()
         waitForText("Asking Google Play…")
+        onNodeWithText("Asking Google Play…").assert(readOut)
         onNodeWithText(DownloadNow).assertDoesNotExist()
+        // Left and opened again: not still asking.
+        onNodeWithContentDescription("Back").performClick()
+        waitForDescription("Say your cards")
+        onNodeWithText("Ask").performClick()
+        waitForText(DownloadNow)
+    }
+
+    /** Both taps in one frame, before the button has gone. */
+    @Test
+    fun aDoubleTapAsksOnce() {
+        var asked = 0
+        openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { asked++; null }) {
+            waitForText(DownloadNow)
+            val tap = onNodeWithText(DownloadNow).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            runOnIdle { repeat(2) { tap() } }
+            waitForText("Asking Google Play…")
+            assertEquals(1, asked)
+            waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.MobileDataTapped)
+        }
+    }
+
+    @Test
+    fun aCopyNotFromPlayIsToldWhereToGetIt() = openAsk(DeliveryState.NeedsConfirmation, answer = { DownloadConfirmation.NotShown }) {
+        waitForText("Continue")
+        onNodeWithText("Continue").performClick()
+        waitForText("Google Play didn't open its question. Try again, or install PokeCollect from Google Play.")
+    }
+
+    @Test
+    fun didNotOpenIsForgottenOnceTheDownloadMovesOn() = openAsk(
+        DeliveryState.WaitingForWifi(totalBytes = 584_417_280),
+        answer = { DownloadConfirmation.NotShown },
+    ) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForText("Try again")
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForTextGone("Try again")
+        downloadState.value = DeliveryState.WaitingForWifi(totalBytes = 584_417_280)
+        waitForText(DownloadNow)
+    }
+
+    @Test
+    fun nothingIsCutShortAtTheLargestText() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), screen = Phone.withText(200)) {
+        waitForText(DownloadNow)
+        assertEquals(emptyList(), cutOffTexts().filter { "ownload" in it || "Google Play" in it })
     }
 
     @Test
@@ -81,7 +134,9 @@ class ModelDownloadScreenTest : ScreenTest() {
         openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { answers.removeFirst() }) {
             waitForText(DownloadNow)
             onNodeWithText(DownloadNow).performClick()
-            waitForText("Google Play didn't open its question. Try again, or join Wi-Fi and it downloads by itself.")
+            val didNotOpen = "Google Play didn't open its question. Try again, or join Wi-Fi without a data limit and it downloads by itself."
+            waitForText(didNotOpen)
+            onNodeWithText(didNotOpen).assert(readOut)
             assertAccessible("Ask, Google Play's question didn't open")
             onNodeWithText("Try again").performClick()
             waitForText(DownloadNow)
@@ -179,18 +234,20 @@ class ModelDownloadScreenTest : ScreenTest() {
     /** [afterRestart]: the app was closed and opened again, with what it had saved, instead of a fresh install. */
     private fun openAsk(
         state: DeliveryState,
-        answer: (() -> DownloadConfirmation)? = null,
+        answer: (() -> DownloadConfirmation?)? = null,
+        screen: TestScreen = Phone,
         afterRestart: Boolean = false,
         shareUsage: Boolean = true,
         test: suspend ComposeUiTest.() -> Unit,
     ) {
         val saved = if (afterRestart) settingsStore.values.toMap() else emptyMap() // runAppTest clears the store
         runAppTest(
+            screen = screen,
             given = {
                 settingsStore.values += saved
                 get<SettingsRepository>().setShareUsage(shareUsage)
                 downloadState.value = state
-                if (answer != null) loadModules(listOf(module { factory { answer() } }))
+                if (answer != null) loadModules(listOf(module { factory { StoreAnswer(answer()) } }))
                 catchBulbasaur()
             },
         ) {
@@ -200,7 +257,10 @@ class ModelDownloadScreenTest : ScreenTest() {
     }
 
     private companion object {
-        const val DownloadNow = "Download now (584 MB)"
+        const val DownloadNow = "Download now"
+
+        /** A screen reader says it when it appears or changes. */
+        val readOut = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
     }
 }
 

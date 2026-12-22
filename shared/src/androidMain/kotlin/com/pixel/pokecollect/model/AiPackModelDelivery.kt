@@ -71,10 +71,12 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
 
     /**
      * Play's dialog: download over mobile data now, or get the app from Play first. Play sends the dialog with a pack
-     * state update, so without one yet this asks Play again and waits a moment. False when it still didn't open.
+     * state update, so without one yet this asks Play again and waits a moment. False when it still didn't open, or
+     * the app wasn't [visible] when it could have: it never opens over another app, and Play's dialog keeps for the
+     * next try.
      */
-    suspend fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean =
-        openDialog(show = { manager.showConfirmationDialog(launcher) }, askAgain = ::request, updates = updates)
+    suspend fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>, visible: () -> Boolean): Boolean =
+        openDialog(show = { visible() && manager.showConfirmationDialog(launcher) }, askAgain = ::request, updates = updates)
 
     private fun update(pack: AiPackState) {
         val next = deliveryState(pack.status(), pack.errorCode(), pack.bytesDownloaded(), pack.totalBytesToDownload())
@@ -105,9 +107,13 @@ internal suspend fun openDialog(
     updates: SharedFlow<Unit>,
     patience: Duration = 5.seconds,
 ): Boolean {
-    if (show()) return true
-    // Listening before asking, so an answer that comes at once isn't missed.
-    return withTimeoutOrNull(patience) { updates.onSubscription { askAgain() }.first { show() } } != null
+    // Kept apart from the wait's own result: running out of patience just as it opens doesn't close it.
+    var opened = show()
+    if (!opened) {
+        // Listening before asking, so an answer that comes at once isn't missed.
+        withTimeoutOrNull(patience) { updates.onSubscription { askAgain() }.first { show().also { opened = it } } }
+    }
+    return opened
 }
 
 /** Play's pack status, in the app's words. */

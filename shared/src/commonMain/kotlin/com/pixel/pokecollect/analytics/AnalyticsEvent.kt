@@ -313,7 +313,7 @@ enum class DownloadStep {
     /** "Continue" was tapped, when the store has to confirm the download. */
     ContinueTapped,
 
-    /** The store's dialog, after either tap: agreed, turned down or closed, or it never opened, even asked again. */
+    /** The store's dialog, after either tap: agreed, turned down or closed, or it didn't open. */
     DialogAccepted,
     DialogDeclined,
     DialogNotShown,
