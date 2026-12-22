@@ -12,7 +12,7 @@
 # (Play's limit is 500 characters). They are Play's release notes and the App Store's What's New.
 # Keys and paths come from fastlane/.env (see .env.example).
 #
-# Order: checks (the backup image servers too), one build number for both stores, tests, both builds, then both uploads, then the
+# Order: checks (the backup image servers too), one build number for both stores, tests (scripts/check.sh), both builds, then both uploads, then the
 # version bump and notes are committed, tagged v<version>-<build> and pushed, then (submit:true) the
 # App Store submission, which first waits for Apple to process the build. A failure before any
 # upload puts the version files back.
@@ -61,9 +61,8 @@ lane :release do |options|
   uploaded = []
   problems = []
   begin
-    unless options[:tests].to_s == "false"
-      run_gradle(":shared:testAndroidHostTest", ":shared:iosSimulatorArm64Test")
-    end
+    # The checks before every merge: the rules and every test, the screenshots included (they were recorded on this Mac).
+    sh(File.join(ROOT, "scripts/check.sh")) unless options[:tests].to_s == "false"
     problems += build_android(strict: upload) if stores.include?(:android)
     build_ios if stores.include?(:ios)
     if upload

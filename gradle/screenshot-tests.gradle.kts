@@ -33,6 +33,9 @@ tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
     systemProperty("roborazzi.record.filePathStrategy", "relativePathFromRoborazziContextOutputDirectory")
     // Half size: a 390 x 844 pt screen at 3 pixels a point is 1170 x 2532, saved at 585 x 1266 (a third the bytes).
     systemProperty("roborazzi.record.resizeScale", "0.5")
+    // A diff is the last run's only: an earlier failure's must not look like this one's (scripts/check.sh lists them).
+    val diffs = layout.projectDirectory.dir("build/outputs/roborazzi").asFile
+    doFirst { diffs.deleteRecursively() }
     if (record) {
         // Recording writes the saved files, which Gradle doesn't know as outputs: always run it, never from the cache.
         outputs.upToDateWhen { false }
