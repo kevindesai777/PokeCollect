@@ -261,7 +261,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                     Text(state.listening, style = mono)
                 }
             state.thinking -> PokeCollectSpinner("${state.modelName} is thinking…")
-            delivering -> DeliveryStatus(state.delivery, state.modelName, small, onRetryDownload, onConfirmDownload)
+            delivering -> DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, small, onRetryDownload, onConfirmDownload)
             state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
@@ -303,10 +303,30 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
     }
 }
 
+/** The download waits for the person's answer to Google Play's question: [why], and the [button] that opens it. */
+@Composable
+private fun StoreQuestionStatus(
+    question: StoreQuestion,
+    why: String,
+    button: String,
+    otherWay: String,
+    small: TextStyle,
+    onConfirm: () -> Unit,
+) {
+    val didNotOpen = question == StoreQuestion.DidNotOpen
+    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, style = small)
+    if (question == StoreQuestion.Asking) {
+        PokeCollectSpinner("Asking Google Play…")
+    } else {
+        PokeCollectButton(if (didNotOpen) "Try again" else button, onConfirm, size = ButtonSize.Small)
+    }
+}
+
 /** The model on its way from Google Play: progress, or what the person can do about it. */
 @Composable
 private fun DeliveryStatus(
     delivery: DeliveryState,
+    question: StoreQuestion,
     modelName: String,
     small: TextStyle,
     onRetry: () -> Unit,
@@ -323,14 +343,23 @@ private fun DeliveryStatus(
             }
             Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
         }
-        is DeliveryState.WaitingForWifi -> {
-            Text("$modelName (${mb(delivery.totalBytes)} MB) is waiting for Wi-Fi.", style = small)
-            PokeCollectButton("Download on mobile data", onConfirm, size = ButtonSize.Small)
-        }
-        DeliveryState.NeedsConfirmation -> {
-            Text("Google Play needs to confirm the $modelName download.", style = small)
-            PokeCollectButton("Continue", onConfirm, size = ButtonSize.Small)
-        }
+        // Also on Wi-Fi with a data limit, so it never says there's no Wi-Fi.
+        is DeliveryState.WaitingForWifi -> StoreQuestionStatus(
+            question,
+            why = "Google Play is waiting for Wi-Fi without a data limit to download $modelName. Downloading it now may use your mobile data.",
+            button = if (delivery.totalBytes > 0) "Download now (${mb(delivery.totalBytes)} MB)" else "Download now",
+            otherWay = "join Wi-Fi and it downloads by itself",
+            small,
+            onConfirm,
+        )
+        DeliveryState.NeedsConfirmation -> StoreQuestionStatus(
+            question,
+            why = "Google Play needs to confirm the $modelName download.",
+            button = "Continue",
+            otherWay = "install PokeCollect from Google Play",
+            small,
+            onConfirm,
+        )
         is DeliveryState.Failed -> {
             Text(delivery.reason, style = small)
             PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)

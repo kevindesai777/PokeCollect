@@ -1,0 +1,12 @@
+Button “Back”
+Text “Ask”
+Text “On-device AI”
+TextField “how many fire cards do I have”
+Button “Speak”
+Button “Ask”
+Button “Which Gen 3 cards am I still missing?”
+Button “How many fire types do I have?”
+Button “Show me the water cards from Gen 1”
+Text “GETTING THE MODEL”
+Text “Google Play didn't open its question. Try again, or join Wi-Fi and it downloads by itself.”
+Button “Try again”

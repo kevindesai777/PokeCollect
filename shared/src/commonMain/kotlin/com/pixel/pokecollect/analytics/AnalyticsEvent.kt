@@ -307,13 +307,13 @@ enum class DownloadStep {
     WaitingForWifi,
     NeedsConfirmation,
 
-    /** "Download on mobile data" was tapped, while waiting for Wi-Fi. */
+    /** "Download now" was tapped, while waiting for Wi-Fi. */
     MobileDataTapped,
 
     /** "Continue" was tapped, when the store has to confirm the download. */
     ContinueTapped,
 
-    /** The store's dialog, after either tap: agreed, turned down or closed, or it never opened. */
+    /** The store's dialog, after either tap: agreed, turned down or closed, or it never opened, even asked again. */
     DialogAccepted,
     DialogDeclined,
     DialogNotShown,
