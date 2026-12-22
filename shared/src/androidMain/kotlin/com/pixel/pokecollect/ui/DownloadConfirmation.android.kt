@@ -16,7 +16,8 @@ actual fun rememberDownloadConfirmation(onResult: (DownloadConfirmation) -> Unit
     val currentOnResult by rememberUpdatedState(onResult)
     // Only reported: the download itself goes on through pack state updates.
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
-        val failedToOpen = result.data?.hasExtra(StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION) == true
+        // androidx's own marker on a dialog it couldn't start. The action, not the extras: reading Play's extras unpacks them.
+        val failedToOpen = result.data?.action == StartIntentSenderForResult.ACTION_INTENT_SENDER_REQUEST
         currentOnResult(downloadConfirmation(result.resultCode, failedToOpen))
     }
     return remember(delivery, launcher) {

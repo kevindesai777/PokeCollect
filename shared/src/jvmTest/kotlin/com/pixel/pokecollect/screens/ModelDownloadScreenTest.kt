@@ -10,13 +10,16 @@ import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.ModelDelivery
+import com.pixel.pokecollect.ui.DownloadConfirmation
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Ask while the model can't download without the person: each button reports its own tap. On the JVM only: the phone's
- * Ask screen opens Google Play's own dialog, which needs the real delivery, and iOS delivers nothing.
+ * Ask while the model can't download without the person: each button reports its own tap, then what became of the
+ * store's dialog. On the JVM only: the phone's Ask screen opens Google Play's own dialog, which needs the real delivery,
+ * and iOS delivers nothing.
  */
 @OptIn(ExperimentalTestApi::class)
 class ModelDownloadScreenTest : ScreenTest() {
@@ -48,9 +51,32 @@ class ModelDownloadScreenTest : ScreenTest() {
         assertEquals(listOf(DownloadStep.Requested, DownloadStep.NeedsConfirmation, DownloadStep.ContinueTapped), steps)
     }
 
-    private fun openAsk(state: DeliveryState, test: suspend ComposeUiTest.() -> Unit) = runAppTest(
+    @Test
+    fun whatBecameOfTheDialogIsReportedAfterTheTap() {
+        val expected = mapOf(
+            DownloadConfirmation.Accepted to DownloadStep.DialogAccepted,
+            DownloadConfirmation.Declined to DownloadStep.DialogDeclined,
+            DownloadConfirmation.NotShown to DownloadStep.DialogNotShown,
+        )
+        assertEquals(DownloadConfirmation.entries.toSet(), expected.keys)
+        expected.forEach { (answer, step) ->
+            openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer) {
+                waitForText("Download on mobile data")
+                onNodeWithText("Download on mobile data").performClick()
+                waitForIdle()
+                assertEquals(listOf(DownloadStep.MobileDataTapped, step), steps.takeLast(2))
+            }
+        }
+    }
+
+    private fun openAsk(
+        state: DeliveryState,
+        answer: DownloadConfirmation? = null,
+        test: suspend ComposeUiTest.() -> Unit,
+    ) = runAppTest(
         given = {
             downloadState.value = state
+            if (answer != null) loadModules(listOf(module { single { answer } }))
             catchBulbasaur()
         },
     ) {
