@@ -312,7 +312,7 @@ abstract class ChallengeIndependenceTest {
         assertEquals(setOf(duo.id, duoReverse.id), ticks(sugimori))
         assertEquals(0, repository.undoBulkTick(set), "an Undo undoes once")
         assertEquals(
-            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master, versionsRemoved = 1)),
+            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master)),
             analytics.events.filterIsInstance<AnalyticsEvent.BulkTickUndone>(),
         )
     }
@@ -353,7 +353,7 @@ abstract class ChallengeIndependenceTest {
         // Undone, then filled by hand: a completion, not a bulk one.
         repository.undoBulkTick(set)
         assertEquals(
-            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master, versionsRemoved = 2, undidCompletion = true)),
+            listOf(AnalyticsEvent.BulkTickUndone("sm12", ChallengeLevel.Master, undidCompletion = true)),
             analytics.events.filterIsInstance<AnalyticsEvent.BulkTickUndone>(),
         )
         analytics.clear()

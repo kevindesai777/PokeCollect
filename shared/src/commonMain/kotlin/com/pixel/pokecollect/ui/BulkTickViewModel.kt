@@ -104,7 +104,7 @@ class BulkTickViewModel(
             val data = Loaded(challenge, set, catalogue.subsets(setId), catalogue.cards(setId))
             // Reported before the rows show, so it always comes before the bulk tick it may lead to.
             val progress = progress(data, challenges.observeTicks(challengeId).first())
-            analytics.track(AnalyticsEvent.BulkTickOpened(source, setId, data.level, progress.ticked, progress.total))
+            analytics.track(AnalyticsEvent.BulkTickOpened(source, setId, data.level, started = progress.ticked > 0))
             loaded.value = data
         }
     }
@@ -152,11 +152,10 @@ class BulkTickViewModel(
         val pieces = pieces(data, ticks)
         val picked = pieces.filter { it.key in chosen.value && !it.done }
         val before = progress(data, ticks)
-        fun countOf(of: (BulkPieceOf) -> Boolean) = picked.count { of(it.of) }
         val complete = { challenge: ChallengeEntity, now: Set<String> ->
             isComplete(data.cards, now, challenge.level ?: ChallengeLevel.Set, challenge.countedOff)
         }
-        return challenges.bulkTick(challengeId, bulkAdds(picked, data.cards, ticks, data.level, data.off), complete) { added ->
+        return challenges.bulkTick(challengeId, bulkAdds(picked, data.cards, ticks, data.level, data.off), complete) {
             // Used, so the set's card goes; one closed with × stays closed.
             if (settings.bulkCardNow(challengeId) != BulkCard.Closed) settings.setBulkCard(challengeId, BulkCard.Used)
             // Before challenge_completed, which the repository reports next if this filled the set.
@@ -166,15 +165,8 @@ class BulkTickViewModel(
                     source = source,
                     setId = setId,
                     level = data.level,
-                    rows = pieces.count { !it.done },
-                    rowsChosen = picked.size,
-                    raritiesChosen = countOf { it is BulkPieceOf.Rarity },
-                    groupsChosen = countOf { it is BulkPieceOf.Group },
-                    subsetsChosen = countOf { it is BulkPieceOf.Subset },
-                    versionRowsChosen = countOf { it is BulkPieceOf.Kind || it == BulkPieceOf.SecondPrints },
-                    versionsAdded = added,
-                    ticksBefore = before.ticked,
-                    total = before.total,
+                    started = before.ticked > 0,
+                    allChosen = picked.size == pieces.count { !it.done },
                 ),
             )
         }

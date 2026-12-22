@@ -69,78 +69,57 @@ sealed interface AnalyticsEvent {
 
     /**
      * Tick in bulk (Kevin, 2026-12-21): a set's screen showed its "Already collecting this set?" card for the first
-     * time (again after Start fresh), with [ticks] ticked of [total]. Against [BulkTickOpened] from `card`: how many
-     * who see it use it.
+     * time (again after Start fresh). Against [BulkTickOpened] from `card`: how many who see it use it.
+     *
+     * **No amounts in any of the bulk tick events** (Kevin, 2026-12-22), because with the set they can name a card: Team
+     * Rocket with one rarity group chosen and one card added is Dark Raichu. That goes for the set's progress too, as
+     * the difference between two events is what the bulk tick added. [started] only says whether anything was ticked.
      */
-    data class BulkTickOffered(val setId: String, val level: ChallengeLevel, val ticks: Int, val total: Int) : AnalyticsEvent {
+    data class BulkTickOffered(val setId: String, val level: ChallengeLevel, val started: Boolean) : AnalyticsEvent {
         override val name = "bulk_tick_offered"
-        override val properties = mapOf("set_id" to setId, "level" to level.value(), "ticks" to ticks, "total" to total)
+        override val properties = mapOf("set_id" to setId, "level" to level.value(), "started" to started)
     }
 
     /**
-     * The bulk tick screen opened, from the set's card or its ⋯ menu ([source]). Against [BulkTicked]: how many open
-     * it and leave without ticking, the design's main risk.
+     * The bulk tick screen opened, from the set's card or its ⋯ menu ([source]), on a set with something ticked or not
+     * ([started]). Against [BulkTicked]: how many open it and leave without ticking, the design's main risk.
      */
-    data class BulkTickOpened(val source: BulkTickSource, val setId: String, val level: ChallengeLevel, val ticks: Int, val total: Int) : AnalyticsEvent {
+    data class BulkTickOpened(val source: BulkTickSource, val setId: String, val level: ChallengeLevel, val started: Boolean) : AnalyticsEvent {
         override val name = "bulk_tick_opened"
-        override val properties = mapOf("source" to source.value(), "set_id" to setId, "level" to level.value(), "ticks" to ticks, "total" to total)
+        override val properties = mapOf("source" to source.value(), "set_id" to setId, "level" to level.value(), "started" to started)
     }
 
     /**
-     * A bulk tick: how much was offered and chosen, in counts only. Which rows were chosen would say which cards a person
-     * has: a set's secret rares can be one card (Team Rocket's Dark Raichu). [rows] offered (not ticked already) and
-     * [rowsChosen], of them the regular rarities, rarity groups, subsets and version kinds ("Versions") chosen;
-     * [versionsAdded] (cards at the Set level), with [ticksBefore] and the challenge's [total]. Its versions are never in
-     * `cards_caught`: one bulk tick would swamp every sum of it.
+     * A bulk tick: where it was opened from, whether anything was ticked before ([started]) and whether every row not
+     * ticked already was chosen ([allChosen]). Never which rows, how many, or how much they added (see
+     * [BulkTickOffered]). Its versions are never in `cards_caught`: one bulk tick would swamp every sum of it.
      */
     data class BulkTicked(
         val source: BulkTickSource,
         val setId: String,
         val level: ChallengeLevel,
-        val rows: Int,
-        val rowsChosen: Int,
-        val raritiesChosen: Int,
-        val groupsChosen: Int,
-        val subsetsChosen: Int,
-        val versionRowsChosen: Int,
-        val versionsAdded: Int,
-        val ticksBefore: Int,
-        val total: Int,
+        val started: Boolean,
+        val allChosen: Boolean,
     ) : AnalyticsEvent {
         override val name = "bulk_ticked"
         override val properties = mapOf(
-            "source" to source.value(),
-            "set_id" to setId,
-            "level" to level.value(),
-            "rows" to rows,
-            "rows_chosen" to rowsChosen,
-            "all_chosen" to (rows > 0 && rowsChosen == rows),
-            "rarities_chosen" to raritiesChosen,
-            "groups_chosen" to groupsChosen,
-            "subsets_chosen" to subsetsChosen,
-            "version_rows_chosen" to versionRowsChosen,
-            "versions_added" to versionsAdded,
-            "ticks_before" to ticksBefore,
-            "total" to total,
+            "source" to source.value(), "set_id" to setId, "level" to level.value(), "started" to started, "all_chosen" to allChosen,
         )
     }
 
     /**
-     * The Undo after a bulk tick: how many of its versions came off (fewer when some were touched by hand since), and
-     * whether the bulk tick had completed the set ([undidCompletion]), so that completion can be taken back out of the
-     * counts.
+     * The Undo after a bulk tick, and whether the bulk tick had completed the set ([undidCompletion]), so that completion
+     * can be taken back out of the counts.
      */
-    data class BulkTickUndone(val setId: String, val level: ChallengeLevel, val versionsRemoved: Int, val undidCompletion: Boolean = false) : AnalyticsEvent {
+    data class BulkTickUndone(val setId: String, val level: ChallengeLevel, val undidCompletion: Boolean = false) : AnalyticsEvent {
         override val name = "bulk_tick_undone"
-        override val properties = mapOf(
-            "set_id" to setId, "level" to level.value(), "versions_removed" to versionsRemoved, "undid_completion" to undidCompletion,
-        )
+        override val properties = mapOf("set_id" to setId, "level" to level.value(), "undid_completion" to undidCompletion)
     }
 
-    /** The set's card closed with ×, for good on that set: with how many [ticks] of [total]. */
-    data class BulkTickClosed(val setId: String, val level: ChallengeLevel, val ticks: Int, val total: Int) : AnalyticsEvent {
+    /** The set's card closed with ×, for good on that set, with something ticked or not ([started]). */
+    data class BulkTickClosed(val setId: String, val level: ChallengeLevel, val started: Boolean) : AnalyticsEvent {
         override val name = "bulk_tick_closed"
-        override val properties = mapOf("set_id" to setId, "level" to level.value(), "ticks" to ticks, "total" to total)
+        override val properties = mapOf("set_id" to setId, "level" to level.value(), "started" to started)
     }
 
     /**
