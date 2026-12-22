@@ -66,6 +66,9 @@ abstract class ScreenTest {
     /** Where the catalogue comes from: the committed test fixture (no private data, no network). */
     protected open val catalogue: CatalogueSource = FixtureCatalogue
 
+    /** Where the model comes from: already there, unless a test is about its download. */
+    protected open val delivery: ModelDelivery = NothingToDeliver
+
     /**
      * Starts Koin, runs [given] (set up the data through the app's own repositories), shows [App] on [screen] in
      * [appearance], then runs [test]. Everything is closed afterwards, whatever happens.
@@ -91,7 +94,7 @@ abstract class ScreenTest {
                     single { catalogueDb }
                     single<SettingsStore> { settingsStore }
                     single<Analytics> { analytics }
-                    single<ModelDelivery> { NothingToDeliver }
+                    single<ModelDelivery> { delivery }
                     single<LocalModel> { RulesOnlyModel() }
                     single<SpeechToText> { SilentSpeech }
                     // Off, as in the benchmark build: the placeholder shows, nothing is fetched.

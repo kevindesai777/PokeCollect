@@ -104,6 +104,12 @@ private data class Pick(val heard: HeardCard, val card: CardName?, val selected:
 
 private data class CardsFound(val resolution: VoiceResolution, val picks: List<Pick>, val input: InputMethod)
 
+internal fun DownloadConfirmation.step(): DownloadStep = when (this) {
+    DownloadConfirmation.Accepted -> DownloadStep.DialogAccepted
+    DownloadConfirmation.Declined -> DownloadStep.DialogDeclined
+    DownloadConfirmation.NotShown -> DownloadStep.DialogNotShown
+}
+
 /** Everything on screen except the answer, which follows the database live. */
 private data class Session(
     val listening: String? = null,
@@ -183,6 +189,20 @@ class AskViewModel(
 
     /** After a failed download: ask Google Play again. */
     fun retryDownload() = delivery.request()
+
+    /** The download's own button was tapped: "Download on mobile data", or "Continue". */
+    fun downloadConfirmTapped() {
+        // What's on screen, not where the download has got to since: that's the button they tapped.
+        val step = when (uiState.value.delivery) {
+            is DeliveryState.WaitingForWifi -> DownloadStep.MobileDataTapped
+            DeliveryState.NeedsConfirmation -> DownloadStep.ContinueTapped
+            else -> return
+        }
+        analytics.track(AnalyticsEvent.ModelDownload(step))
+    }
+
+    /** What became of the store's dialog after that tap. */
+    fun downloadConfirmed(result: DownloadConfirmation) = analytics.track(AnalyticsEvent.ModelDownload(result.step()))
 
     /** Typed, tapped (a suggestion) or said: the same words are handled the same way. */
     fun ask(text: String) {

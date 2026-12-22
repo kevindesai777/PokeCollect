@@ -240,7 +240,10 @@ sealed interface AnalyticsEvent {
         )
     }
 
-    /** Android: the model's way from Google Play, from the first step that needs a download. */
+    /**
+     * Android: the model's way from Google Play, from the first step that needs a download, with the taps that let it
+     * use mobile data and what became of the store's dialog.
+     */
     data class ModelDownload(val step: DownloadStep) : AnalyticsEvent {
         override val name = "model_download"
         override val properties = mapOf("step" to step.value())
@@ -299,7 +302,24 @@ enum class CatchSource { List, Answer, Typed, Voice }
 
 enum class QuestionResult { Answered, NotUnderstood, ModelUnavailable, Failed }
 
-enum class DownloadStep { Requested, WaitingForWifi, NeedsConfirmation, Delivered, Failed }
+enum class DownloadStep {
+    Requested,
+    WaitingForWifi,
+    NeedsConfirmation,
+
+    /** "Download on mobile data" was tapped, while waiting for Wi-Fi. */
+    MobileDataTapped,
+
+    /** "Continue" was tapped, when the store has to confirm the download. */
+    ContinueTapped,
+
+    /** The store's dialog, after either tap: agreed, turned down or closed, or it never opened. */
+    DialogAccepted,
+    DialogDeclined,
+    DialogNotShown,
+    Delivered,
+    Failed,
+}
 
 enum class MenuChoice { RemoveFromHome, Undo, StartFresh }
 
