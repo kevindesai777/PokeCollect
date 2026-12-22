@@ -84,6 +84,8 @@ fun AskScreen(
     onMarkCaught: () -> Unit,
     onCaughtChange: (pokemonId: Int, caught: Boolean) -> Unit,
     onRetryDownload: () -> Unit,
+    onDownloadConfirmTapped: () -> Unit,
+    onDownloadConfirmed: (DownloadConfirmation) -> Unit,
     onBack: () -> Unit,
 ) {
     var question by rememberSaveable { mutableStateOf(initialQuestion) }
@@ -96,7 +98,11 @@ fun AskScreen(
         onAsk(text)
     }
     val listen = rememberMicrophonePermission { granted -> if (granted) onStartListening() else onMicrophoneDenied() }
-    val confirmDownload = rememberDownloadConfirmation()
+    val openConfirmation = rememberDownloadConfirmation(onDownloadConfirmed)
+    val confirmDownload = {
+        onDownloadConfirmTapped()
+        openConfirmation()
+    }
     LaunchedEffect(listenOnOpen) {
         if (listenOnOpen) {
             listen()

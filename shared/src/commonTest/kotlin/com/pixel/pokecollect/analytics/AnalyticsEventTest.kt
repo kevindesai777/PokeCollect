@@ -3,6 +3,8 @@ package com.pixel.pokecollect.analytics
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.images.ImageTrouble
+import com.pixel.pokecollect.ui.DownloadConfirmation
+import com.pixel.pokecollect.ui.step
 import com.posthog.kmp.PostHogEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -242,8 +244,18 @@ class AnalyticsEventTest {
         assertEquals("not_understood", AnalyticsEvent.QuestionAsked(InputMethod.Typed, QuestionResult.NotUnderstood).properties["result"])
         assertEquals("model_unavailable", AnalyticsEvent.QuestionAsked(InputMethod.Voice, QuestionResult.ModelUnavailable).properties["result"])
         assertEquals("waiting_for_wifi", AnalyticsEvent.ModelDownload(DownloadStep.WaitingForWifi).properties["step"])
+        assertEquals("mobile_data_tapped", AnalyticsEvent.ModelDownload(DownloadStep.MobileDataTapped).properties["step"])
+        assertEquals("continue_tapped", AnalyticsEvent.ModelDownload(DownloadStep.ContinueTapped).properties["step"])
         assertEquals("remove_from_home", AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex).properties["action"])
         assertEquals("catch_effects", AnalyticsEvent.SettingChanged(Setting.CatchEffects, "false").properties["setting"])
+    }
+
+    @Test
+    fun theStoresDialogReportsWhatBecameOfIt() {
+        fun step(result: DownloadConfirmation) = AnalyticsEvent.ModelDownload(result.step()).properties["step"]
+        assertEquals("dialog_accepted", step(DownloadConfirmation.Accepted))
+        assertEquals("dialog_declined", step(DownloadConfirmation.Declined))
+        assertEquals("dialog_not_shown", step(DownloadConfirmation.NotShown))
     }
 
     @Test

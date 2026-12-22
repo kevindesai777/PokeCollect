@@ -55,10 +55,11 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
             }
     }
 
-    /** Play's dialog: download over mobile data now, or get the app from Play first. */
-    fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>) {
-        manager.showConfirmationDialog(launcher)
-    }
+    /**
+     * Play's dialog: download over mobile data now, or get the app from Play first. False when it didn't open: Play
+     * sends the dialog with a pack state update, and without one there's nothing to show.
+     */
+    fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean = manager.showConfirmationDialog(launcher)
 
     private fun update(pack: AiPackState) {
         val next = deliveryState(pack.status(), pack.errorCode(), pack.bytesDownloaded(), pack.totalBytesToDownload())

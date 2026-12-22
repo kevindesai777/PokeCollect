@@ -360,6 +360,8 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onMarkCaught = viewModel::markCaught,
                 onCaughtChange = viewModel::setCaught,
                 onRetryDownload = viewModel::retryDownload,
+                onDownloadConfirmTapped = viewModel::downloadConfirmTapped,
+                onDownloadConfirmed = viewModel::downloadConfirmed,
                 onBack = nav::back,
             )
         }
