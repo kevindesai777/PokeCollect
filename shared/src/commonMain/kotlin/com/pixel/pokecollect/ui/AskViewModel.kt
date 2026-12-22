@@ -347,10 +347,11 @@ class AskViewModel(
                 }
                 return@collect
             }
-            settings.modelDownloadPending = true
             if (!requested) {
                 requested = true
                 analytics.track(AnalyticsEvent.ModelDownload(DownloadStep.Requested))
+                // Not while usage stats are off: no request was recorded, so there's no delivery to report later.
+                if (settings.shareUsage.value) settings.modelDownloadPending = true
             }
             val step = when (state) {
                 is DeliveryState.WaitingForWifi -> DownloadStep.WaitingForWifi

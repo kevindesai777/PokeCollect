@@ -71,8 +71,8 @@ class SettingsRepository(private val store: SettingsStore) {
     }
 
     /**
-     * Android: the model's download was asked for and hasn't been reported delivered yet. Kept across launches, because
-     * Google Play often finishes it while the app is closed. Not a setting: only the usage stats read it.
+     * Android: the usage stats have the model's download as asked for, and not as delivered yet. Kept across launches,
+     * because Google Play often finishes it while the app is closed. Not a setting: only the usage stats read it.
      */
     var modelDownloadPending: Boolean
         get() = store.getString(MODEL_DOWNLOAD_PENDING) == true.toString()

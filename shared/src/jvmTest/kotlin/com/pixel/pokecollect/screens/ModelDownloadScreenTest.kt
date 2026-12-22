@@ -11,6 +11,7 @@ import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.ModelDelivery
+import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.dsl.module
@@ -73,16 +74,33 @@ class ModelDownloadScreenTest : ScreenTest() {
     /** 584 MB takes minutes: Play often finishes it after the app has gone. */
     @Test
     fun aDownloadThatFinishedWhileTheAppWasClosedIsReportedOnce() {
-        openAsk(DeliveryState.Downloading(bytes = 100_000_000, totalBytes = 584_417_280)) {
+        val leftAt = mapOf(
+            DeliveryState.Downloading(bytes = 100_000_000, totalBytes = 584_417_280) to listOf(DownloadStep.Requested),
+            DeliveryState.WaitingForWifi(totalBytes = 584_417_280) to listOf(DownloadStep.Requested, DownloadStep.WaitingForWifi),
+        )
+        leftAt.forEach { (state, reported) ->
+            openAsk(state) { waitForSteps(*reported.toTypedArray()) }
+            openAsk(DeliveryState.Delivered, afterRestart = true) {
+                waitForModel()
+                waitForSteps(DownloadStep.Delivered)
+            }
+            openAsk(DeliveryState.Delivered, afterRestart = true) {
+                waitForModel()
+                assertEquals(emptyList(), steps, "reported already")
+            }
+        }
+    }
+
+    /** Off means nothing is recorded: not then, and not once it's on again. */
+    @Test
+    fun aDownloadAskedForWithUsageStatsOffIsNeverReported() {
+        openAsk(DeliveryState.Downloading(bytes = 1, totalBytes = 584_417_280), shareUsage = false) {
+            // The recorder keeps what PostHog would drop: the ViewModel has seen the download.
             waitForSteps(DownloadStep.Requested)
         }
-        openAsk(DeliveryState.Delivered, afterRestart = true) {
+        openAsk(DeliveryState.Delivered, afterRestart = true, shareUsage = true) {
             waitForModel()
-            waitForSteps(DownloadStep.Delivered)
-        }
-        openAsk(DeliveryState.Delivered, afterRestart = true) {
-            waitForModel()
-            assertEquals(emptyList(), steps, "reported already")
+            assertEquals(emptyList(), steps)
         }
     }
 
@@ -125,28 +143,23 @@ class ModelDownloadScreenTest : ScreenTest() {
         state: DeliveryState,
         answer: DownloadConfirmation? = null,
         afterRestart: Boolean = false,
+        shareUsage: Boolean = true,
         test: suspend ComposeUiTest.() -> Unit,
     ) {
-        val saved = if (afterRestart) settingsStore.values.toMap() else emptyMap()
-        openAsk(state, answer, saved, test)
-    }
-
-    private fun openAsk(
-        state: DeliveryState,
-        answer: DownloadConfirmation?,
-        saved: Map<String, String>,
-        test: suspend ComposeUiTest.() -> Unit,
-    ) = runAppTest(
-        given = {
-            settingsStore.values += saved
-            downloadState.value = state
-            if (answer != null) loadModules(listOf(module { single { answer } }))
-            catchBulbasaur()
-        },
-    ) {
-        waitForText("Bulbasaur")
-        onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
-        onNodeWithText("Ask").performClick()
-        test()
+        val saved = if (afterRestart) settingsStore.values.toMap() else emptyMap() // runAppTest clears the store
+        runAppTest(
+            given = {
+                settingsStore.values += saved
+                get<SettingsRepository>().setShareUsage(shareUsage)
+                downloadState.value = state
+                if (answer != null) loadModules(listOf(module { single { answer } }))
+                catchBulbasaur()
+            },
+        ) {
+            waitForText("Bulbasaur")
+            onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
+            onNodeWithText("Ask").performClick()
+            test()
+        }
     }
 }

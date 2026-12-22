@@ -156,9 +156,11 @@ That's the full list. The app has no advertising ID permission.
 
 If you have Android backup turned on for your Google account, Android may include your
 collection database and your settings (light/dark, catch animations, usage stats on or off) in
-that backup, and nothing else from the app: not the usage-stats ID. The same goes for moving to a
-new phone with a device-to-device transfer. Google runs that backup under your backup settings. I
-never see it.
+that backup. Two notes the app keeps for itself go with the settings: whether the AI model is still
+on its way, and whether each set's "Already collecting this set?" card was shown, used or closed.
+Nothing else from the app is in it: not the usage-stats ID. The same goes for moving to a new phone
+with a device-to-device transfer. Google runs that backup under your backup settings. I never see
+it.
 
 ## Deleting your data
 
