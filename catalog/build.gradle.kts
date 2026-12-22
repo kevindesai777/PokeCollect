@@ -11,7 +11,6 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -56,10 +55,8 @@ kotlin {
     }
 }
 
-// The component pages' saved pictures, committed.
-roborazzi {
-    outputDir.set(layout.projectDirectory.dir("screenshots"))
-}
+// The component pages' pictures: jvmTest checks catalog/screenshots/, or saves it with -Pscreenshots=record.
+apply(from = rootProject.file("gradle/screenshot-tests.gradle.kts"))
 
 // CatalogueCoverageTest reads the design system's and the catalogue's sources: a change to either reruns it.
 tasks.named<Test>("jvmTest") {

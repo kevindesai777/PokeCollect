@@ -10,8 +10,8 @@ import io.github.takahirom.roborazzi.captureRoboImage
 
 /**
  * Checks the whole window, menus and dialogs included, against `shared/screenshots/[name].png`, or saves it there when
- * recording (`./gradlew :shared:recordRoborazziJvm`). A picture that differs fails the test and leaves
- * `[name]_compare.png` (saved, diff, new) in `shared/build/outputs/roborazzi/`.
+ * recording (`./gradlew :shared:jvmTest -Pscreenshots=record`; gradle/screenshot-tests.gradle.kts). A picture that
+ * differs fails the test and leaves `[name]_compare.png` (saved, diff, new) in `shared/build/outputs/roborazzi/`.
  *
  * Only on the JVM, recorded and checked on the Mac (no CI, so no font drift between machines). The screens show
  * placeholders: no sprites, no card art (docs/research/testing/strategy.md, L2).

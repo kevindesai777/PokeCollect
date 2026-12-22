@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.Lifecycle
@@ -133,14 +131,11 @@ abstract class ScreenTest {
  */
 @Composable
 private fun Hosted(owner: TestOwner, screen: TestScreen, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
     CompositionLocalProvider(
         LocalViewModelStoreOwner provides owner,
         LocalLifecycleOwner provides owner,
         LocalSpritesShown provides false,
         LocalSetsSystemAppearance provides false,
-        // The text size the person chose; on the phone its own setting would apply otherwise.
-        LocalDensity provides Density(density.density, screen.fontScale),
     ) {
         // The same screen on every platform: on the phone, a box of that size inside its own screen.
         Box(Modifier.requiredSize(screen.width, screen.height)) { content() }

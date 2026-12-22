@@ -25,11 +25,13 @@ import kotlin.test.assertTrue
 
 /**
  * Pictures of the catalogue's component pages, in light and dark: every component's sizes, styles and states side by
- * side, as reviewers see them in the browser (docs/research/testing/strategy.md, L2). Disabled looking like Secondary
- * and the dark-mode rings were found by eye on these pages; a change to any component now shows here.
+ * side, as on the page reviewers open, in a narrower column than a laptop's (docs/research/testing/strategy.md, L2).
+ * Disabled looking like Secondary and the dark-mode rings were found by eye on these pages; a change to any component
+ * now shows here.
  *
- * Re-record with `./gradlew :catalog:recordRoborazziJvm` and look at the changed pictures before committing. The
- * Foundations pages (their tokens show on every component) and the Animations pages (they move) aren't pictured.
+ * Record again with `./gradlew :catalog:jvmTest -Pscreenshots=record` and look at the changed pictures before
+ * committing. The Foundations pages (their tokens show on every component) and the Animations pages (they move) aren't
+ * pictured.
  */
 @OptIn(ExperimentalTestApi::class)
 class ComponentPagesScreenshotTest {

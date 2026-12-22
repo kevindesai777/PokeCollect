@@ -8,7 +8,6 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
-    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -125,11 +124,6 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// The screenshot tests' saved pictures, committed (docs/research/testing/strategy.md, L2).
-roborazzi {
-    outputDir.set(layout.projectDirectory.dir("screenshots"))
-}
-
 // iOS tests read files from the repo: the exported schemas (MigrationTestHelper; Android's gets them
 // as test assets from the Room plugin) and the bundled catalogue. simctl passes SIMCTL_CHILD_-prefixed
 // variables into the simulator.
@@ -137,6 +131,9 @@ roborazzi {
 tasks.named<Test>("jvmTest") {
     inputs.dir(layout.projectDirectory.dir("schemas")).withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// The screenshot tests: jvmTest checks shared/screenshots/, or saves it with -Pscreenshots=record.
+apply(from = rootProject.file("gradle/screenshot-tests.gradle.kts"))
 
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     val folders = mapOf(

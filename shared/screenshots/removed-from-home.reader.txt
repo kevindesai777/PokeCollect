@@ -1,25 +1,14 @@
-Text “Fixture Expedition” · heading
-Button “Show as a binder page”
+Text “PokeCollect” · heading
 Button “Track something”
 Button “About”
 DropdownList “More”
-TextField “Name or number”
 Text “0”
-Text “/ 15 · Set”
+Text “/ 1,025 caught”
 Text “0%”
 Progress (no name) · 0%
-Text “Already collecting this set?”
-Button “Close Tick in bulk”
-Text “Tick what you have in a few taps, then untick what you're missing.”
-Button “Tick in bulk”
-DropdownList “Show All cards”
-DropdownList “Order 1–9”
-Text “Main set · 10”
-Button “Bulbasaur 001/010 · Common”
-Checkbox “Bulbasaur” · off
-Button “Ivysaur 002/010 · Uncommon”
-Checkbox “Ivysaur” · off
-Button “Charmander 003/010 · Common”
-Checkbox “Charmander” · off
-Text “Dex Challenge removed from home. Your progress stays.”
+Text “Start your collection”
+Text “Say a whole stack of cards at once, or add them one by one.”
+Button “Say your cards”
+Button “Add a card by name”
+Text “Fixture Expedition removed from home. Your progress stays.”
 Button “Undo”

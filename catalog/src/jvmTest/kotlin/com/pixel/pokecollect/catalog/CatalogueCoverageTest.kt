@@ -23,7 +23,10 @@ class CatalogueCoverageTest {
     }
 
     private companion object {
-        /** A top-level function with no visibility modifier (public), named like a component. */
-        val PublicComponent = Regex("""^fun (PokeCollect\w+)\(""", RegexOption.MULTILINE)
+        /**
+         * A top-level public function named like a component: at the start of a line, perhaps after `@Composable` or
+         * `public`, perhaps generic. Internal and private ones start with their modifier, so they don't match.
+         */
+        val PublicComponent = Regex("""^(?:@Composable\s+)?(?:public\s+)?fun\s+(?:<[^>]+>\s+)?(PokeCollect\w+)\(""", RegexOption.MULTILINE)
     }
 }

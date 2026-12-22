@@ -18,6 +18,7 @@ import com.pixel.pokecollect.screens.SmallPhone
 import com.pixel.pokecollect.screens.Tablet
 import com.pixel.pokecollect.screens.TestScreen
 import com.pixel.pokecollect.screens.catchBulbasaur
+import com.pixel.pokecollect.screens.challenges
 import com.pixel.pokecollect.screens.openMenuItem
 import com.pixel.pokecollect.screens.trackExpedition
 import com.pixel.pokecollect.screens.waitForDescription
@@ -28,11 +29,12 @@ import kotlin.test.Test
 
 /**
  * Pictures of the app's screens, in light and dark, on the invented catalogue with placeholders for every image
- * (docs/research/testing/strategy.md, L2). Five screens also at other sizes and at the largest text Android offers
- * (L5): light only, since the dark pictures already cover the colours.
+ * (docs/research/testing/strategy.md, L2), and what a screen reader goes through on each. Five screens also at other
+ * sizes and at 200 % text (L5; [TestScreen.withText] says how it's scaled): light only, since the dark pictures
+ * already cover the colours.
  *
- * A picture changes whenever the look does: re-record with `./gradlew :shared:recordRoborazziJvm` and look at the
- * changed pictures in the diff before committing.
+ * A picture changes whenever the look does: record again with `./gradlew :shared:jvmTest -Pscreenshots=record` and
+ * look at the changed pictures in the diff before committing.
  */
 @OptIn(ExperimentalTestApi::class)
 class AppScreenshotTest : ScreenTest() {
@@ -120,14 +122,18 @@ class AppScreenshotTest : ScreenTest() {
         waitForText("Start the Dex Challenge fresh?")
     }
 
-    /** The Undo message over the screen under it: the Undo once covered "Add a card by name" (581d678). */
+    /**
+     * The Undo message over an empty Dex Challenge, after removing a set from home: the Undo once covered "Add a card by
+     * name" there (581d678).
+     */
     @Test
-    fun removedFromHome() = shoot("removed-from-home", given = { trackExpedition(); catchBulbasaur() }) {
-        atHome()
-        onNodeWithText("Dex Challenge").performClick()
-        waitForText("Bulbasaur")
+    fun removedFromHome() = shoot("removed-from-home", given = { challenges().startDexChallenge(); trackExpedition() }) {
+        waitForText(FixtureCatalogue.EXPEDITION_NAME)
+        onNodeWithText(FixtureCatalogue.EXPEDITION_NAME).performClick()
+        waitForDescription("More")
         openMenuItem("Remove from home").performClick()
-        waitForText("Dex Challenge removed from home. Your progress stays.")
+        waitForText("${FixtureCatalogue.EXPEDITION_NAME} removed from home. Your progress stays.")
+        waitForText("Add a card by name") // the screen under it, whose data arrives on Room's threads
     }
 
     /** A set just after a bulk tick: the note, the ticked rows and the Undo message, all at once. */
@@ -185,6 +191,6 @@ class AppScreenshotTest : ScreenTest() {
 
     private companion object {
         /** The other sizes and the largest text, for the screens most people see most. */
-        val Matrix = listOf(SmallPhone, LargePhone, Landscape, Tablet, Phone.withFontScale(2f))
+        val Matrix = listOf(SmallPhone, LargePhone, Landscape, Tablet, Phone.withText(200))
     }
 }

@@ -4,13 +4,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import androidx.compose.ui.unit.Density
 import kotlin.time.Duration
 
-/** Skia's test window, [screen]-sized, at 3 pixels a point like the test phones. */
+/** Skia's test window, [screen]-sized, at [TestScreen.density]: menus and dialogs get the same text size. */
 @OptIn(ExperimentalTestApi::class)
 actual fun runPhoneComposeUiTest(screen: TestScreen, timeout: Duration, block: suspend ComposeUiTest.() -> Unit) {
-    val density = Density(3f, screen.fontScale)
+    val density = screen.density()
     val size = with(density) { Size(screen.width.toPx(), screen.height.toPx()) }
     runSkikoComposeUiTest(size = size, density = density, testTimeout = timeout) { block() }
 }
