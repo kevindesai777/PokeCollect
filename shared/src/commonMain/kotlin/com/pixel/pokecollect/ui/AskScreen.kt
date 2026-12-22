@@ -156,7 +156,7 @@ fun AskScreen(
                 item {
                     Text(answer.summary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
                 }
-                // Before the results: a list can be hundreds of cards long.
+                // Only a count can be answered before the model is here (QuestionCues), so no list follows.
                 if (showDownload) item { downloadCard() }
                 if (answer.planned.query.intent == QueryIntent.LIST) {
                     items(answer.results, key = { it.pokemon.id }) { entry ->
@@ -221,7 +221,7 @@ private fun QuestionField(
     )
 }
 
-/** The one dark block on screen: what was heard, what the model understood, or why it couldn't. */
+/** The dark block under the question: what was heard, what the model understood, or why it couldn't. */
 @Composable
 private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmDownload: () -> Unit) {
     var showRaw by rememberSaveable { mutableStateOf(false) }
@@ -272,14 +272,13 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                 if (state.needsModel) {
                     Text(
                         "Your question needs ${state.modelName} first.",
-                        // Read out: it's the answer to the tap on Ask.
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        readOut, // the answer to the tap on Ask
                         style = small.copy(fontWeight = FontWeight.Bold),
                     )
                 }
                 DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, small, onRetryDownload, onConfirmDownload)
             }
-            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
+            state.modelStatus == ModelStatus.Loading && !state.hasResult -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
                 failure.rawOutput?.takeIf { showRaw }?.let { Text(it, style = mono.copy(fontSize = 13.sp, lineHeight = 18.sp)) }
@@ -312,6 +311,8 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                 }
             }
             state.modelStatus is ModelStatus.Unavailable -> Text(state.modelStatus.reason, style = small)
+            // Never sent by itself: it can be days since they asked.
+            state.needsModel -> Text("${state.modelName} is ready. Ask your question again.", readOut, style = small)
             else -> Text(
                 "Ask a question, or name the cards you got. ${state.modelName} turns it into a query; SQLite answers it.",
                 style = small.copy(color = muted),
@@ -321,6 +322,9 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
 }
 
 private const val GettingTheModel = "GETTING THE MODEL"
+
+/** A screen reader says it when it appears or changes. */
+private val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 
 @Composable
 private fun smallMono(): TextStyle =
@@ -346,9 +350,10 @@ private fun StoreQuestionStatus(
     onConfirm: () -> Unit,
 ) {
     val didNotOpen = question == StoreQuestion.DidNotOpen
-    // Read out as they change: the button that was tapped goes away, so a screen reader would say nothing.
-    val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, readOut, style = small)
+    // Read out from the tap on: the button goes away, so a screen reader would say nothing. Not before, or it would
+    // come up again after every answer that has the download below it.
+    val sinceTheTap = if (question == StoreQuestion.None) Modifier else readOut
+    Text(if (didNotOpen) "Google Play didn't open its download prompt. Try again, or $otherWay." else why, sinceTheTap, style = small)
     if (question == StoreQuestion.Asking) {
         PokeCollectSpinner("Asking Google Play…", readOut)
     } else {

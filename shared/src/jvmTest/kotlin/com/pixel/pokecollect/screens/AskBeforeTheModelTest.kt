@@ -17,6 +17,8 @@ import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.analytics.QuestionResult
 import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.LocalModel
+import com.pixel.pokecollect.ui.DownloadConfirmation
+import com.pixel.pokecollect.ui.StoreAnswer
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +69,7 @@ class AskBeforeTheModelTest : ScreenTest() {
         waitForText("Downloading Gemma 3 1B · 292 of 584 MB")
         onNodeWithText(QuestionFirst).assertExists()
         delivery.state.value = DeliveryState.Delivered
-        waitForTextGone(QuestionFirst)
+        waitForText("Gemma 3 1B is ready. Ask your question again.")
         assertEquals(listOf(QuestionResult.ModelUnavailable), results, "not sent by itself")
         onNodeWithContentDescription("Ask").performClick()
         waitForText("UNDERSTOOD AS")
@@ -81,7 +83,47 @@ class AskBeforeTheModelTest : ScreenTest() {
         onNodeWithContentDescription("Ask").performClick()
         waitForText(QuestionFirst)
         onNodeWithText("No connection.").assertExists()
-        onNodeWithText("Try again").assertExists()
+        val before = delivery.requests
+        onNodeWithText("Try again").performClick()
+        waitForIdle()
+        assertEquals(before + 1, delivery.requests)
+    }
+
+    /** Both kinds of question in one card: the person's, and Google Play's. */
+    @Test
+    fun aPromptThatDoesNotOpenIsNotTheirQuestion() = openAsk(WaitingForWifi, NeedsTheModel, StoreAnswer(DownloadConfirmation.NotShown)) {
+        waitForText("Download now")
+        onNodeWithContentDescription("Ask").performClick()
+        waitForText(QuestionFirst)
+        onNodeWithText("Download now").performClick()
+        waitForText("Google Play didn't open its download prompt. Try again, or join Wi-Fi without a data limit and it downloads by itself.")
+        onNodeWithText(QuestionFirst).assertExists()
+    }
+
+    /** Cards named while waiting: they're matched by spelling, and marking them says so (it once said "Loading…"). */
+    @Test
+    fun cardsMarkedBeforeTheModelAreConfirmed() = openAsk(WaitingForWifi, "pikachu, charizard") {
+        waitForText("Download now")
+        onNodeWithContentDescription("Ask").performClick()
+        waitForText("HEARD")
+        waitForText("Mark 2 caught")
+        assertBelow("Charizard", "Download now")
+        onNodeWithText("Mark 2 caught").performClick()
+        waitForText("2 cards added to your collection.")
+        onNodeWithText("Loading Gemma 3 1B…").assertDoesNotExist()
+        assertBelow("2 cards added to your collection.", "Download now")
+    }
+
+    @Test
+    fun nothingIsCutShortAtTheLargestText() {
+        for (question in listOf(NeedsTheModel, NeedsNoModel)) {
+            openAsk(WaitingForWifi, question, screen = Phone.withText(200)) {
+                waitForText("Download now")
+                onNodeWithContentDescription("Ask").performClick()
+                waitForText(if (question == NeedsTheModel) QuestionFirst else "no model needed")
+                assertEquals(emptyList(), cutOffTexts().filter { "odel" in it || "ownload" in it || "Gemma" in it }, question)
+            }
+        }
     }
 
     /** Only the words decide this one, so it's answered without the model. */
@@ -92,9 +134,7 @@ class AskBeforeTheModelTest : ScreenTest() {
         waitForText("no model needed")
         waitForText("Download now")
         onNodeWithText(QuestionFirst).assertDoesNotExist()
-        val answer = onNodeWithText("no model needed").getBoundsInRoot()
-        val download = onNodeWithText("Download now").getBoundsInRoot()
-        assertTrue(answer.bottom < download.top, "The download isn't below the answer: $answer, $download")
+        assertBelow("no model needed", "Download now")
         assertAccessible("Ask, answered before the model")
         delivery.state.value = DeliveryState.Delivered
         waitForTextGone("Download now")
@@ -103,10 +143,30 @@ class AskBeforeTheModelTest : ScreenTest() {
 
     private val results get() = analytics.events.filterIsInstance<AnalyticsEvent.QuestionAsked>().map { it.result }
 
-    private fun openAsk(state: DeliveryState, question: String, test: suspend ComposeUiTest.() -> Unit) = runAppTest(
+    private fun ComposeUiTest.assertBelow(above: String, below: String) {
+        val top = onNodeWithText(above).getBoundsInRoot()
+        val bottom = onNodeWithText(below).getBoundsInRoot()
+        assertTrue(top.bottom <= bottom.top, "“$below” isn't below “$above”: $bottom, $top")
+    }
+
+    private fun openAsk(
+        state: DeliveryState,
+        question: String,
+        store: StoreAnswer = StoreAnswer(null),
+        screen: TestScreen = Phone,
+        test: suspend ComposeUiTest.() -> Unit,
+    ) = runAppTest(
+        screen = screen,
         given = {
             delivery.state.value = state
-            loadModules(listOf(module { single<LocalModel> { LateGemma(delivery) } }))
+            loadModules(
+                listOf(
+                    module {
+                        single { store }
+                        single<LocalModel> { LateGemma(delivery) }
+                    },
+                ),
+            )
             catchBulbasaur()
         },
     ) {

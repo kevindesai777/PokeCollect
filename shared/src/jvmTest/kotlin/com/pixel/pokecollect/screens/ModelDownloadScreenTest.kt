@@ -108,7 +108,7 @@ class ModelDownloadScreenTest : ScreenTest() {
     fun aCopyNotFromPlayIsToldWhereToGetIt() = openAsk(DeliveryState.NeedsConfirmation, answer = { DownloadConfirmation.NotShown }) {
         waitForText("Continue")
         onNodeWithText("Continue").performClick()
-        waitForText("Google Play didn't open its question. Try again, or install PokeCollect from Google Play.")
+        waitForText("Google Play didn't open its download prompt. Try again, or install PokeCollect from Google Play.")
     }
 
     @Test
@@ -137,10 +137,10 @@ class ModelDownloadScreenTest : ScreenTest() {
         openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { answers.removeFirst() }) {
             waitForText(DownloadNow)
             onNodeWithText(DownloadNow).performClick()
-            val didNotOpen = "Google Play didn't open its question. Try again, or join Wi-Fi without a data limit and it downloads by itself."
+            val didNotOpen = "Google Play didn't open its download prompt. Try again, or join Wi-Fi without a data limit and it downloads by itself."
             waitForText(didNotOpen)
             onNodeWithText(didNotOpen).assert(readOut)
-            assertAccessible("Ask, Google Play's question didn't open")
+            assertAccessible("Ask, Google Play's prompt didn't open")
             onNodeWithText("Try again").performClick()
             waitForText(DownloadNow)
             assertEquals(
@@ -271,7 +271,13 @@ class ModelDownloadScreenTest : ScreenTest() {
 class FakeDelivery : ModelDelivery {
     override val state = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
 
-    override fun request() {}
+    /** How often the store was asked for the model: once when Ask opens, then at each "Try again". */
+    var requests = 0
+        private set
+
+    override fun request() {
+        requests++
+    }
 }
 
 /** Gemma as the app has it on Android: it answers (with the rules, here) once [delivery] has brought it. */
