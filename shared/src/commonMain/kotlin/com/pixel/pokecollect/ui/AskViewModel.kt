@@ -21,6 +21,7 @@ import com.pixel.pokecollect.query.PlannedQuery
 import com.pixel.pokecollect.query.QueryPlanner
 import com.pixel.pokecollect.query.RequestKind
 import com.pixel.pokecollect.query.RequestRouter
+import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.voice.CardMatcher
 import com.pixel.pokecollect.voice.CardName
 import com.pixel.pokecollect.voice.CardResolver
@@ -133,6 +134,7 @@ class AskViewModel(
     private val delivery: ModelDelivery,
     private val speech: SpeechToText,
     private val analytics: Analytics,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val modelStatus = MutableStateFlow<ModelStatus>(ModelStatus.Loading)
@@ -331,18 +333,26 @@ class AskViewModel(
 
     /**
      * Android's model download, from the first step that needs one: a model already on the phone sends
-     * nothing. iOS delivers nothing, so it never sends this.
+     * nothing, unless it arrived while the app was closed, which the next Ask reports. iOS delivers
+     * nothing, so it never sends this.
      */
     private fun trackDelivery() = viewModelScope.launch {
-        var downloading = false
+        var requested = false
         delivery.state.distinctUntilChangedBy { it::class }.collect { state ->
-            if (state == DeliveryState.Checking || (state == DeliveryState.Delivered && !downloading)) return@collect
-            if (!downloading) {
-                downloading = true
+            if (state == DeliveryState.Checking) return@collect
+            if (state == DeliveryState.Delivered) {
+                if (settings.modelDownloadPending) {
+                    settings.modelDownloadPending = false
+                    analytics.track(AnalyticsEvent.ModelDownload(DownloadStep.Delivered))
+                }
+                return@collect
+            }
+            settings.modelDownloadPending = true
+            if (!requested) {
+                requested = true
                 analytics.track(AnalyticsEvent.ModelDownload(DownloadStep.Requested))
             }
             val step = when (state) {
-                DeliveryState.Delivered -> DownloadStep.Delivered
                 is DeliveryState.WaitingForWifi -> DownloadStep.WaitingForWifi
                 DeliveryState.NeedsConfirmation -> DownloadStep.NeedsConfirmation
                 is DeliveryState.Failed -> DownloadStep.Failed

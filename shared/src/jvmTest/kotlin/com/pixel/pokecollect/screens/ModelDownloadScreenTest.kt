@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.screens
 
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -69,12 +70,75 @@ class ModelDownloadScreenTest : ScreenTest() {
         }
     }
 
+    /** 584 MB takes minutes: Play often finishes it after the app has gone. */
+    @Test
+    fun aDownloadThatFinishedWhileTheAppWasClosedIsReportedOnce() {
+        openAsk(DeliveryState.Downloading(bytes = 100_000_000, totalBytes = 584_417_280)) {
+            waitForSteps(DownloadStep.Requested)
+        }
+        openAsk(DeliveryState.Delivered, afterRestart = true) {
+            waitForModel()
+            waitForSteps(DownloadStep.Delivered)
+        }
+        openAsk(DeliveryState.Delivered, afterRestart = true) {
+            waitForModel()
+            assertEquals(emptyList(), steps, "reported already")
+        }
+    }
+
+    @Test
+    fun aModelAlreadyThereReportsNothing() = openAsk(DeliveryState.Delivered) {
+        waitForModel()
+        assertEquals(emptyList(), steps)
+    }
+
+    @Test
+    fun aDownloadSeenToTheEndIsReportedOnce() {
+        openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
+            waitForText("Download on mobile data")
+            downloadState.value = DeliveryState.Downloading(bytes = 1, totalBytes = 584_417_280)
+            waitForTextGone("Download on mobile data")
+            downloadState.value = DeliveryState.Delivered
+            waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.Delivered)
+        }
+        openAsk(DeliveryState.Delivered, afterRestart = true) {
+            waitForModel()
+            assertEquals(emptyList(), steps, "reported already")
+        }
+    }
+
+    /** Waits for exactly these [expected] steps: the ViewModel hears of the download on its own thread. */
+    private fun ComposeUiTest.waitForSteps(vararg expected: DownloadStep) {
+        try {
+            waitUntil(timeoutMillis = 5_000) { steps == expected.toList() }
+        } catch (_: ComposeTimeoutException) {
+            assertEquals(expected.toList(), steps)
+        }
+    }
+
+    /** Waits until the model is loaded, which comes after its delivery was reported, if it was going to be. */
+    private fun ComposeUiTest.waitForModel() =
+        waitUntil(timeoutMillis = 10_000) { screenTexts().any { it.startsWith("Ask a question, or name the cards") } }
+
+    /** [afterRestart]: the app was closed and opened again, with what it had saved, instead of a fresh install. */
     private fun openAsk(
         state: DeliveryState,
         answer: DownloadConfirmation? = null,
+        afterRestart: Boolean = false,
+        test: suspend ComposeUiTest.() -> Unit,
+    ) {
+        val saved = if (afterRestart) settingsStore.values.toMap() else emptyMap()
+        openAsk(state, answer, saved, test)
+    }
+
+    private fun openAsk(
+        state: DeliveryState,
+        answer: DownloadConfirmation?,
+        saved: Map<String, String>,
         test: suspend ComposeUiTest.() -> Unit,
     ) = runAppTest(
         given = {
+            settingsStore.values += saved
             downloadState.value = state
             if (answer != null) loadModules(listOf(module { single { answer } }))
             catchBulbasaur()

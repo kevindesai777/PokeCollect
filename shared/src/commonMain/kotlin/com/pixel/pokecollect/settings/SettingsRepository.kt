@@ -70,6 +70,14 @@ class SettingsRepository(private val store: SettingsStore) {
         _shareUsage.value = on
     }
 
+    /**
+     * Android: the model's download was asked for and hasn't been reported delivered yet. Kept across launches, because
+     * Google Play often finishes it while the app is closed. Not a setting: only the usage stats read it.
+     */
+    var modelDownloadPending: Boolean
+        get() = store.getString(MODEL_DOWNLOAD_PENDING) == true.toString()
+        set(pending) = store.putString(MODEL_DOWNLOAD_PENDING, pending.toString())
+
     // Each challenge's, read once and then kept here: the store has no change listener.
     private val bulkCards = MutableStateFlow<Map<Long, BulkCard>>(emptyMap())
 
@@ -95,6 +103,7 @@ class SettingsRepository(private val store: SettingsStore) {
         const val APPEARANCE = "appearance"
         const val CATCH_EFFECTS = "catch_effects"
         const val SHARE_USAGE = "share_usage"
+        const val MODEL_DOWNLOAD_PENDING = "model_download_pending"
 
         fun bulkCardKey(challengeId: Long) = "bulk_card_$challengeId"
     }
