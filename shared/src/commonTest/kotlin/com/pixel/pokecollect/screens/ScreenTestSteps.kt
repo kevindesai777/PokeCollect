@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlin.test.fail
 
 /**
@@ -19,12 +21,23 @@ import kotlin.test.fail
  */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.waitForText(text: String, timeoutMillis: Long = 10_000) =
-    waitUntil("“$text” on screen", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    waitOrSay("“$text” on screen", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+/** [waitUntil], whose failure lists what was on screen instead: a wait that times out usually went to the wrong screen. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.waitOrSay(what: String, timeoutMillis: Long, condition: () -> Boolean) {
+    try {
+        waitUntil(what, timeoutMillis, condition)
+    } catch (timeout: ComposeTimeoutException) {
+        val shown = runCatching { screenTexts().joinToString(" | ") }.getOrElse { "(couldn't read it: $it)" }
+        throw AssertionError("${timeout.message}\nOn screen: $shown", timeout)
+    }
+}
 
 /** Waits until nothing on screen reads [text]. */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.waitForTextGone(text: String, timeoutMillis: Long = 10_000) =
-    waitUntil("“$text” gone", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    waitOrSay("“$text” gone", timeoutMillis) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 
 /**
  * Waits until [parts] are on screen one after another, as separate pieces of text: the Dex Challenge's "1" then
@@ -32,7 +45,7 @@ fun ComposeUiTest.waitForTextGone(text: String, timeoutMillis: Long = 10_000) =
  */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.waitForTexts(vararg parts: String, timeoutMillis: Long = 10_000) =
-    waitUntil("“${parts.joinToString("")}” on screen", timeoutMillis) {
+    waitOrSay("“${parts.joinToString("")}” on screen", timeoutMillis) {
         screenTexts().windowed(parts.size).any { it == parts.toList() }
     }
 
@@ -51,7 +64,7 @@ fun ComposeUiTest.screenTexts(): List<String> {
 /** Waits until something on screen is described as [description] (an icon button: "More", "Back"). */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.waitForDescription(description: String, timeoutMillis: Long = 10_000) =
-    waitUntil("“$description” on screen", timeoutMillis) {
+    waitOrSay("“$description” on screen", timeoutMillis) {
         onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -104,7 +117,7 @@ fun ComposeUiTest.assertAccessible(where: String) {
     if (problems.isNotEmpty()) fail("$where:\n" + problems.joinToString("\n") { "  - $it" })
 }
 
-/** What a screen reader says for [this]: its description, else its text. */
+/** What a screen reader says for [this]: its description, then its text (both, when it has both). */
 private fun SemanticsNode.spokenName(): String {
     val description = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
     val text = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
@@ -145,4 +158,60 @@ private fun TextLayoutResult.isCutOff(): Boolean {
     if (lineCount > 0 && getLineEnd(lineCount - 1, visibleEnd = true) < length) return true
     val oneLine = layoutInput.maxLines == 1 || !layoutInput.softWrap
     return oneLine && multiParagraph.intrinsics.maxIntrinsicWidth > layoutInput.constraints.maxWidth + 1
+}
+
+/**
+ * What a screen reader goes through on screen now, one stop a line: the role, then the name, then the state
+ * (`Checkbox “Commons” · off`). A change to it reads like a change to a script (docs/research/testing/strategy.md, L3).
+ *
+ * The order is the semantics tree's, which is TalkBack's and VoiceOver's on today's screens (they sort by position and
+ * traversal index). A popup (a menu, a dialog) follows the screen under it, after "— over it —": a screen reader can't
+ * reach the screen under a modal one, which is listed for context.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.screenReaderScript(): List<String> {
+    waitForIdle()
+    val lines = mutableListOf<String>()
+    fun visit(node: SemanticsNode) {
+        node.readerStop()?.let(lines::add)
+        node.children.forEach(::visit)
+    }
+    onAllNodes(isRoot()).fetchSemanticsNodes().forEachIndexed { index, root ->
+        if (index > 0) lines += "— over it —"
+        visit(root)
+    }
+    return lines
+}
+
+/** One line of [screenReaderScript], or null for a node a screen reader passes over. */
+private fun SemanticsNode.readerStop(): String? {
+    if (config.contains(SemanticsProperties.HideFromAccessibility)) return null // nothing in the app uses it today
+    val name = spokenName().replace('\n', ' ')
+    val role = config.getOrNull(SemanticsProperties.Role)
+    val clickable = config.contains(SemanticsActions.OnClick)
+    val toggle = config.getOrNull(SemanticsProperties.ToggleableState)
+    val progress = config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+    val editable = config.contains(SemanticsProperties.EditableText)
+    if (name.isEmpty() && role == null && !clickable && toggle == null && progress == null && !editable) return null
+    val kind = when {
+        role != null -> role.toString()
+        editable -> "TextField"
+        clickable -> "Clickable"
+        progress != null -> "Progress"
+        else -> "Text"
+    }
+    // A state description of its own replaces the toggle's on or off, as TalkBack reads it.
+    val described = config.getOrNull(SemanticsProperties.StateDescription)
+    val states = buildList {
+        if (config.contains(SemanticsProperties.Heading)) add("heading")
+        if (described != null) add(described) else toggle?.let { add(it.name.lowercase()) }
+        config.getOrNull(SemanticsProperties.Selected)?.let { if (it) add("selected") }
+        progress?.let {
+            val span = it.range.endInclusive - it.range.start
+            if (span > 0) add("${((it.current - it.range.start) * 100 / span).roundToInt()}%")
+        }
+        if (config.contains(SemanticsProperties.Disabled)) add("disabled")
+    }
+    val quoted = if (name.isEmpty()) "(no name)" else "“$name”"
+    return (listOf("$kind $quoted") + states).joinToString(" · ")
 }

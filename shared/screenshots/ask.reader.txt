@@ -1,0 +1,8 @@
+Button “Back”
+Text “Ask”
+Text “On-device AI”
+TextField “how many fire cards do I have”
+Button “Speak”
+Button “Ask”
+Button “UNDERSTOOD AS 0 ms intent = count · type = fire · caught = true”
+Text “You have 0 of 81 Fire-type cards”

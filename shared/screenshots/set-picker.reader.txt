@@ -1,0 +1,6 @@
+Button “Back”
+Text “Track a set” · heading
+TextField “Set name or code (POR, 151…)”
+Text “Eras”
+Button “Modern Fixtures 2025–2026 · 3 sets”
+Button “Vintage Fixtures 1999 · 1 set”

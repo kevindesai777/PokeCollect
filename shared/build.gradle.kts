@@ -107,6 +107,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs) // Skia's native library for this Mac
             implementation(libs.kotlinx.coroutines.swing) // Dispatchers.Main, for viewModelScope
+            implementation(libs.roborazzi.composeDesktop) // the screenshot tests
         }
     }
 }
@@ -130,6 +131,9 @@ room {
 tasks.named<Test>("jvmTest") {
     inputs.dir(layout.projectDirectory.dir("schemas")).withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// The screenshot tests: jvmTest checks shared/screenshots/, or saves it with -Pscreenshots=record.
+apply(from = rootProject.file("gradle/screenshot-tests.gradle.kts"))
 
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     val folders = mapOf(

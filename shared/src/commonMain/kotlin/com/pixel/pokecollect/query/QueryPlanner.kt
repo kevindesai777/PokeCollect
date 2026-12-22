@@ -72,8 +72,11 @@ class QueryPlanner internal constructor(
     private val narrower: Narrower,
     private val labels: WireLabels,
     private val prompt: Prompt,
+    /** What times the model, for the Ask screen's "… ms". The screens' tests stop it, so their pictures don't change. */
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
-    constructor(model: LocalModel) : this(model, QuestionCues, WireLabels.HaveMissing, Prompt.Round2)
+    constructor(model: LocalModel, clock: TimeSource = TimeSource.Monotonic) :
+        this(model, QuestionCues, WireLabels.HaveMissing, Prompt.Round2, clock)
 
     /**
      * Lets the model set up for this catalog's questions ahead of time. The warm-up question is the
@@ -94,7 +97,7 @@ class QueryPlanner internal constructor(
             return PlannedQuery(input, parse(raw, options), raw, Duration.ZERO, usedModel = false)
         }
 
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = clock.markNow()
         val raw = model.generateJson(instructions(catalog), input, jsonSchema(options))
         val latency = mark.elapsedNow()
         return PlannedQuery(input, parse(raw, options), raw.trim(), latency, usedModel = true)

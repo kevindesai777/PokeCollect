@@ -1,0 +1,7 @@
+Text “PokeCollect” · heading
+Button “About”
+Text “What do you want to track?”
+Text “Track as many things as you like. You can add another later.”
+Button “Dex Challenge A card of every Pokémon, any card will do. Tick them, or say them.”
+Button “A set Every card of one set, or its master set with every version from packs.”
+Button “An illustrator Every card one artist drew, across every set.”

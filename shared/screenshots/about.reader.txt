@@ -1,0 +1,17 @@
+Button “Back”
+Text “About”
+Text “On-device AI”
+Text “Appearance” · heading
+RadioButton “System”
+RadioButton “Light” · selected
+RadioButton “Dark”
+Text “System follows your phone's setting.”
+Text “Motion” · heading
+Switch “Catch animations An effect for the card's type when you catch it.” · on
+Text “Unofficial fan app” · heading
+Text “PokeCollect is a free, unofficial fan app. It isn't affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. Pokémon and Pokémon character names are trademarks of their owners.”
+Text “Your data” · heading
+Text “Your collection, your questions and your voice stay on this phone: speech is recognized on the device and the model runs on the device. Card pictures are downloaded from TCGdex's image server and kept on the phone.”
+Switch “Share usage stats Anonymous counts, like how often Ask is used, so I can see what to improve. Never your cards, questions or voice.” · on
+Clickable “Open Privacy policy”
+Clickable “Open Terms of use”

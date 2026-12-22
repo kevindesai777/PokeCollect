@@ -134,8 +134,9 @@ fun Catalog(initialPage: Page, initialDark: Boolean?, onPageChange: (Page) -> Un
     }
 }
 
+/** One page's content, without the header and the page list: also what the screenshot tests picture. */
 @Composable
-private fun PageContent(page: Page) {
+internal fun PageContent(page: Page) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         when (page) {
             Page.Colours -> ColorsPage()

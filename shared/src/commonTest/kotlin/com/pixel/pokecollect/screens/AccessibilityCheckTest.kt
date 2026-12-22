@@ -24,14 +24,14 @@ import kotlin.time.Duration.Companion.seconds
 class AccessibilityCheckTest {
 
     @Test
-    fun aTargetWithNoNameFails() = runPhoneComposeUiTest(30.seconds) {
+    fun aTargetWithNoNameFails() = runPhoneComposeUiTest(Phone, 30.seconds) {
         setContent { Box(Modifier.size(48.dp).clickable {}) }
         val failure = assertFailsWith<AssertionError> { assertAccessible("test") }
         assertContains(failure.message.orEmpty(), "with no name")
     }
 
     @Test
-    fun smallTargetsSideBySideFail() = runPhoneComposeUiTest(30.seconds) {
+    fun smallTargetsSideBySideFail() = runPhoneComposeUiTest(Phone, 30.seconds) {
         setContent {
             Row {
                 Box(Modifier.size(32.dp).semantics { contentDescription = "Left" }.clickable {})
@@ -43,13 +43,13 @@ class AccessibilityCheckTest {
     }
 
     @Test
-    fun aSmallTargetWithRoomAroundItAndANamePasses() = runPhoneComposeUiTest(30.seconds) {
+    fun aSmallTargetWithRoomAroundItAndANamePasses() = runPhoneComposeUiTest(Phone, 30.seconds) {
         setContent { Box(Modifier.size(40.dp).semantics { contentDescription = "Alone" }.clickable {}) }
         assertAccessible("test")
     }
 
     @Test
-    fun cutOffTextsFindsTextCutShortAndOnlyThat() = runPhoneComposeUiTest(30.seconds) {
+    fun cutOffTextsFindsTextCutShortAndOnlyThat() = runPhoneComposeUiTest(Phone, 30.seconds) {
         setContent {
             Column {
                 Text("A name much too long for its box", Modifier.width(80.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)

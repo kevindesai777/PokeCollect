@@ -1,0 +1,24 @@
+Text “Fixture Expedition” · heading
+Button “Show as a binder page”
+Button “Track something”
+Button “About”
+DropdownList “More”
+TextField “Name or number”
+Text “5”
+Text “/ 15 · Set”
+Text “33%”
+Progress (no name) · 33%
+Text “Untick any you don't have To see what's left to find, switch All cards to Missing.”
+DropdownList “Show All cards”
+DropdownList “Order 1–9”
+Text “Main set · 10”
+Button “Bulbasaur 001/010 · Common”
+Checkbox “Bulbasaur” · on
+Button “Ivysaur 002/010 · Uncommon”
+Checkbox “Ivysaur” · off
+Button “Charmander 003/010 · Common”
+Checkbox “Charmander” · on
+Button “Charmeleon 004/010 · Uncommon”
+Checkbox “Charmeleon” · off
+Text “Ticked 5 cards”
+Button “Undo”

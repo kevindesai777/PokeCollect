@@ -25,8 +25,11 @@ import com.pixel.pokecollect.images.CardImages
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.model.NothingToDeliver
+import com.pixel.pokecollect.query.QueryPlanner
 import com.pixel.pokecollect.query.RulesOnlyModel
+import com.pixel.pokecollect.settings.Appearance
 import com.pixel.pokecollect.settings.MemorySettingsStore
+import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.settings.SettingsStore
 import com.pixel.pokecollect.ui.LocalSpritesShown
 import com.pixel.pokecollect.ui.theme.LocalSetsSystemAppearance
@@ -39,6 +42,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /**
  * The real app on in-memory databases, for the screens' tests (docs/research/testing/strategy.md, E1). Koin gets the
@@ -63,14 +67,21 @@ abstract class ScreenTest {
     protected open val catalogue: CatalogueSource = FixtureCatalogue
 
     /**
-     * Starts Koin, runs [given] (set up the data through the app's own repositories), shows [App], then runs [test].
-     * Everything is closed afterwards, whatever happens.
+     * Starts Koin, runs [given] (set up the data through the app's own repositories), shows [App] on [screen] in
+     * [appearance], then runs [test]. Everything is closed afterwards, whatever happens.
      */
     protected fun runAppTest(
         timeout: Duration = 60.seconds,
+        screen: TestScreen = Phone,
+        appearance: Appearance = Appearance.Light,
         given: suspend Koin.() -> Unit = {},
         test: suspend ComposeUiTest.(Koin) -> Unit,
     ) {
+        // A fresh install every run, even a second one in the same test: nothing saved but the appearance, chosen in
+        // About as a person would (the test window has no system theme to follow).
+        settingsStore.values.clear()
+        analytics.clear()
+        SettingsRepository(settingsStore).setAppearance(appearance)
         val (appDb, catalogueDb) = openTestDatabases()
         val koin = startKoin {
             allowOverride(true)
@@ -87,17 +98,21 @@ abstract class ScreenTest {
                     single { CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics = get(), now = { 0L }) }
                 },
                 dataModule,
-                // After dataModule: the loader reads the test's catalogue, not the app's bundled one.
-                module { single { CatalogueLoader(get(), catalogue) } },
+                // After dataModule: the loader reads the test's catalogue, not the app's bundled one, and the model's
+                // time on the Ask screen always reads 0 ms (a picture of it is checked pixel for pixel).
+                module {
+                    single { CatalogueLoader(get(), catalogue) }
+                    single { QueryPlanner(get(), clock = TestTimeSource()) }
+                },
                 viewModelModule,
             )
         }.koin
         val owner = TestOwner()
         try {
-            runPhoneComposeUiTest(timeout) {
+            runPhoneComposeUiTest(screen, timeout) {
                 koin.given()
                 analytics.clear() // what the setup reported isn't what the test checks
-                setContent { Hosted(owner) { App() } }
+                setContent { Hosted(owner, screen) { App() } }
                 test(koin)
             }
         } finally {
@@ -115,15 +130,15 @@ abstract class ScreenTest {
  * appearance: there's no window to set.
  */
 @Composable
-private fun Hosted(owner: TestOwner, content: @Composable () -> Unit) {
+private fun Hosted(owner: TestOwner, screen: TestScreen, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalViewModelStoreOwner provides owner,
         LocalLifecycleOwner provides owner,
         LocalSpritesShown provides false,
         LocalSetsSystemAppearance provides false,
     ) {
-        // A phone's screen on every platform: on the phone, a 16e-sized box inside its own screen.
-        Box(Modifier.requiredSize(PhoneWidth, PhoneHeight)) { content() }
+        // The same screen on every platform: on the phone, a box of that size inside its own screen.
+        Box(Modifier.requiredSize(screen.width, screen.height)) { content() }
     }
 }
 

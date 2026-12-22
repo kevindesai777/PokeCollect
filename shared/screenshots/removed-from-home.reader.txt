@@ -1,0 +1,14 @@
+Text “PokeCollect” · heading
+Button “Track something”
+Button “About”
+DropdownList “More”
+Text “0”
+Text “/ 1,025 caught”
+Text “0%”
+Progress (no name) · 0%
+Text “Start your collection”
+Text “Say a whole stack of cards at once, or add them one by one.”
+Button “Say your cards”
+Button “Add a card by name”
+Text “Fixture Expedition removed from home. Your progress stays.”
+Button “Undo”

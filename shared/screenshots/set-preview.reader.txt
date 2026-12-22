@@ -1,0 +1,16 @@
+Button “Back”
+Text “Fixture Expedition” · heading
+TextField “Name or number”
+Text “15 cards”
+DropdownList “Order 1–9”
+Text “Main set · 10”
+Button “Bulbasaur”
+Button “Ivysaur”
+Button “Charmander”
+Button “Charmeleon”
+Button “Squirtle”
+Button “Pikachu”
+Button “Eevee”
+Button “Snorlax ex”
+Button “Field Notes”
+Button “Trail Map”

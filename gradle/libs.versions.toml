@@ -31,6 +31,9 @@ coil = "3.6.3"
 ktor = "3.6.2"
 sqlite = "2.6.2"
 posthog = "1.0.0"
+# Screenshot tests on the desktop JVM target (docs/research/testing/strategy.md, L2): the library only, wired by
+# gradle/screenshot-tests.gradle.kts. Not its Gradle plugin, which hooks every test task of a module.
+roborazzi = "1.82.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -60,6 +63,7 @@ compose-uiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "c
 # The Activity the screens' tests run in on the phone. No version: Jetpack Compose's ui-test, which Compose
 # Multiplatform's brings in, sets it.
 androidx-compose-uiTestManifest = { module = "androidx.compose.ui:ui-test-manifest" }
+roborazzi-composeDesktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }

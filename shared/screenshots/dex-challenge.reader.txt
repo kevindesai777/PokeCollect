@@ -1,0 +1,20 @@
+Text “PokeCollect” · heading
+Button “Track something”
+Button “About”
+DropdownList “More”
+TextField “Find a card or ask”
+Button “Ask”
+Text “1”
+Text “/ 1,025 caught”
+Text “0%”
+Progress (no name) · 0%
+DropdownList “Generation: all All gens”
+DropdownList “Show: all cards All cards”
+DropdownList “Order: number, lowest first 1–9”
+Checkbox “#001 Bulbasaur Gen 1 GRASS POISON” · on
+Checkbox “#002 Ivysaur Gen 1 GRASS POISON” · off
+Checkbox “#003 Venusaur Gen 1 GRASS POISON” · off
+Checkbox “#004 Charmander Gen 1 FIRE” · off
+Checkbox “#005 Charmeleon Gen 1 FIRE” · off
+Checkbox “#006 Charizard Gen 1 FIRE FLYING” · off
+Button “Say your cards”

@@ -1,0 +1,14 @@
+Button “Back”
+Text “Fixture Expedition” · heading
+Text “What do you already have?”
+Text “Choose what you have all or nearly all of. Next, you'll untick the few you're missing.”
+Text “Cards” · heading
+Text “Each card's own print.”
+Checkbox “Commons 5 cards” · off
+Checkbox “Uncommons 3 cards” · off
+Checkbox “Rares 1 card” · off
+Checkbox “Double rares 1 card” · off
+Checkbox “Illustration rares 1 card” · off
+Checkbox “Secret rares 1 card” · off
+Checkbox “Gallery 3 cards” · off
+Button “Choose what you have” · disabled

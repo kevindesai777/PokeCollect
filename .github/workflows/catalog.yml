@@ -13,6 +13,9 @@ on:
     paths:
       - "designsystem/**"
       - "catalog/**"
+      # Its screenshot tests run on the Mac, never here: a new picture or test isn't a new catalogue.
+      - "!catalog/screenshots/**"
+      - "!catalog/src/jvmTest/**"
       - "kotlin-js-store/**"
       - "gradle/**"
       - "gradle.properties"
