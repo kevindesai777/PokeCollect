@@ -20,7 +20,6 @@ import com.pixel.pokecollect.data.bulkPieces
 import com.pixel.pokecollect.data.countedOff
 import com.pixel.pokecollect.data.countsWith
 import com.pixel.pokecollect.data.isComplete
-import com.pixel.pokecollect.data.setProgress
 import com.pixel.pokecollect.data.subsetTitle
 import com.pixel.pokecollect.settings.BulkCard
 import com.pixel.pokecollect.settings.SettingsRepository
@@ -103,8 +102,7 @@ class BulkTickViewModel(
             val set = catalogue.sets().firstOrNull { it.id == setId } ?: return@launch
             val data = Loaded(challenge, set, catalogue.subsets(setId), catalogue.cards(setId))
             // Reported before the rows show, so it always comes before the bulk tick it may lead to.
-            val progress = progress(data, challenges.observeTicks(challengeId).first())
-            analytics.track(AnalyticsEvent.BulkTickOpened(source, setId, data.level, started = progress.ticked > 0))
+            analytics.track(AnalyticsEvent.BulkTickOpened(source, setId, data.level))
             loaded.value = data
         }
     }
@@ -151,7 +149,6 @@ class BulkTickViewModel(
         val ticks = challenges.observeTicks(challengeId).first()
         val pieces = pieces(data, ticks)
         val picked = pieces.filter { it.key in chosen.value && !it.done }
-        val before = progress(data, ticks)
         val complete = { challenge: ChallengeEntity, now: Set<String> ->
             isComplete(data.cards, now, challenge.level ?: ChallengeLevel.Set, challenge.countedOff)
         }
@@ -161,13 +158,7 @@ class BulkTickViewModel(
             // Before challenge_completed, which the repository reports next if this filled the set.
             val setId = data.challenge.setId ?: return@bulkTick
             analytics.track(
-                AnalyticsEvent.BulkTicked(
-                    source = source,
-                    setId = setId,
-                    level = data.level,
-                    started = before.ticked > 0,
-                    allChosen = picked.size == pieces.count { !it.done },
-                ),
+                AnalyticsEvent.BulkTicked(source, setId, data.level, allChosen = picked.isNotEmpty() && picked.size == pieces.count { !it.done }),
             )
         }
     }
@@ -177,8 +168,6 @@ class BulkTickViewModel(
 
     private fun adds(data: Loaded, pieces: List<BulkPiece>, ticks: Set<String>, chosen: Set<String>) =
         bulkAdds(pieces.filter { it.key in chosen && !it.done }, data.cards, ticks, data.level, data.off)
-
-    private fun progress(data: Loaded, ticks: Set<String>) = setProgress(data.cards.flatMap { it.versions }, ticks, data.level, data.off)
 
     private fun label(of: BulkPieceOf, data: Loaded): String = when (of) {
         is BulkPieceOf.Rarity -> rarityRowLabel(of.rarity)

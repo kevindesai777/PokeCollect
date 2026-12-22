@@ -77,11 +77,10 @@ dashboard.
   which cards or sets), or a backup image server sent them instead, and how the main one failed;
 - cards were ticked: how many, whether from the list, from an answer, or typed or spoken in Ask,
   and how many of the names you had to fix first;
-- a set was ticked in bulk: that its "Already collecting this set?" card was shown or closed, that
-  the bulk tick screen was opened (from that card or the menu), that it was used, and whether that
-  was undone; whether anything in the set was ticked before, whether everything still unticked was
-  chosen, and whether it completed the set. With the set code and the level, never which cards or
-  how many;
+- ticking a set in bulk: that a set's "Already collecting this set?" card was shown or closed, that
+  the bulk tick screen was opened (from that card or the menu), and that it was used or undone, with
+  the set code and the level; whether everything still unticked was chosen, and whether that
+  completed the set. Beyond that, never which cards or how many;
 - a question was asked: typed or spoken, whether it was understood, whether the AI model was
   needed, and how long the answer took;
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;

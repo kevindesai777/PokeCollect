@@ -97,26 +97,26 @@ class AnalyticsEventTest {
     /** Tick in bulk (Kevin, 2026-12-21): that it was offered, opened, used, undone or closed, and on which set. */
     @Test
     fun aBulkTickSaysThatItWasUsed() {
-        val offered = AnalyticsEvent.BulkTickOffered("me02.5", ChallengeLevel.Master, started = true)
+        val offered = AnalyticsEvent.BulkTickOffered("me02.5", ChallengeLevel.Master)
         assertEquals("bulk_tick_offered", offered.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "started" to true), offered.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "master"), offered.properties)
 
-        val opened = AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "me02.5", ChallengeLevel.Master, started = true)
+        val opened = AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "me02.5", ChallengeLevel.Master)
         assertEquals("bulk_tick_opened", opened.name)
-        assertEquals(mapOf("source" to "card", "set_id" to "me02.5", "level" to "master", "started" to true), opened.properties)
-        assertEquals("menu", AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "me02.5", ChallengeLevel.Set, started = false).properties["source"])
+        assertEquals(mapOf("source" to "card", "set_id" to "me02.5", "level" to "master"), opened.properties)
+        assertEquals("menu", AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "me02.5", ChallengeLevel.Set).properties["source"])
 
-        val ticked = AnalyticsEvent.BulkTicked(BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, started = true, allChosen = false)
+        val ticked = AnalyticsEvent.BulkTicked(BulkTickSource.Menu, "me02.5", ChallengeLevel.Master, allChosen = false)
         assertEquals("bulk_ticked", ticked.name)
-        assertEquals(mapOf("source" to "menu", "set_id" to "me02.5", "level" to "master", "started" to true, "all_chosen" to false), ticked.properties)
+        assertEquals(mapOf("source" to "menu", "set_id" to "me02.5", "level" to "master", "all_chosen" to false), ticked.properties)
 
         val undone = AnalyticsEvent.BulkTickUndone("me02.5", ChallengeLevel.Master, undidCompletion = true)
         assertEquals("bulk_tick_undone", undone.name)
         assertEquals(mapOf("set_id" to "me02.5", "level" to "master", "undid_completion" to true), undone.properties)
 
-        val closed = AnalyticsEvent.BulkTickClosed("me02.5", ChallengeLevel.Set, started = false)
+        val closed = AnalyticsEvent.BulkTickClosed("me02.5", ChallengeLevel.Set)
         assertEquals("bulk_tick_closed", closed.name)
-        assertEquals(mapOf("set_id" to "me02.5", "level" to "set", "started" to false), closed.properties)
+        assertEquals(mapOf("set_id" to "me02.5", "level" to "set"), closed.properties)
     }
 
     /**
@@ -126,14 +126,16 @@ class AnalyticsEventTest {
     @Test
     fun aBulkTickNeverSaysHowMany() {
         val events = listOf(
-            AnalyticsEvent.BulkTickOffered("base5", ChallengeLevel.Set, started = false),
-            AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "base5", ChallengeLevel.Set, started = false),
-            AnalyticsEvent.BulkTicked(BulkTickSource.Card, "base5", ChallengeLevel.Set, started = false, allChosen = false),
+            AnalyticsEvent.BulkTickOffered("base5", ChallengeLevel.Set),
+            AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "base5", ChallengeLevel.Set),
+            AnalyticsEvent.BulkTicked(BulkTickSource.Card, "base5", ChallengeLevel.Set, allChosen = false),
             AnalyticsEvent.BulkTickUndone("base5", ChallengeLevel.Set),
-            AnalyticsEvent.BulkTickClosed("base5", ChallengeLevel.Set, started = true),
+            AnalyticsEvent.BulkTickClosed("base5", ChallengeLevel.Set),
         )
+        // A yes or no, the set, or a choice from a list: no numbers, and none written out as text ("1-10").
+        val words = setOf("base5", "set", "card")
         events.forEach { event ->
-            assertEquals(emptyMap(), event.properties.filterValues { it is Number }, "${event.name} carries a number")
+            assertEquals(emptyMap(), event.properties.filterValues { it !is Boolean && it !in words }, "${event.name} says more than it may")
         }
     }
 

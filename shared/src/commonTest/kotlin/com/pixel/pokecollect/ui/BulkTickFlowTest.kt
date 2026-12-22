@@ -13,6 +13,7 @@ import com.pixel.pokecollect.data.AppDatabase
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.ChallengeRepository
+import com.pixel.pokecollect.data.raritySwitch
 import com.pixel.pokecollect.settings.BulkCard
 import com.pixel.pokecollect.settings.MemorySettingsStore
 import com.pixel.pokecollect.settings.SettingsRepository
@@ -117,9 +118,9 @@ abstract class BulkTickFlowTest {
             )
             assertEquals(
                 listOf(
-                    AnalyticsEvent.BulkTickOffered("2024sv", ChallengeLevel.Set, started = false),
-                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, started = false),
-                    AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, started = false, allChosen = true),
+                    AnalyticsEvent.BulkTickOffered("2024sv", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "2024sv", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTicked(BulkTickSource.Card, "2024sv", ChallengeLevel.Set, allChosen = true),
                 ),
                 analytics.events.filter { it.name.startsWith("bulk_") },
             )
@@ -201,9 +202,12 @@ abstract class BulkTickFlowTest {
             assertTrue(screen.ready { it.ticked == 15 }.afterBulk)
             assertTrue(screen.ready().bulkStamp != null, "the stamp comes with the ticks")
             assertEquals(
-                AnalyticsEvent.BulkTicked(BulkTickSource.Menu, "2024sv", ChallengeLevel.Set, started = true, allChosen = true),
-                analytics.events.filterIsInstance<AnalyticsEvent.BulkTicked>().single(),
-                "one was ticked by hand before",
+                listOf(
+                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "2024sv", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTicked(BulkTickSource.Menu, "2024sv", ChallengeLevel.Set, allChosen = true),
+                ),
+                analytics.events.filter { it is AnalyticsEvent.BulkTickOpened || it is AnalyticsEvent.BulkTicked },
+                "nothing says one was ticked by hand before",
             )
             screen.leftScreen()
             assertFalse(screen.ready { !it.afterBulk }.afterBulk, "the note goes once the person has left the screen")
@@ -212,7 +216,8 @@ abstract class BulkTickFlowTest {
 
     /**
      * Kevin, 2026-12-22: nothing a bulk tick reports tells its rows apart. Team Rocket has one secret rare, so an event
-     * that says "one card" or "a rarity group" says which card someone has.
+     * that says "one card" or "a rarity group" says which card someone has. Nor after the set's switches change: with
+     * secret rares off, "nothing ticked" would say the same.
      */
     @Test
     fun aBulkTickOfOneCardReportsWhatAnyOtherRowDoes() = runTest(timeout = 60.seconds) {
@@ -228,6 +233,9 @@ abstract class BulkTickFlowTest {
                 var done = false
                 bulk.confirm { done = true }
                 waitUntil { done }
+                challenges.changeLevel(id, ChallengeLevel.Set, setOf(raritySwitch("secret")))
+                BulkTickViewModel(id, BulkTickSource.Menu, catalogue, challenges, settings, analytics).kept().ready()
+                challenges.changeLevel(id, ChallengeLevel.Set, emptySet())
                 assertEquals(adding, challenges.undoBulkTick(id))
                 // Opened again on a set that's empty once more, as after any other row.
                 BulkTickViewModel(id, BulkTickSource.Card, catalogue, challenges, settings, analytics).kept().ready()
@@ -235,7 +243,17 @@ abstract class BulkTickFlowTest {
             }
 
             val darkRaichu = reportsOf("Secret rares", adding = 1)
-            assertEquals(listOf("bulk_tick_opened", "bulk_ticked", "bulk_tick_undone", "bulk_tick_opened"), darkRaichu.map { it.name })
+            assertEquals(
+                listOf(
+                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "base5", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTicked(BulkTickSource.Card, "base5", ChallengeLevel.Set, allChosen = false),
+                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Menu, "base5", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTickUndone("base5", ChallengeLevel.Set),
+                    AnalyticsEvent.BulkTickOpened(BulkTickSource.Card, "base5", ChallengeLevel.Set),
+                ),
+                darkRaichu.filter { it.name.startsWith("bulk_") },
+            )
+            assertEquals(2, darkRaichu.count { it is AnalyticsEvent.ChallengeChanged }, "secret rares off, then on")
             assertEquals(darkRaichu, reportsOf("Holo rares", adding = 17))
             assertEquals(darkRaichu, reportsOf("Commons", adding = 24))
         }
