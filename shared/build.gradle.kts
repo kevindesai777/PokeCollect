@@ -143,6 +143,9 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
     for ((name, folder) in folders) {
         environment(name, folder.asFile.absolutePath)
         environment("SIMCTL_CHILD_$name", folder.asFile.absolutePath)
+        // The folders' files, not just their paths: a catalogue-only change reruns the tests that read it. A file tree,
+        // not inputs.dir: a public clone has no catalogue folder.
+        inputs.files(fileTree(folder)).withPropertyName("folder_$name").withPathSensitivity(PathSensitivity.RELATIVE)
     }
 }
 

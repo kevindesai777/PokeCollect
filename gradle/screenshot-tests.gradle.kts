@@ -3,6 +3,7 @@
 //
 //   ./gradlew :shared:jvmTest :catalog:jvmTest                         check every picture and screen reader script
 //   ./gradlew :shared:jvmTest :catalog:jvmTest -Pscreenshots=record    save them again, after a change you meant
+//   -Pscreenshots=skip    compare nothing (scripts/check.sh --no-screenshots, for a release after a macOS update)
 //
 // The saved files are in the module's screenshots/ folder, committed. A check that fails leaves <name>_compare.png
 // (saved | diff | new) or <name>.reader_actual.txt in the module's build/outputs/roborazzi/.
@@ -15,17 +16,15 @@
 val screenshotMode = providers.gradleProperty("screenshots").orElse("check")
 
 tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
-    val record = when (val mode = screenshotMode.get()) {
-        "check" -> false
-        "record" -> true
-        else -> error("-Pscreenshots=$mode: use check (the default) or record")
-    }
+    val mode = screenshotMode.get()
+    require(mode in setOf("check", "record", "skip")) { "-Pscreenshots=$mode: use check (the default), record or skip" }
+    val record = mode == "record"
     inputs.property("screenshotMode", screenshotMode)
     // Every saved file, pictures and screen reader scripts: a change to one reruns the check.
     inputs.files(fileTree("screenshots")).withPropertyName("savedScreenshots").withPathSensitivity(PathSensitivity.RELATIVE)
     // Relative to the module's folder, where Gradle runs its tests.
     systemProperty("roborazzi.test.record", record)
-    systemProperty("roborazzi.test.verify", !record)
+    systemProperty("roborazzi.test.verify", mode == "check")
     systemProperty("roborazzi.test.compare", false)
     systemProperty("roborazzi.output.dir", "screenshots")
     systemProperty("roborazzi.compare.output.dir", "build/outputs/roborazzi")
