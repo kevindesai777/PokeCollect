@@ -73,13 +73,35 @@ abstract class ScreenTest {
     /** Where the model comes from: already there, unless a test is about its download. */
     protected open val delivery: ModelDelivery = NothingToDeliver
 
+    /** What hears the person: nothing, unless a test is about talking. */
+    protected open val speech: SpeechToText = SilentSpeech
+
     private var appShown by mutableStateOf(true)
+    private var owner = TestOwner()
 
     /** The screens are made again from what they saved, as when the phone turns. The ViewModels stay. */
-    protected fun ComposeUiTest.turnThePhone() {
+    protected fun ComposeUiTest.turnThePhone() = showAgain()
+
+    /** Android ended the app while it was away, and it's opened again: only what the screens saved is left. */
+    protected fun ComposeUiTest.endTheApp() = showAgain { owner.viewModelStore.clear() }
+
+    private fun ComposeUiTest.showAgain(meanwhile: () -> Unit = {}) {
+        leaveTheApp()
         appShown = false
         waitForIdle()
+        runOnUiThread(meanwhile)
         appShown = true
+        comeBack()
+    }
+
+    /** Home, or another app: the screens stay, but nobody sees them. */
+    protected fun ComposeUiTest.leaveTheApp() {
+        runOnUiThread { owner.moveTo(Lifecycle.State.CREATED) }
+        waitForIdle()
+    }
+
+    protected fun ComposeUiTest.comeBack() {
+        runOnUiThread { owner.moveTo(Lifecycle.State.RESUMED) }
         waitForIdle()
     }
 
@@ -110,7 +132,7 @@ abstract class ScreenTest {
                     single<Analytics> { analytics }
                     single<ModelDelivery> { delivery }
                     single<LocalModel> { RulesOnlyModel() }
-                    single<SpeechToText> { SilentSpeech }
+                    single<SpeechToText> { speech }
                     // Off, as in the benchmark build: the placeholder shows, nothing is fetched.
                     single { CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics = get(), now = { 0L }) }
                 },
@@ -124,7 +146,7 @@ abstract class ScreenTest {
                 viewModelModule,
             )
         }.koin
-        val owner = TestOwner()
+        val owner = TestOwner().also { owner = it }
         try {
             runPhoneComposeUiTest(screen, timeout) {
                 koin.given()
@@ -166,6 +188,10 @@ private class TestOwner : ViewModelStoreOwner, LifecycleOwner {
     override val viewModelStore = ViewModelStore()
     private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     override val lifecycle: Lifecycle get() = registry
+
+    fun moveTo(state: Lifecycle.State) {
+        registry.currentState = state
+    }
 
     fun close() {
         registry.currentState = Lifecycle.State.DESTROYED

@@ -75,10 +75,19 @@ class NavRulesTest {
         assertEquals(listOf(Home, DexChallenge), stackOnceDexStarted(listOf(SetChallenge(2), Track, DexChallenge)))
     }
 
+    /** Back from Ask still goes to the Dex Challenge, and from there to home. */
+    @Test
+    fun aFirstCardMarkedInAskGetsHomeUnderTheListToo() {
+        assertEquals(
+            listOf(Home, DexChallenge, Ask(listen = true)),
+            stackOnceDexStarted(listOf(Home, Track, DexChallenge, Ask(listen = true))),
+        )
+    }
+
     @Test
     fun theStackIsLeftAloneWhenTheDexChallengeIsntOnTopOrIsTheFirstScreen() {
-        // Caught by voice: Ask is on top, and Back from it still goes to the Dex Challenge.
-        assertNull(stackOnceDexStarted(listOf(Home, Track, DexChallenge, Ask())))
+        assertNull(stackOnceDexStarted(listOf(Home, DexChallenge, Ask())))
+        assertNull(stackOnceDexStarted(listOf(DexChallenge, Ask())))
         assertNull(stackOnceDexStarted(listOf(DexChallenge)))
         assertNull(stackOnceDexStarted(listOf(DexChallenge, About)))
         assertNull(stackOnceDexStarted(emptyList()))

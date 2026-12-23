@@ -28,6 +28,7 @@ import kotlinx.serialization.json.Json
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -345,16 +346,24 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             // The mic opens Ask listening once, not again after a rotation.
             var listenOnOpen by rememberSaveable { mutableStateOf(key.listen) }
-            // A new question from the list opens on a clean screen. Only once: after a rotation, the answer on screen may
-            // be to this question.
-            var startOver by rememberSaveable { mutableStateOf(key.draft.isNotEmpty()) }
+            // A new question from the list, typed or about to be said, opens on a clean screen. Only once: after a
+            // rotation, the answer on screen may be to this question.
+            var startOver by rememberSaveable { mutableStateOf(key.draft.isNotEmpty() || key.listen) }
             // Until the ViewModel has read the collection again, its state is still the last question's.
             val lastState = remember { state.takeIf { startOver } }
             LaunchedEffect(Unit) {
                 if (startOver) viewModel.startOver(key.draft)
                 startOver = false
             }
-            DisposableEffect(Unit) { onDispose { viewModel.leave() } }
+            // Left when it's off the back stack, not when the screen goes: turning the phone makes it again, and what's
+            // being said or answered goes on. At once, not after the slide: the next Ask can be open by then.
+            val left = backStack.none { it is Ask }
+            DisposableEffect(left) { onDispose { if (backStack.none { it is Ask }) viewModel.leave() } }
+            DisposableEffect(Unit) { onDispose { viewModel.storeQuestionGone() } }
+            LifecycleStartEffect(viewModel) {
+                viewModel.seen()
+                onStopOrDispose { viewModel.unseen() }
+            }
             AskScreen(
                 state = if (state === lastState) state.startedOver(key.draft) else state,
                 listenOnOpen = listenOnOpen,

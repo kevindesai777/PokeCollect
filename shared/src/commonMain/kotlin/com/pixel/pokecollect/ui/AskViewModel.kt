@@ -32,6 +32,7 @@ import com.pixel.pokecollect.voice.VoiceResolution
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 sealed interface ModelStatus {
     data object Loading : ModelStatus
@@ -172,6 +174,10 @@ class AskViewModel(
 
     /** The request on screen. One that was still running at [startOver] isn't, so what it comes to isn't shown. */
     private var current: Any? = null
+
+    /** How many Ask screens can be seen: two for a moment when one is opened again quickly, and none while the app is away. */
+    private var screens = 0
+    private var loading: Job? = null
     private var cardNames: List<CardName>? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -220,17 +226,43 @@ class AskViewModel(
                 storeQuestion.compareAndSet(StoreQuestion.DidNotOpen, StoreQuestion.None)
             }
         }
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             delivery.request()
             delivery.state.first { it == DeliveryState.Delivered }
-            modelStatus.value = try {
-                model.load()
-                // Ready means fast: on Android this creates and primes the conversation the first question uses.
-                prepareForQuestions()
-                ModelStatus.Ready
-            } catch (e: ModelUnavailableException) {
-                ModelStatus.Unavailable(e.message ?: "Model unavailable")
-            }
+            loadModel()
+        }
+    }
+
+    private suspend fun loadModel() {
+        modelStatus.value = try {
+            model.load()
+            // Ready means fast: on Android this creates and primes the conversation the first question uses.
+            prepareForQuestions()
+            ModelStatus.Ready
+        } catch (e: ModelUnavailableException) {
+            ModelStatus.Unavailable(e.message ?: "Model unavailable")
+        }
+    }
+
+    /** The screen is there to be seen: just opened, or back from another app. */
+    fun seen() {
+        screens++
+        // They may be back from turning Apple Intelligence on, as the reason on screen asks.
+        if (modelStatus.value is ModelStatus.Unavailable && loading?.isActive != true) {
+            loading = viewModelScope.launch { loadModel() }
+        }
+    }
+
+    /**
+     * Nobody sees the screen. The microphone doesn't stay on for that, but what was said so far is kept and handled, as if
+     * they'd tapped the stop button. Not right away: while the phone turns, there's no screen for a moment either.
+     */
+    fun unseen() {
+        screens--
+        if (listeningJob?.isActive != true) return
+        viewModelScope.launch {
+            delay(OUT_OF_SIGHT)
+            if (screens == 0) stopListening()
         }
     }
 
@@ -263,6 +295,11 @@ class AskViewModel(
         if (!movedOn) analytics.track(AnalyticsEvent.ModelDownload(result.step()))
     }
 
+    /** The screen that asked the store is gone, and with it the answer. */
+    fun storeQuestionGone() {
+        storeQuestion.compareAndSet(StoreQuestion.Asking, StoreQuestion.None)
+    }
+
     /** Typed, tapped (a suggestion) or said: the same words are handled the same way. */
     fun ask(text: String) {
         val input = text.trim()
@@ -291,6 +328,7 @@ class AskViewModel(
             if (transcript.isBlank()) {
                 session.value = Session(failure = AskFailure("", "Didn't hear anything. Tap the mic and try again.", null))
             } else {
+                listeningJob = null // done talking: from here on it's like a typed one, which leaving doesn't stop
                 handle(transcript, InputMethod.Voice)
             }
         }
@@ -299,7 +337,7 @@ class AskViewModel(
     /** Done talking: what was just said is still recognized, then it's handled like typed input. */
     fun stopListening() = speech.stop()
 
-    /** Leaving the screen: the microphone goes off and nothing is handled. */
+    /** Leaving the screen: the microphone goes off, and what was being said isn't handled. */
     fun leave() {
         listeningJob?.cancel()
         session.update { it.copy(listening = null, needsModel = false) }
@@ -307,9 +345,9 @@ class AskViewModel(
     }
 
     /**
-     * Opened with a new question, the [draft]: the last one and its answer go. If it's still being answered, that goes on
-     * by itself (Gemma can't stop halfway, and gets the next conversation ready when it's done), but nothing of it is
-     * shown.
+     * Opened with a new question, the [draft] (empty when it's about to be said): the last one and its answer go. If it's
+     * still being answered, that goes on by itself (Gemma can't stop halfway, and gets the next conversation ready when
+     * it's done), but nothing of it is shown.
      */
     fun startOver(draft: String) {
         current = null
@@ -318,6 +356,7 @@ class AskViewModel(
     }
 
     fun microphoneDenied() {
+        startOver("")
         session.value = Session(failure = AskFailure("", "PokeCollect needs the microphone to hear you. Allow it in Settings, then try again.", null))
     }
 
@@ -331,10 +370,9 @@ class AskViewModel(
     fun markCaught() {
         val found = session.value.cards ?: return
         val ids = found.picks.filter { it.selected }.mapNotNull { it.card?.id }.distinct()
-        viewModelScope.launch {
-            repository.markCaught(ids)
-            session.update { it.copy(cards = null, marked = ids.size) }
-        }
+        // Right away, so a second tap finds nothing left to mark.
+        session.update { it.copy(cards = null, marked = ids.size) }
+        viewModelScope.launch { repository.markCaught(ids) }
         if (ids.isNotEmpty()) {
             analytics.track(
                 AnalyticsEvent.CardsCaught(
@@ -490,6 +528,9 @@ class AskViewModel(
 
     private companion object {
         const val ALTERNATIVES = 4
+
+        /** Longer than it takes to make the screen again when the phone turns. */
+        val OUT_OF_SIGHT = 1.seconds
     }
 }
 
