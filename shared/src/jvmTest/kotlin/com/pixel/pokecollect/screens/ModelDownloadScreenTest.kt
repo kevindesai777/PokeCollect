@@ -8,11 +8,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
@@ -293,12 +291,4 @@ class LateGemma(private val delivery: ModelDelivery) : LocalModel {
         load()
         return rules.generateJson(instructions, input, jsonSchema)
     }
-}
-
-/** From the Dex Challenge's list, with a [question] in the field: Ask opens with it, not asked yet. */
-@OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openAskFromTheList(question: String = "how many fire cards do I have") {
-    waitForText("Bulbasaur")
-    onNode(hasSetTextAction()).performTextInput(question)
-    onNodeWithText("Ask").performClick()
 }

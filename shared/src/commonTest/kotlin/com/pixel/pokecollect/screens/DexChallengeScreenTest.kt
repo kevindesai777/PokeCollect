@@ -5,9 +5,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.catalogue.CatalogueVersion
@@ -227,4 +229,12 @@ internal suspend fun Koin.catchBulbasaur() {
     val collection = get<CollectionRepository>()
     collection.observeCollection().first() // seeds the dataset
     collection.setCaught(1, true)
+}
+
+/** From the Dex Challenge's list, with a [question] in the field: Ask opens with it, not asked yet. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.openAskFromTheList(question: String = "how many fire cards do I have") {
+    waitForText("Bulbasaur")
+    onNode(hasSetTextAction()).performTextInput(question)
+    onNodeWithText("Ask").performClick()
 }

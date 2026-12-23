@@ -73,8 +73,6 @@ private val Suggestions = listOf(
 @Composable
 fun AskScreen(
     state: AskUiState,
-    /** Text carried over from the Collection screen's search bar; not sent until the person sends it. */
-    initialQuestion: String,
     /** Opened from the mic button: start listening right away. */
     listenOnOpen: Boolean,
     onListenOnOpenHandled: () -> Unit,
@@ -92,9 +90,16 @@ fun AskScreen(
     onDownloadConfirmed: (DownloadConfirmation) -> Unit,
     onBack: () -> Unit,
 ) {
-    var question by rememberSaveable { mutableStateOf(initialQuestion) }
-    // What was said (or last sent) lands in the field, so a misheard word can be fixed and sent again.
-    LaunchedEffect(state.input) { if (state.input.isNotEmpty()) question = state.input }
+    var question by rememberSaveable { mutableStateOf(state.input) }
+    // What was said (or last sent) lands in the field, so a misheard word can be fixed and sent again. Only when it's
+    // new: opening the screen again, or turning the phone, must not put it over what was typed since.
+    var landed by rememberSaveable { mutableStateOf(state.input) }
+    LaunchedEffect(state.input) {
+        if (state.input != landed) {
+            landed = state.input
+            if (state.input.isNotEmpty()) question = state.input
+        }
+    }
     val focus = LocalFocusManager.current
     val submit = { text: String ->
         question = text

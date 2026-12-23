@@ -345,10 +345,18 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             // The mic opens Ask listening once, not again after a rotation.
             var listenOnOpen by rememberSaveable { mutableStateOf(key.listen) }
+            // A new question from the list opens on a clean screen. Only once: after a rotation, the answer on screen may
+            // be to this question.
+            var startOver by rememberSaveable { mutableStateOf(key.draft.isNotEmpty()) }
+            // Until the ViewModel has read the collection again, its state is still the last question's.
+            val lastState = remember { state.takeIf { startOver } }
+            LaunchedEffect(Unit) {
+                if (startOver) viewModel.startOver(key.draft)
+                startOver = false
+            }
             DisposableEffect(Unit) { onDispose { viewModel.leave() } }
             AskScreen(
-                state = state,
-                initialQuestion = key.draft,
+                state = if (state === lastState) state.startedOver(key.draft) else state,
                 listenOnOpen = listenOnOpen,
                 onListenOnOpenHandled = { listenOnOpen = false },
                 onAsk = viewModel::ask,
