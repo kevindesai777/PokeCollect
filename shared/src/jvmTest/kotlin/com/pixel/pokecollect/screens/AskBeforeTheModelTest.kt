@@ -60,6 +60,21 @@ class AskBeforeTheModelTest : ScreenTest() {
         onNodeWithText(QuestionFirst).assertDoesNotExist()
     }
 
+    /** They come back with another question: the one that waited isn't put over it. */
+    @Test
+    fun aNewQuestionFromTheListReplacesTheOneThatWaited() = openAsk(WaitingForWifi, NeedsTheModel) {
+        waitForText("Download now")
+        onNodeWithContentDescription("Ask").performClick()
+        waitForText(QuestionFirst)
+        onNodeWithContentDescription("Back").performClick()
+        waitForDescription("Say your cards")
+        openAskFromTheList("how many water cards do I have")
+        waitForText("Download now")
+        waitForIdle()
+        onNode(hasSetTextAction()).assert(hasText("how many water cards do I have"))
+        onNodeWithText(QuestionFirst).assertDoesNotExist()
+    }
+
     @Test
     fun theQuestionCanBeSentOnceTheModelIsThere() = openAsk(WaitingForWifi, NeedsTheModel) {
         waitForText("Download now")

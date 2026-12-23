@@ -154,6 +154,9 @@ class AskViewModel(
     private val session = MutableStateFlow(Session())
     private val planned = MutableStateFlow<PlannedQuery?>(null)
     private var listeningJob: Job? = null
+
+    /** The request on screen. One that was still running at [startOver] isn't, so what it comes to isn't shown. */
+    private var current: Any? = null
     private var cardNames: List<CardName>? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -288,6 +291,16 @@ class AskViewModel(
         storeQuestion.value = StoreQuestion.None
     }
 
+    /**
+     * Opened with a new question: the last one and its answer go. If it's still being answered, that goes on by itself
+     * (Gemma can't stop halfway, and gets the next conversation ready when it's done), but nothing of it is shown.
+     */
+    fun startOver() {
+        current = null
+        planned.value = null
+        session.value = Session()
+    }
+
     fun microphoneDenied() {
         session.value = Session(failure = AskFailure("", "PokeCollect needs the microphone to hear you. Allow it in Settings, then try again.", null))
     }
@@ -325,6 +338,11 @@ class AskViewModel(
     }
 
     private suspend fun handle(input: String, method: InputMethod) {
+        val request = Any()
+        current = request
+        fun show(change: (Session) -> Session) {
+            if (current === request) session.update(change)
+        }
         planned.value = null
         session.value = Session(input = input, thinking = true)
         var asking = false
@@ -335,7 +353,7 @@ class AskViewModel(
                 RequestKind.QUESTION -> {
                     asking = true
                     val plan = planner.plan(input, catalog)
-                    planned.value = plan
+                    if (current === request) planned.value = plan
                     analytics.track(
                         AnalyticsEvent.QuestionAsked(method, QuestionResult.Answered, plan.usedModel, plan.latency.inWholeMilliseconds),
                     )
@@ -344,7 +362,7 @@ class AskViewModel(
                     val resolution = resolver.resolve(input, cards)
                     log(resolution)
                     analytics.track(resolution.heardEvent(method))
-                    session.update {
+                    show {
                         it.copy(cards = CardsFound(resolution, resolution.cards.map { h -> Pick(h, h.card, selected = h.card != null) }, method))
                     }
                     // On Android the model just answered under the names prompt; get the question prompt ready again.
@@ -355,7 +373,7 @@ class AskViewModel(
             throw e
         } catch (e: InvalidQueryException) {
             if (asking) analytics.track(AnalyticsEvent.QuestionAsked(method, QuestionResult.NotUnderstood))
-            session.update { it.copy(failure = AskFailure(input, e.message ?: "Invalid query", e.rawOutput)) }
+            show { it.copy(failure = AskFailure(input, e.message ?: "Invalid query", e.rawOutput)) }
         } catch (e: Exception) {
             // A model that never loaded (iOS without Apple Intelligence) explains itself better than its generate error.
             val unavailable = modelStatus.value as? ModelStatus.Unavailable
@@ -366,13 +384,13 @@ class AskViewModel(
             }
             if (e is ModelUnavailableException && modelStatus.value == ModelStatus.Loading) {
                 // Still on its way, so nothing failed: an error here would hide the download and its button.
-                session.update { it.copy(needsModel = true) }
+                show { it.copy(needsModel = true) }
             } else {
                 val reason = unavailable?.reason ?: e.message ?: e::class.simpleName.orEmpty()
-                session.update { it.copy(failure = AskFailure(input, reason, null)) }
+                show { it.copy(failure = AskFailure(input, reason, null)) }
             }
         } finally {
-            session.update { it.copy(thinking = false) }
+            show { it.copy(thinking = false) }
         }
     }
 
