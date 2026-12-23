@@ -138,7 +138,7 @@ fun AskScreen(
                     },
                 )
             }
-            if (state.answer == null && state.failure == null && cards == null && state.marked == null && !busy) {
+            if (!state.hasResult && !busy) {
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Suggestions.forEach { s -> PokeCollectSuggestionChip(s, { submit(s) }) }
@@ -147,11 +147,17 @@ fun AskScreen(
             }
             item { ModelCard(state, onRetryDownload = onRetryDownload, onConfirmDownload = confirmDownload) }
 
+            // With something else in the model's card, the download has its own, below what they asked for.
+            val downloadCard = @Composable { DownloadCard(state, onRetryDownload, confirmDownload) }
+            val showDownload = state.gettingModel && state.hasResult && !busy
             val answer = state.answer
+            if (showDownload && answer == null && cards == null) item { downloadCard() }
             if (answer != null && !busy) {
                 item {
                     Text(answer.summary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
                 }
+                // Only a count can be answered before the model is here (QuestionCues), so no list follows.
+                if (showDownload) item { downloadCard() }
                 if (answer.planned.query.intent == QueryIntent.LIST) {
                     items(answer.results, key = { it.pokemon.id }) { entry ->
                         PokemonRow(entry, onCaughtChange = { onCaughtChange(entry.pokemon.id, it) })
@@ -163,6 +169,7 @@ fun AskScreen(
                 itemsIndexed(cards.items) { index, item ->
                     HeardRow(item, onToggle = { onToggleCard(index) }, onChoose = { onChooseCard(index, it) })
                 }
+                if (showDownload) item { downloadCard() }
             }
         }
         if (cards != null && !busy && cards.items.isNotEmpty()) {
@@ -214,7 +221,7 @@ private fun QuestionField(
     )
 }
 
-/** The one dark block on screen: what was heard, what the model understood, or why it couldn't. */
+/** The dark block under the question: what was heard, what the model understood, or why it couldn't. */
 @Composable
 private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmDownload: () -> Unit) {
     var showRaw by rememberSaveable { mutableStateOf(false) }
@@ -222,9 +229,8 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
     val answer = state.answer
     val cards = state.cards
     val rawOutput = answer?.planned?.rawOutput ?: cards?.rawOutput ?: failure?.rawOutput
-    // Android: the model is still coming from Google Play, and nothing else is on screen yet.
-    val delivering = state.delivery != DeliveryState.Delivered && state.modelStatus == ModelStatus.Loading &&
-        answer == null && cards == null && failure == null && state.marked == null
+    // Nothing else is on screen yet.
+    val delivering = state.gettingModel && !state.hasResult
 
     PokeCollectCard(
         style = if (failure != null) CardStyle.Caution else CardStyle.Terminal,
@@ -237,7 +243,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
             showRaw && rawOutput != null -> "MODEL OUTPUT"
             cards != null -> "HEARD"
             state.marked != null -> "MARKED CAUGHT"
-            delivering -> "GETTING THE MODEL"
+            delivering -> GettingTheModel
             else -> "UNDERSTOOD AS"
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,7 +259,7 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
             }
         }
         val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 19.sp, lineHeight = 27.sp)
-        val small = mono.copy(fontSize = 15.sp, lineHeight = 21.sp)
+        val small = smallMono()
         when {
             state.listening != null ->
                 if (state.listening.isEmpty()) {
@@ -262,8 +268,17 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                     Text(state.listening, style = mono)
                 }
             state.thinking -> PokeCollectSpinner("${state.modelName} is thinking…")
-            delivering -> DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, small, onRetryDownload, onConfirmDownload)
-            state.modelStatus == ModelStatus.Loading && answer == null && cards == null && failure == null -> PokeCollectSpinner("Loading ${state.modelName}…")
+            delivering -> {
+                if (state.needsModel) {
+                    Text(
+                        "Your question needs ${state.modelName} first.",
+                        readOut, // the answer to the tap on Ask
+                        style = small.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+                DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, small, onRetryDownload, onConfirmDownload)
+            }
+            state.modelStatus == ModelStatus.Loading && !state.hasResult -> PokeCollectSpinner("Loading ${state.modelName}…")
             failure != null -> {
                 Text(failure.message, style = small)
                 failure.rawOutput?.takeIf { showRaw }?.let { Text(it, style = mono.copy(fontSize = 13.sp, lineHeight = 18.sp)) }
@@ -296,11 +311,31 @@ private fun ModelCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmD
                 }
             }
             state.modelStatus is ModelStatus.Unavailable -> Text(state.modelStatus.reason, style = small)
+            // Never sent by itself: it can be days since they asked.
+            state.needsModel -> Text("${state.modelName} is ready. Ask your question again.", readOut, style = small)
             else -> Text(
                 "Ask a question, or name the cards you got. ${state.modelName} turns it into a query; SQLite answers it.",
                 style = small.copy(color = muted),
             )
         }
+    }
+}
+
+private const val GettingTheModel = "GETTING THE MODEL"
+
+/** A screen reader says it when it appears or changes. */
+private val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+
+@Composable
+private fun smallMono(): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(fontFamily = monoFontFamily(), fontSize = 15.sp, lineHeight = 21.sp)
+
+/** The model's download in a card of its own, while the [ModelCard] shows an answer that didn't need it. */
+@Composable
+private fun DownloadCard(state: AskUiState, onRetryDownload: () -> Unit, onConfirmDownload: () -> Unit) {
+    PokeCollectCard(style = CardStyle.Terminal) {
+        Text(GettingTheModel, style = MaterialTheme.typography.labelMedium, color = LocalMutedContentColor.current)
+        DeliveryStatus(state.delivery, state.storeQuestion, state.modelName, smallMono(), onRetryDownload, onConfirmDownload)
     }
 }
 
@@ -315,9 +350,10 @@ private fun StoreQuestionStatus(
     onConfirm: () -> Unit,
 ) {
     val didNotOpen = question == StoreQuestion.DidNotOpen
-    // Read out as they change: the button that was tapped goes away, so a screen reader would say nothing.
-    val readOut = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    Text(if (didNotOpen) "Google Play didn't open its question. Try again, or $otherWay." else why, readOut, style = small)
+    // Read out from the tap on: the button goes away, so a screen reader would say nothing. Not before, or it would
+    // come up again after every answer that has the download below it.
+    val sinceTheTap = if (question == StoreQuestion.None) Modifier else readOut
+    Text(if (didNotOpen) "Google Play didn't open its download prompt. Try again, or $otherWay." else why, sinceTheTap, style = small)
     if (question == StoreQuestion.Asking) {
         PokeCollectSpinner("Asking Google Play…", readOut)
     } else {

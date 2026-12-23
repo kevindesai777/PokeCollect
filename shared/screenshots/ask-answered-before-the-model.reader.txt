@@ -1,0 +1,11 @@
+Button “Back”
+Text “Ask”
+Text “On-device AI”
+TextField “how many cards are in gen 8”
+Button “Speak”
+Button “Ask”
+Button “UNDERSTOOD AS no model needed intent = count · generation = 8”
+Text “There are 96 Gen 8 cards”
+Text “GETTING THE MODEL”
+Text “Google Play is waiting for Wi-Fi without a data limit to download Gemma 3 1B (584 MB). Downloading it now may use your mobile data.”
+Button “Download now”

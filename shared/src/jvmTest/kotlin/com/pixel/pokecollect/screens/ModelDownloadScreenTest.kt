@@ -16,7 +16,10 @@ import androidx.compose.ui.test.performTextInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
+import com.pixel.pokecollect.model.ModelUnavailableException
+import com.pixel.pokecollect.query.RulesOnlyModel
 import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.StoreAnswer
@@ -105,7 +108,7 @@ class ModelDownloadScreenTest : ScreenTest() {
     fun aCopyNotFromPlayIsToldWhereToGetIt() = openAsk(DeliveryState.NeedsConfirmation, answer = { DownloadConfirmation.NotShown }) {
         waitForText("Continue")
         onNodeWithText("Continue").performClick()
-        waitForText("Google Play didn't open its question. Try again, or install PokeCollect from Google Play.")
+        waitForText("Google Play didn't open its download prompt. Try again, or install PokeCollect from Google Play.")
     }
 
     @Test
@@ -134,10 +137,10 @@ class ModelDownloadScreenTest : ScreenTest() {
         openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280), answer = { answers.removeFirst() }) {
             waitForText(DownloadNow)
             onNodeWithText(DownloadNow).performClick()
-            val didNotOpen = "Google Play didn't open its question. Try again, or join Wi-Fi without a data limit and it downloads by itself."
+            val didNotOpen = "Google Play didn't open its download prompt. Try again, or join Wi-Fi without a data limit and it downloads by itself."
             waitForText(didNotOpen)
             onNodeWithText(didNotOpen).assert(readOut)
-            assertAccessible("Ask, Google Play's question didn't open")
+            assertAccessible("Ask, Google Play's prompt didn't open")
             onNodeWithText("Try again").performClick()
             waitForText(DownloadNow)
             assertEquals(
@@ -268,13 +271,34 @@ class ModelDownloadScreenTest : ScreenTest() {
 class FakeDelivery : ModelDelivery {
     override val state = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
 
-    override fun request() {}
+    /** How often the store was asked for the model: once when Ask opens, then at each "Try again". */
+    var requests = 0
+        private set
+
+    override fun request() {
+        requests++
+    }
 }
 
-/** From the Dex Challenge's list, with a question in the field: Ask opens with it, not asked yet. */
+/** Gemma as the app has it on Android: it answers (with the rules, here) once [delivery] has brought it. */
+class LateGemma(private val delivery: ModelDelivery) : LocalModel {
+    private val rules = RulesOnlyModel()
+    override val displayName = "Gemma 3 1B"
+
+    override suspend fun load() {
+        if (delivery.state.value != DeliveryState.Delivered) throw ModelUnavailableException("$displayName isn't on this phone yet.")
+    }
+
+    override suspend fun generateJson(instructions: String, input: String, jsonSchema: String): String {
+        load()
+        return rules.generateJson(instructions, input, jsonSchema)
+    }
+}
+
+/** From the Dex Challenge's list, with a [question] in the field: Ask opens with it, not asked yet. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openAskFromTheList() {
+internal fun ComposeUiTest.openAskFromTheList(question: String = "how many fire cards do I have") {
     waitForText("Bulbasaur")
-    onNode(hasSetTextAction()).performTextInput("how many fire cards do I have")
+    onNode(hasSetTextAction()).performTextInput(question)
     onNodeWithText("Ask").performClick()
 }
