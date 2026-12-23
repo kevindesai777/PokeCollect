@@ -17,6 +17,8 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
     private var task: SFSpeechRecognitionTask?
     private var onFinish: ((String?) -> Void)?
     private var stopping = false
+    /// Whether the microphone's input has our tap on it.
+    private var tapped = false
     /// Which session this is: what an earlier one still calls back with isn't about this one.
     private var session = 0
 
@@ -83,6 +85,7 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
             request.append(buffer)
         }
+        tapped = true
         audioEngine.prepare()
         try audioEngine.start()
 
@@ -126,7 +129,11 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
     private func stopAudio() {
         if audioEngine.isRunning { audioEngine.stop() }
         // Also when a call or new headphones stopped the engine: a second tap on the bus would crash the next session.
-        audioEngine.inputNode.removeTap(onBus: 0)
+        // Only if there is one: the input isn't touched before the audio session is set up.
+        if tapped {
+            audioEngine.inputNode.removeTap(onBus: 0)
+            tapped = false
+        }
     }
 
     /// Ends the session once: tears down audio and reports to Kotlin. Main queue only.
