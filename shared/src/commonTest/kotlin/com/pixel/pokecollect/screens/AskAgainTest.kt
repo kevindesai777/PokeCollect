@@ -1,30 +1,26 @@
 package com.pixel.pokecollect.screens
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.pixel.pokecollect.analytics.AnalyticsEvent
-import com.pixel.pokecollect.designsystem.theme.PokeCollectTheme
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.query.RulesOnlyModel
-import com.pixel.pokecollect.ui.AskScreen
-import com.pixel.pokecollect.ui.AskUiState
-import com.pixel.pokecollect.ui.ModelStatus
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import org.koin.dsl.module
 
@@ -58,6 +54,7 @@ class AskAgainTest : ScreenTest() {
         openAskFromTheList(Fire)
         waitForNoAnswer(FireAnswer)
         assertField(Fire)
+        assertEquals(1, asked, "not sent by itself")
         onNodeWithContentDescription("Ask").performClick()
         waitForAnswer(FireAnswer)
     }
@@ -94,9 +91,9 @@ class AskAgainTest : ScreenTest() {
             waitForTextGone("rules only is thinking…")
             assertField(Water)
             model.done.complete(Unit)
-            waitForAnswered(1)
+            waitForAsked(1)
+            assertStaysAway(FireAnswer)
             assertField(Water)
-            onNodeWithText(FireAnswer, substring = true).assertDoesNotExist()
             onNodeWithContentDescription("Ask").assertIsEnabled()
         }
     }
@@ -113,31 +110,89 @@ class AskAgainTest : ScreenTest() {
             onNodeWithContentDescription("Ask").performClick()
             waitForAnswer(WaterAnswer)
             model.done.complete(Unit)
-            waitForAnswered(2)
+            waitForAsked(2)
+            assertStaysAway(FireAnswer)
             assertField(Water)
-            onNodeWithText(WaterAnswer, substring = true).assertExists()
-            onNodeWithText(FireAnswer, substring = true).assertDoesNotExist()
+            assertEquals(1, shown(WaterAnswer))
         }
     }
 
-    /** The screen is made again from what it saved, as when the phone turns, with the last question still remembered. */
     @Test
-    fun turningThePhoneKeepsWhatWasTypedSince() = runPhoneComposeUiTest(Phone, 60.seconds) {
-        var shown by mutableStateOf(true)
-        setContent {
-            val saved = rememberSaveableStateHolder()
-            PokeCollectTheme(dark = false) {
-                if (shown) saved.SaveableStateProvider("ask") { Ask(AskUiState("a model", modelStatus = ModelStatus.Ready, input = Fire)) }
+    fun aFailureThatComesLateIsNotShownEither() {
+        val model = SlowAboutFire(fails = true)
+        runAppTest(given = { loadModules(listOf(module { single<LocalModel> { model } })); catchBulbasaur() }) {
+            ask(Fire)
+            waitForText("rules only is thinking…")
+            backToTheList()
+            openAskFromTheList(Water)
+            waitForTextGone("rules only is thinking…")
+            model.done.complete(Unit)
+            waitForAsked(1)
+            assertStaysAway("COULD NOT UNDERSTAND")
+            assertField(Water)
+        }
+    }
+
+    /** Frame by frame, from the tap: what the ViewModel last showed is there at first, and stays while it reads the database. */
+    @Test
+    fun theOldAnswerIsNotSeenWhileTheScreenOpens() = runAppTest(given = { catchBulbasaur() }) {
+        ask(Fire)
+        waitForAnswer(FireAnswer)
+        backToTheList()
+        onNode(hasSetTextAction()).performTextInput(Water)
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNodeWithText("Ask").performClick()
+        var framesOnAsk = 0
+        repeat(60) {
+            mainClock.advanceTimeByFrame()
+            if (onAllNodesWithContentDescription("Speak").fetchSemanticsNodes().isNotEmpty()) {
+                framesOnAsk++
+                assertEquals(0, shown(FireAnswer), "the old answer, in frame $framesOnAsk of the Ask screen")
             }
         }
-        assertField(Fire)
-        onNode(hasSetTextAction()).performTextReplacement(Water)
-        shown = false
-        waitForIdle()
-        onNode(hasSetTextAction()).assertDoesNotExist()
-        shown = true
-        waitForIdle()
+        assertTrue(framesOnAsk > 10, "the Ask screen was there for $framesOnAsk frames")
+        mainClock.autoAdvance = true
         assertField(Water)
+    }
+
+    @Test
+    fun aNewQuestionThatWasNotSentIsStillThereTheNextTime() = runAppTest(given = { catchBulbasaur() }) {
+        ask(Fire)
+        waitForAnswer(FireAnswer)
+        backToTheList()
+        openAskFromTheList(Water)
+        waitForNoAnswer(FireAnswer)
+        backToTheList()
+        onNodeWithText("Ask").performClick()
+        waitForDescription("Speak")
+        assertField(Water)
+        assertEquals(1, asked, "not sent by itself")
+    }
+
+    @Test
+    fun turningThePhoneKeepsWhatWasTypedSince() = runAppTest(given = { catchBulbasaur() }) {
+        ask(Fire)
+        waitForAnswer(FireAnswer)
+        onNode(hasSetTextAction()).performTextReplacement(Water)
+        turnThePhone()
+        waitForAnswer(FireAnswer)
+        assertField(Water)
+    }
+
+    @Test
+    fun turningThePhoneKeepsTheNewQuestionsAnswer() = runAppTest(given = { catchBulbasaur() }) {
+        ask(Fire)
+        waitForAnswer(FireAnswer)
+        backToTheList()
+        openAskFromTheList(Water)
+        waitForNoAnswer(FireAnswer)
+        onNodeWithContentDescription("Ask").performClick()
+        waitForAnswer(WaterAnswer)
+        turnThePhone()
+        waitForAnswer(WaterAnswer)
+        assertField(Water)
+        assertEquals(2, asked)
     }
 
     private fun ComposeUiTest.ask(question: String) {
@@ -158,19 +213,28 @@ class AskAgainTest : ScreenTest() {
         onNode(hasSetTextAction()).assert(hasText(question))
     }
 
-    private fun ComposeUiTest.waitForAnswer(part: String) =
-        waitUntil("the answer about $part", 10_000) { onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.shown(part: String) = onAllNodesWithText(part, substring = true).fetchSemanticsNodes().size
+
+    private fun ComposeUiTest.waitForAnswer(part: String) = waitUntil("the answer about $part", 10_000) { shown(part) > 0 }
 
     private fun ComposeUiTest.waitForNoAnswer(part: String) {
-        waitForDescription("Ask")
-        waitUntil("no answer about $part", 10_000) { onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isEmpty() }
+        waitForDescription("Speak") // the Ask screen's own
+        waitUntil("no answer about $part", 10_000) { shown(part) == 0 }
     }
 
-    /** Until [count] questions were answered, and what that changed is on screen. */
-    private fun ComposeUiTest.waitForAnswered(count: Int) {
-        waitUntil("$count answered", 10_000) { analytics.events.count { it is AnalyticsEvent.QuestionAsked } == count }
-        waitForIdle()
+    /** For a second: an answer is read from the database first, so it isn't there as soon as the model is done. */
+    private fun ComposeUiTest.assertStaysAway(part: String) {
+        val start = TimeSource.Monotonic.markNow()
+        waitUntil("a second without $part", 10_000) {
+            assertEquals(0, shown(part), part)
+            start.elapsedNow() > 1.seconds
+        }
     }
+
+    /** Questions the model is done with, whatever came of them. */
+    private val asked get() = analytics.events.count { it is AnalyticsEvent.QuestionAsked }
+
+    private fun ComposeUiTest.waitForAsked(count: Int) = waitUntil("$count asked", 10_000) { asked == count }
 
     private companion object {
         const val Fire = "how many fire cards do I have"
@@ -180,8 +244,8 @@ class AskAgainTest : ScreenTest() {
     }
 }
 
-/** Answers like [RulesOnlyModel], but about fire cards only once [done]. */
-private class SlowAboutFire : LocalModel {
+/** Answers like [RulesOnlyModel], but about fire cards only once [done], or not at all when it [fails]. */
+private class SlowAboutFire(private val fails: Boolean = false) : LocalModel {
     private val rules = RulesOnlyModel()
     val done = CompletableDeferred<Unit>()
     override val displayName get() = rules.displayName
@@ -189,27 +253,10 @@ private class SlowAboutFire : LocalModel {
     override suspend fun load() = rules.load()
 
     override suspend fun generateJson(instructions: String, input: String, jsonSchema: String): String {
-        if ("fire" in input) done.await()
+        if ("fire" in input) {
+            done.await()
+            check(!fails) { "No answer about fire cards" }
+        }
         return rules.generateJson(instructions, input, jsonSchema)
     }
 }
-
-@Composable
-private fun Ask(state: AskUiState) = AskScreen(
-    state = state,
-    initialQuestion = "",
-    listenOnOpen = false,
-    onListenOnOpenHandled = {},
-    onAsk = {},
-    onStartListening = {},
-    onStopListening = {},
-    onMicrophoneDenied = {},
-    onToggleCard = {},
-    onChooseCard = { _, _ -> },
-    onMarkCaught = {},
-    onCaughtChange = { _, _ -> },
-    onRetryDownload = {},
-    onDownloadConfirmTapped = { false },
-    onDownloadConfirmed = {},
-    onBack = {},
-)

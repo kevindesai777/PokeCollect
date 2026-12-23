@@ -93,7 +93,10 @@ data class AskUiState(
     /** The live transcript while the microphone is on; null when it's off. */
     val listening: String? = null,
     val recognizerName: String = "",
-    /** What was last typed or said. The text field shows it, so a misheard word can be fixed and sent again. */
+    /**
+     * What was last typed or said, or came from the list's search bar and isn't sent until the person sends it. The text
+     * field shows it, so a misheard word can be fixed and sent again.
+     */
     val input: String = "",
     val thinking: Boolean = false,
     val answer: AskAnswer? = null,
@@ -109,6 +112,18 @@ data class AskUiState(
 
     /** What was asked or said has something to show: an answer, cards, or why there's neither. */
     val hasResult: Boolean get() = answer != null || cards != null || failure != null || marked != null
+
+    /** This state once [AskViewModel.startOver] has happened: the same model and download, and nothing asked yet. */
+    fun startedOver(draft: String) = copy(
+        listening = null,
+        input = draft,
+        thinking = false,
+        answer = null,
+        cards = null,
+        marked = null,
+        failure = null,
+        needsModel = false,
+    )
 }
 
 /** A heard name and what the person has made of it so far. */
@@ -292,13 +307,14 @@ class AskViewModel(
     }
 
     /**
-     * Opened with a new question: the last one and its answer go. If it's still being answered, that goes on by itself
-     * (Gemma can't stop halfway, and gets the next conversation ready when it's done), but nothing of it is shown.
+     * Opened with a new question, the [draft]: the last one and its answer go. If it's still being answered, that goes on
+     * by itself (Gemma can't stop halfway, and gets the next conversation ready when it's done), but nothing of it is
+     * shown.
      */
-    fun startOver() {
+    fun startOver(draft: String) {
         current = null
         planned.value = null
-        session.value = Session()
+        session.value = Session(input = draft)
     }
 
     fun microphoneDenied() {
