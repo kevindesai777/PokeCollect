@@ -17,13 +17,18 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
     private var task: SFSpeechRecognitionTask?
     private var onFinish: ((String?) -> Void)?
     private var stopping = false
+    /// Which session this is: what an earlier one still calls back with isn't about this one.
+    private var session = 0
 
     func start(phrases: [String], onTranscript: @escaping (String) -> Void, onFinish: @escaping (String?) -> Void) {
         DispatchQueue.main.async {
             self.finish(nil) // one session at a time
             self.onFinish = onFinish
             self.stopping = false
+            self.session += 1
+            let session = self.session
             Self.requestPermissions { problem in
+                guard self.session == session else { return }
                 if let problem {
                     self.finish(problem)
                     return
@@ -49,7 +54,10 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
             self.stopAudio()
             // The final result follows endAudio(); finish anyway if it never comes.
             self.request?.endAudio()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if self.stopping { self.finish(nil) } }
+            let session = self.session
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if self.stopping, self.session == session { self.finish(nil) }
+            }
         }
     }
 
@@ -60,9 +68,9 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
         guard recognizer.supportsOnDeviceRecognition else {
             throw BridgeError("this iPhone can't recognize English speech on the device")
         }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let audioSession = AVAudioSession.sharedInstance()
+        try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
+        try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
@@ -82,9 +90,10 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
         // keep those, so a list read out slowly isn't lost.
         var earlier = ""
         var current = ""
+        let session = self.session
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
-                guard let self, self.onFinish != nil else { return }
+                guard let self, self.session == session, self.onFinish != nil else { return }
                 if let result {
                     let text = result.bestTranscription.formattedString
                     #if DEBUG
@@ -115,10 +124,9 @@ final class SpeechRecognizerBridge: NSObject, NativeSpeechRecognizer {
     }
 
     private func stopAudio() {
-        if audioEngine.isRunning {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-        }
+        if audioEngine.isRunning { audioEngine.stop() }
+        // Also when a call or new headphones stopped the engine: a second tap on the bus would crash the next session.
+        audioEngine.inputNode.removeTap(onBus: 0)
     }
 
     /// Ends the session once: tears down audio and reports to Kotlin. Main queue only.

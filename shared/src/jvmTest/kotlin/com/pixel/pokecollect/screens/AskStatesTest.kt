@@ -10,34 +10,34 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import com.pixel.pokecollect.model.DeliveryState
 import com.pixel.pokecollect.model.LocalModel
-import com.pixel.pokecollect.model.ModelUnavailableException
-import com.pixel.pokecollect.query.RulesOnlyModel
-import com.pixel.pokecollect.voice.SpeechToText
-import com.pixel.pokecollect.voice.SpeechUnavailableException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
-import org.koin.core.Koin
-import org.koin.dsl.module
+import com.pixel.pokecollect.voice.MicrophoneAnswer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import org.koin.core.Koin
+import org.koin.dsl.module
 
 /**
- * Everything Ask can be showing, against every way in and out of it (Kevin, 2026-12-22: "one pass", after one bug at a
- * time). Each test is one way, tried from every one of the [states], and says which of them went wrong. Whatever was on
- * screen, afterwards a question can be asked and is answered: Ask never gets stuck.
+ * What Ask can be showing, against the ways in and out of it (Kevin, 2026-12-22: "one pass", after one bug at a time).
+ * Each test is one way, tried from every one of the [states], and says which of them went wrong. Whatever was on screen,
+ * afterwards a question can be asked and is answered: Ask never gets stuck. A new state belongs in the list.
+ *
+ * On the JVM only: it's shared code, and the iOS simulator takes more than a minute for it. [AskInAndOutTest] has what's
+ * worth running there too.
  */
 @OptIn(ExperimentalTestApi::class)
-open class AskStatesTest : ScreenTest() {
-    final override val speech = FakeSpeech()
-    protected val model = FakeModel()
+class AskStatesTest : ScreenTest() {
+    override val speech = FakeSpeech()
+    override val delivery = FakeDelivery()
+    private val model = FakeModel()
+    private val microphone = MicrophoneAnswer(granted = true)
 
-    protected class AskState(
+    private class AskState(
         val name: String,
         /** What only this state has on screen. */
         val sign: String?,
@@ -49,14 +49,15 @@ open class AskStatesTest : ScreenTest() {
         val field: String? = null,
         /** What's there after the app was away for a while, if that's not [sign]. */
         val afterAway: String? = sign,
+        /** Before the app starts. */
         val setUp: Koin.() -> Unit = {},
-        /** Done while the person was busy elsewhere: the model came up with its answer, or arrived. */
+        /** What Ask was waiting for happens: the last words, the model's answer, or the model itself. */
         val meanwhile: () -> Unit = {},
         /** From the Dex Challenge's list to this state. */
         val reach: ComposeUiTest.() -> Unit,
     )
 
-    protected open val states = listOf(
+    private val states = listOf(
         AskState("nothing asked", sign = null, remembered = null) { openAsk() },
         AskState("thinking", Thinking, remembered = FireAnswer, busy = true, field = Fire, meanwhile = { model.done.complete(Unit) }) {
             model.fire = FakeModel.Fire.Waits
@@ -75,9 +76,20 @@ open class AskStatesTest : ScreenTest() {
             speech.hear(Cards)
             waitFor(Cards)
         },
+        AskState("done talking, the last words still coming", Listening, FireAnswer, busy = true, meanwhile = { speech.finish() }) {
+            openWithTheMic()
+            speech.slowToFinish = true
+            say(Fire)
+            waitUntil("the microphone off", Patience) { !speech.listening }
+            speech.slowToFinish = false
+        },
         AskState("answered", FireAnswer, FireAnswer, field = Fire) {
             openAsk()
             ask(Fire)
+        },
+        AskState("answered with a list", FireAnswer, FireAnswer, field = "show me the fire cards") {
+            openAsk()
+            ask("show me the fire cards")
         },
         AskState("cards to mark", MarkTwo, MarkTwo, field = Cards) {
             openAsk()
@@ -104,6 +116,32 @@ open class AskStatesTest : ScreenTest() {
             waitFor(Cards)
             speech.fail(MicBroke)
         },
+        AskState(
+            "waiting for the model",
+            NeedsTheModel,
+            remembered = null,
+            field = Fire,
+            setUp = {
+                delivery.state.value = DeliveryState.WaitingForWifi(totalBytes = 584_417_280)
+                loadModules(listOf(module { single<LocalModel> { LateGemma(delivery) } }))
+            },
+            meanwhile = { delivery.state.value = DeliveryState.Delivered },
+        ) {
+            openAsk()
+            ask(Fire)
+        },
+        AskState("microphone refused", MicDenied, MicDenied) {
+            microphone.granted = false
+            openAsk()
+            onNodeWithContentDescription("Speak").performClick()
+        },
+        AskState("microphone refused, over an answer", MicDenied, MicDenied) {
+            microphone.granted = false
+            openAsk()
+            ask(Fire)
+            waitFor(FireAnswer)
+            onNodeWithContentDescription("Speak").performClick()
+        },
     )
 
     @Test
@@ -113,7 +151,7 @@ open class AskStatesTest : ScreenTest() {
         waitForNothingFromBefore()
         assertField(Water)
         state.meanwhile()
-        assertNothingFromBefore(late = state.sign == Thinking)
+        assertNothingFromBefore(late = state.busy)
         onNodeWithContentDescription("Ask").performClick()
         waitFor(WaterAnswer)
         assertField(Water)
@@ -122,12 +160,12 @@ open class AskStatesTest : ScreenTest() {
     @Test
     fun theMicFromTheList() = fromEveryState { state ->
         backToTheList()
-        allowTheMicrophone()
+        microphone.granted = true // in the phone's Settings
         onNodeWithContentDescription("Say your cards").performClick()
         waitFor(Listening)
         waitForNothingFromBefore(except = Listening)
         state.meanwhile()
-        assertNothingFromBefore(except = Listening, late = state.sign == Thinking)
+        assertNothingFromBefore(except = Listening, late = state.busy)
         say(Water)
         waitFor(WaterAnswer)
         assertField(Water)
@@ -148,14 +186,18 @@ open class AskStatesTest : ScreenTest() {
         val listening = speech.listening
         turnThePhone()
         state.sign?.let { waitFor(it) }
-        assertEquals(listening, speech.listening, "the microphone, after turning")
         if (listening) {
+            // Longer than the microphone stays on when nobody sees the app.
+            val turned = TimeSource.Monotonic.markNow()
+            waitUntil("a while after turning", Patience) {
+                assertTrue(speech.listening, "the microphone, after turning")
+                turned.elapsedNow() > 2_500.milliseconds
+            }
             say(Water)
             waitFor(WaterAnswer)
-        }
-        if (state.sign == Thinking) {
+        } else if (state.busy) {
             state.meanwhile()
-            waitFor(FireAnswer)
+            waitFor(state.remembered!!)
         }
         stillWorks(state, state.field)
     }
@@ -163,10 +205,12 @@ open class AskStatesTest : ScreenTest() {
     @Test
     fun awayFromTheAppAndBack() = fromEveryState { state ->
         leaveTheApp()
-        // Longer than the phone takes to turn: the microphone doesn't stay on while nobody sees the app.
+        // Not right away, which would be while the phone turns too.
         waitUntil("the microphone off", Patience) { !speech.listening }
         comeBack()
         state.afterAway?.let { waitFor(it) }
+        state.meanwhile()
+        if (state.busy) state.remembered?.let { waitFor(it) }
         stillWorks(state, state.field)
     }
 
@@ -189,7 +233,7 @@ open class AskStatesTest : ScreenTest() {
     @Test
     fun theMicRightHere() = fromEveryState(states.filter { !it.busy }) { state ->
         state.meanwhile()
-        allowTheMicrophone()
+        microphone.granted = true
         onNodeWithContentDescription("Speak").performClick()
         waitFor(Listening)
         assertNothingFromBefore(except = Listening)
@@ -198,17 +242,17 @@ open class AskStatesTest : ScreenTest() {
         assertNothingFromBefore()
     }
 
-    /** In the phone's Settings, where it was refused. */
-    protected open fun allowTheMicrophone() = Unit
-
     /** Runs [way] from each of [from], in a fresh app each time, and fails with every state it went wrong from. */
-    protected fun fromEveryState(from: List<AskState> = states, way: ComposeUiTest.(AskState) -> Unit) {
+    private fun fromEveryState(from: List<AskState> = states, way: ComposeUiTest.(AskState) -> Unit) {
         val problems = from.mapNotNull { state ->
             runCatching {
                 model.reset()
+                speech.reset()
+                delivery.state.value = DeliveryState.Delivered
+                microphone.granted = true
                 runAppTest(
                     given = {
-                        loadModules(listOf(module { single<LocalModel> { this@AskStatesTest.model } }))
+                        loadModules(listOf(module { single<LocalModel> { this@AskStatesTest.model }; single { microphone } }))
                         state.setUp(this)
                         catchBulbasaur()
                     },
@@ -225,7 +269,7 @@ open class AskStatesTest : ScreenTest() {
         if (problems.isNotEmpty()) fail("Went wrong from ${problems.size} of ${from.size}:\n${problems.joinToString("\n")}")
     }
 
-    protected fun ComposeUiTest.openAsk() {
+    private fun ComposeUiTest.openAsk() {
         waitForText("Bulbasaur")
         onNodeWithText("Ask").performClick()
         waitForDescription("Speak")
@@ -235,9 +279,10 @@ open class AskStatesTest : ScreenTest() {
     private fun ComposeUiTest.openWithTheMic() {
         onNodeWithContentDescription("Say your cards").performClick()
         waitFor(Listening)
+        waitUntil("the microphone on", Patience) { speech.listening } // it reads the cards' names first
     }
 
-    protected fun ComposeUiTest.ask(question: String) {
+    private fun ComposeUiTest.ask(question: String) {
         onNode(hasSetTextAction()).performTextReplacement(question)
         onNodeWithContentDescription("Ask").performClick()
     }
@@ -273,13 +318,13 @@ open class AskStatesTest : ScreenTest() {
 
     private fun ComposeUiTest.shown(part: String) = onAllNodesWithText(part, substring = true).fetchSemanticsNodes().size
 
-    protected fun ComposeUiTest.waitFor(part: String) = waitUntil("“$part” (on screen: ${screenTexts()})", Patience) { shown(part) > 0 }
+    private fun ComposeUiTest.waitFor(part: String) = waitOrSay("“$part” on screen", Patience) { shown(part) > 0 }
 
     private fun ComposeUiTest.leftOver(except: String?) = (AllSigns - except).filterNotNull().filter { shown(it) > 0 }
 
     private fun ComposeUiTest.waitForNothingFromBefore(except: String? = null) {
         waitForDescription(if (except == Listening) "Done" else "Speak")
-        waitUntil("nothing from before (on screen: ${screenTexts()})", Patience) { leftOver(except).isEmpty() }
+        waitOrSay("nothing from before", Patience) { leftOver(except).isEmpty() }
     }
 
     /** Not in a moment either, for a [late] answer: it's read from the database first. */
@@ -291,7 +336,7 @@ open class AskStatesTest : ScreenTest() {
         }
     }
 
-    protected companion object {
+    private companion object {
         const val Patience = 4_000L
         const val Fire = "how many fire cards do I have"
         const val Water = "how many water cards do I have"
@@ -309,69 +354,5 @@ open class AskStatesTest : ScreenTest() {
         const val NeedsTheModel = "Your question needs"
         const val MicDenied = "PokeCollect needs the microphone to hear you."
         val AllSigns = listOf(FireAnswer, Thinking, Listening, MarkTwo, Marked, NotUnderstood, NothingHeard, MicBroke, NeedsTheModel, MicDenied)
-    }
-}
-
-/** The person's voice, in a test's hands. */
-class FakeSpeech : SpeechToText {
-    override val displayName = "a test's voice"
-    private var words: SendChannel<String>? = null
-
-    /** Whether the microphone is on. */
-    val listening get() = words != null
-
-    override fun listen(phrases: List<String>) = callbackFlow {
-        words = channel
-        awaitClose { if (words === channel) words = null }
-    }
-
-    /** The whole transcript so far, as a recognizer gives it. */
-    fun hear(transcript: String) {
-        checkNotNull(words) { "the microphone is off" }.trySend(transcript)
-    }
-
-    fun fail(reason: String) {
-        words?.close(SpeechUnavailableException(reason))
-    }
-
-    override fun stop() {
-        words?.close()
-    }
-}
-
-/** Answers like [RulesOnlyModel], except about [fire]. */
-class FakeModel : LocalModel {
-    enum class Fire { Answers, Waits, Nonsense }
-
-    private val rules = RulesOnlyModel()
-    override val displayName get() = rules.displayName
-    var fire = Fire.Answers
-
-    /** What [Fire.Waits] waits for. */
-    var done = CompletableDeferred<Unit>()
-        private set
-
-    /** Why it can't be used, as an iPhone says with Apple Intelligence off. */
-    var unavailable: String? = null
-
-    fun reset() {
-        unavailable = null
-        fire = Fire.Answers
-        done = CompletableDeferred()
-    }
-
-    override suspend fun load() {
-        unavailable?.let { throw ModelUnavailableException(it) }
-    }
-
-    override suspend fun generateJson(instructions: String, input: String, jsonSchema: String): String {
-        if ("fire" in input) {
-            when (fire) {
-                Fire.Answers -> Unit
-                Fire.Waits -> done.await()
-                Fire.Nonsense -> return "fire!"
-            }
-        }
-        return rules.generateJson(instructions, input, jsonSchema)
     }
 }

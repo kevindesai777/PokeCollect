@@ -1,14 +1,13 @@
 package com.pixel.pokecollect.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.model.LocalModel
@@ -71,10 +70,9 @@ class AskInAndOutTest : ScreenTest() {
         openAskFromTheList("pikachu, charizard")
         onNodeWithContentDescription("Ask").performClick()
         waitForText("Mark 2 caught")
-        onNodeWithText("Mark 2 caught").performTouchInput {
-            click()
-            click()
-        }
+        // Twice with no frame between, so the second tap meets the same button.
+        val tap = onNodeWithText("Mark 2 caught").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        runOnIdle { repeat(2) { tap() } }
         waitForText("2 cards added to your collection.")
         waitForIdle()
         assertEquals(1, analytics.events.count { it is AnalyticsEvent.CardsCaught })
@@ -104,6 +102,7 @@ class AskInAndOutTest : ScreenTest() {
         onNodeWithText("Say your cards").performClick()
         waitUntil("the microphone on", 4_000) { speech.listening }
         speech.hear("pikachu, charizard")
+        waitForText("pikachu, charizard")
         onNodeWithContentDescription("Done").performClick()
         waitForText("Mark 2 caught")
         onNodeWithText("Mark 2 caught").performClick()
@@ -123,13 +122,43 @@ class AskInAndOutTest : ScreenTest() {
         runAppTest(given = { loadModules(listOf(module { single<LocalModel> { model } })); catchBulbasaur() }) {
             openAskFromTheList("how many fire cards do I have")
             waitForText("Turn it on in Settings.")
+            onNodeWithContentDescription("Ask").performClick()
+            waitForText("COULD NOT UNDERSTAND")
             leaveTheApp()
             model.unavailable = null
             comeBack()
-            waitForTextGone("Turn it on in Settings.")
+            waitForText("rules only is ready. Ask your question again.")
+            onNodeWithText("Turn it on in Settings.").assertDoesNotExist()
             onNodeWithContentDescription("Ask").performClick()
             waitUntil("the answer", 4_000) { shown("Fire-type cards") > 0 }
         }
+    }
+
+    /** The microphone isn't on while nobody sees the app, and what was said until then isn't lost. */
+    @Test
+    fun leavingTheAppEndsListeningAndKeepsWhatWasSaid() = runAppTest(given = { catchBulbasaur() }) {
+        listenTo("pikachu, charizard")
+        leaveTheApp()
+        waitUntil("the microphone off", 4_000) { !speech.listening }
+        comeBack()
+        waitForText("Mark 2 caught")
+    }
+
+    /** Some recognizers never say they're done. */
+    @Test
+    fun aRecognizerThatNeverFinishesIsNotWaitedForForever() = runAppTest(given = { catchBulbasaur() }) {
+        listenTo("pikachu, charizard")
+        speech.slowToFinish = true
+        onNodeWithContentDescription("Done").performClick()
+        waitForText("Mark 2 caught")
+    }
+
+    private fun ComposeUiTest.listenTo(words: String) {
+        waitForText("Bulbasaur")
+        onNodeWithContentDescription("Say your cards").performClick()
+        waitUntil("the microphone on", 4_000) { speech.listening }
+        speech.hear(words)
+        waitForText(words)
     }
 
     private fun ComposeUiTest.backToTheList() {

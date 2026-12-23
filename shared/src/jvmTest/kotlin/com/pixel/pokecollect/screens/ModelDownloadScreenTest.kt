@@ -89,16 +89,6 @@ class ModelDownloadScreenTest : ScreenTest() {
     }
 
     /** Both taps in one frame, before the button has gone. */
-    /** The screen that asked is gone, and its answer with it: the button is back, not a wait without end. */
-    @Test
-    fun turningThePhoneWhileTheStoreIsAskedBringsTheButtonBack() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
-        waitForText(DownloadNow)
-        onNodeWithText(DownloadNow).performClick()
-        waitForText("Asking Google Play…")
-        turnThePhone()
-        waitForText(DownloadNow)
-    }
-
     @Test
     fun aDoubleTapAsksOnce() {
         var asked = 0
@@ -110,6 +100,16 @@ class ModelDownloadScreenTest : ScreenTest() {
             assertEquals(1, asked)
             waitForSteps(DownloadStep.Requested, DownloadStep.WaitingForWifi, DownloadStep.MobileDataTapped)
         }
+    }
+
+    /** The screen that asked is gone, and its answer with it: the button is back, not a wait without end. */
+    @Test
+    fun turningThePhoneWhileTheStoreIsAskedBringsTheButtonBack() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForText("Asking Google Play…")
+        turnThePhone()
+        waitForText(DownloadNow)
     }
 
     @Test

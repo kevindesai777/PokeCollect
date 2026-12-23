@@ -25,7 +25,7 @@ fun ComposeUiTest.waitForText(text: String, timeoutMillis: Long = 10_000) =
 
 /** [waitUntil], whose failure lists what was on screen instead: a wait that times out usually went to the wrong screen. */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.waitOrSay(what: String, timeoutMillis: Long, condition: () -> Boolean) {
+internal fun ComposeUiTest.waitOrSay(what: String, timeoutMillis: Long, condition: () -> Boolean) {
     try {
         waitUntil(what, timeoutMillis, condition)
     } catch (timeout: ComposeTimeoutException) {

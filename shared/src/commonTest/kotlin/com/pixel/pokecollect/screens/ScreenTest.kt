@@ -147,6 +147,7 @@ abstract class ScreenTest {
             )
         }.koin
         val owner = TestOwner().also { owner = it }
+        appShown = true
         try {
             runPhoneComposeUiTest(screen, timeout) {
                 koin.given()
