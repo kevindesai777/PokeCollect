@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -119,7 +120,9 @@ fun AskScreen(
     val busy = state.thinking || listening
     val cards = state.cards
 
-    Box(Modifier.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
+    // Reading out a stack of cards takes longer than the phone's screen stays on without a touch, and that ends listening.
+    val awake = if (listening) Modifier.keepScreenOn() else Modifier
+    Box(awake.fillMaxSize().background(PokeColors.Background).safeDrawingPadding()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 20.dp, top = 16.dp, bottom = if (cards != null) 120.dp else 40.dp),

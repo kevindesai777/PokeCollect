@@ -25,13 +25,18 @@ internal fun dexOpening(anyCaught: Boolean): DexOpening = if (anyCaught) DexOpen
 /**
  * The back stack once a look at the Dex Challenge turns into a start (its first card): home under it,
  * so Back goes to home, not to the question or "Track something" it was opened from. Null leaves the
- * stack as it is: the Dex Challenge isn't on top, it's the first screen, or home is already under it.
+ * stack as it is: the Dex Challenge isn't on top, it's the first screen, or home is already under it. Ask can be over
+ * it, where that first card was marked, and stays there.
  */
-internal fun stackOnceDexStarted(stack: List<Route>): List<Route>? = when {
-    stack.lastOrNull() != DexChallenge -> null
-    stack.firstOrNull() == DexChallenge -> null
-    stack == listOf(Home, DexChallenge) -> null
-    else -> listOf(Home, DexChallenge)
+internal fun stackOnceDexStarted(stack: List<Route>): List<Route>? {
+    val ask = stack.lastOrNull() as? Ask
+    val list = if (ask == null) stack else stack.dropLast(1)
+    return when {
+        list.lastOrNull() != DexChallenge -> null
+        list.firstOrNull() == DexChallenge -> null
+        list == listOf(Home, DexChallenge) -> null
+        else -> listOfNotNull(Home, DexChallenge, ask)
+    }
 }
 
 /** What a set's Start fresh clears, as its dialog says it; null when nothing's ticked (greyed out). */

@@ -32,6 +32,8 @@ import com.pixel.pokecollect.voice.VoiceResolution
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 sealed interface ModelStatus {
     data object Loading : ModelStatus
@@ -170,8 +175,18 @@ class AskViewModel(
     private val planned = MutableStateFlow<PlannedQuery?>(null)
     private var listeningJob: Job? = null
 
+    /** The recognizer's part of [listeningJob]: without it, what was said so far is all there is. */
+    private var hearing: Job? = null
+
+    /** The stop button was tapped: the last words are still being recognized, and then it's handled. */
+    private var doneTalking = false
+
     /** The request on screen. One that was still running at [startOver] isn't, so what it comes to isn't shown. */
     private var current: Any? = null
+
+    /** While nobody sees the screen: since when, and the wait before the microphone goes off. */
+    private var unseen: Pair<TimeMark, Job>? = null
+    private var loading: Job? = null
     private var cardNames: List<CardName>? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -220,17 +235,54 @@ class AskViewModel(
                 storeQuestion.compareAndSet(StoreQuestion.DidNotOpen, StoreQuestion.None)
             }
         }
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             delivery.request()
             delivery.state.first { it == DeliveryState.Delivered }
-            modelStatus.value = try {
-                model.load()
-                // Ready means fast: on Android this creates and primes the conversation the first question uses.
-                prepareForQuestions()
-                ModelStatus.Ready
-            } catch (e: ModelUnavailableException) {
-                ModelStatus.Unavailable(e.message ?: "Model unavailable")
+            loadModel()
+        }
+    }
+
+    private suspend fun loadModel() {
+        modelStatus.value = try {
+            model.load()
+            // Ready means fast: on Android this creates and primes the conversation the first question uses.
+            prepareForQuestions()
+            ModelStatus.Ready
+        } catch (e: ModelUnavailableException) {
+            ModelStatus.Unavailable(e.message ?: "Model unavailable")
+        }
+    }
+
+    /** The screen is there to be seen: just opened, or back from another app. */
+    fun seen() {
+        unseen?.let { (since, wait) ->
+            // iOS can suspend the app before the wait is over. Then it's over now.
+            if (wait.isActive && since.elapsedNow() > OUT_OF_SIGHT) stopListening()
+            wait.cancel()
+        }
+        unseen = null
+        // They may be back from turning Apple Intelligence on, as the reason on screen asks.
+        val status = modelStatus.value
+        if (status is ModelStatus.Unavailable && loading?.isActive != true) {
+            loading = viewModelScope.launch {
+                loadModel()
+                if (modelStatus.value == ModelStatus.Ready) {
+                    // The question that got the reason for an answer can be asked again.
+                    session.update { if (it.failure?.message == status.reason) it.copy(failure = null, needsModel = true) else it }
+                }
             }
+        }
+    }
+
+    /**
+     * Nobody sees the screen. The microphone doesn't stay on for that, but what was said so far is kept and handled, as if
+     * they'd tapped the stop button. Not right away: while the phone turns, there's no screen for a moment either.
+     */
+    fun unseen() {
+        if (listeningJob?.isActive != true) return
+        unseen = TimeSource.Monotonic.markNow() to viewModelScope.launch {
+            delay(OUT_OF_SIGHT)
+            stopListening()
         }
     }
 
@@ -263,6 +315,11 @@ class AskViewModel(
         if (!movedOn) analytics.track(AnalyticsEvent.ModelDownload(result.step()))
     }
 
+    /** The screen that was asking the store is gone, so nothing may come of it. A dialog that's already open still answers. */
+    fun storeQuestionGone() {
+        storeQuestion.compareAndSet(StoreQuestion.Asking, StoreQuestion.None)
+    }
+
     /** Typed, tapped (a suggestion) or said: the same words are handled the same way. */
     fun ask(text: String) {
         val input = text.trim()
@@ -274,13 +331,18 @@ class AskViewModel(
         if (listeningJob?.isActive == true || session.value.thinking) return
         planned.value = null
         session.value = Session(listening = "")
+        doneTalking = false
         listeningJob = viewModelScope.launch {
             var transcript = ""
             try {
                 val phrases = cardNames().flatMap { CardMatcher.spokenForms(it.name) }.distinct()
-                speech.listen(phrases).collect {
-                    transcript = it
-                    session.update { s -> s.copy(listening = it) }
+                coroutineScope {
+                    hearing = launch {
+                        speech.listen(phrases).collect {
+                            transcript = it
+                            session.update { s -> s.copy(listening = it) }
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -291,33 +353,49 @@ class AskViewModel(
             if (transcript.isBlank()) {
                 session.value = Session(failure = AskFailure("", "Didn't hear anything. Tap the mic and try again.", null))
             } else {
+                listeningJob = null // done talking: from here on it's like a typed one, which leaving doesn't stop
                 handle(transcript, InputMethod.Voice)
             }
         }
     }
 
     /** Done talking: what was just said is still recognized, then it's handled like typed input. */
-    fun stopListening() = speech.stop()
+    fun stopListening() {
+        doneTalking = true
+        speech.stop()
+        val job = listeningJob ?: return
+        viewModelScope.launch {
+            delay(LAST_WORDS)
+            // The recognizer never said it was done. What it heard until now is handled, rather than listening forever.
+            if (listeningJob === job) hearing?.cancel()
+        }
+    }
 
-    /** Leaving the screen: the microphone goes off and nothing is handled. */
+    /** Leaving the screen: the microphone goes off, and what was being said isn't handled, unless they were done talking. */
     fun leave() {
-        listeningJob?.cancel()
-        session.update { it.copy(listening = null, needsModel = false) }
+        if (!doneTalking) {
+            listeningJob?.cancel()
+            session.update { it.copy(listening = null) }
+        }
+        session.update { it.copy(needsModel = false) }
         storeQuestion.value = StoreQuestion.None
     }
 
     /**
-     * Opened with a new question, the [draft]: the last one and its answer go. If it's still being answered, that goes on
-     * by itself (Gemma can't stop halfway, and gets the next conversation ready when it's done), but nothing of it is
-     * shown.
+     * Opened with a new question, the [draft] (empty when it's about to be said): the last one and its answer go. If it's
+     * still being answered, that goes on by itself (Gemma can't stop halfway, and gets the next conversation ready when
+     * it's done), but nothing of it is shown.
      */
     fun startOver(draft: String) {
+        listeningJob?.cancel()
+        listeningJob = null
         current = null
         planned.value = null
         session.value = Session(input = draft)
     }
 
     fun microphoneDenied() {
+        startOver("")
         session.value = Session(failure = AskFailure("", "PokeCollect needs the microphone to hear you. Allow it in Settings, then try again.", null))
     }
 
@@ -331,10 +409,9 @@ class AskViewModel(
     fun markCaught() {
         val found = session.value.cards ?: return
         val ids = found.picks.filter { it.selected }.mapNotNull { it.card?.id }.distinct()
-        viewModelScope.launch {
-            repository.markCaught(ids)
-            session.update { it.copy(cards = null, marked = ids.size) }
-        }
+        // Right away, so a second tap finds nothing left to mark.
+        session.update { it.copy(cards = null, marked = ids.size) }
+        viewModelScope.launch { repository.markCaught(ids) }
         if (ids.isNotEmpty()) {
             analytics.track(
                 AnalyticsEvent.CardsCaught(
@@ -490,6 +567,12 @@ class AskViewModel(
 
     private companion object {
         const val ALTERNATIVES = 4
+
+        /** Longer than it takes to make the screen again when the phone turns. */
+        val OUT_OF_SIGHT = 2.seconds
+
+        /** Longer than a recognizer needs for the last words: the iPhone's gives up after 3 s by itself. */
+        val LAST_WORDS = 4.seconds
     }
 }
 

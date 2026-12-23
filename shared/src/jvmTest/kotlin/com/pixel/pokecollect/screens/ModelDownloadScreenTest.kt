@@ -102,6 +102,16 @@ class ModelDownloadScreenTest : ScreenTest() {
         }
     }
 
+    /** The screen that asked is gone, and its answer with it: the button is back, not a wait without end. */
+    @Test
+    fun turningThePhoneWhileTheStoreIsAskedBringsTheButtonBack() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
+        waitForText(DownloadNow)
+        onNodeWithText(DownloadNow).performClick()
+        waitForText("Asking Google Play…")
+        turnThePhone()
+        waitForText(DownloadNow)
+    }
+
     @Test
     fun aCopyNotFromPlayIsToldWhereToGetIt() = openAsk(DeliveryState.NeedsConfirmation, answer = { DownloadConfirmation.NotShown }) {
         waitForText("Continue")
