@@ -59,6 +59,8 @@ fun LevelScreen(
     state: LevelUiState,
     onLevelChange: (ChallengeLevel) -> Unit,
     onSwitchChange: (key: String, on: Boolean) -> Unit,
+    /** "Set includes" was opened (not closed). */
+    onIncludesOpen: () -> Unit,
     /** The set's cards as a binder page, before tracking it. */
     onPreview: () -> Unit,
     onConfirm: () -> Unit,
@@ -90,7 +92,15 @@ fun LevelScreen(
         if (ready.rarities.isNotEmpty()) {
             item(key = "rarities") {
                 var open by rememberSaveable { mutableStateOf(false) }
-                PokeCollectSection(if (ready.ofIllustrator) "Includes" else "Set includes", ready.raritySummary, expanded = open, onExpandedChange = { open = it }) {
+                PokeCollectSection(
+                    if (ready.ofIllustrator) "Includes" else "Set includes",
+                    ready.raritySummary,
+                    expanded = open,
+                    onExpandedChange = {
+                        open = it
+                        if (it) onIncludesOpen()
+                    },
+                ) {
                     ready.rarities.forEach { option -> SwitchRow(option, onChange = { onSwitchChange(option.key, it) }) }
                 }
             }

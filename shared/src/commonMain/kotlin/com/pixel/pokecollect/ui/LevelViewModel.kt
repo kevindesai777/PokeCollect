@@ -2,6 +2,8 @@ package com.pixel.pokecollect.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.analytics.Analytics
+import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -99,6 +101,7 @@ class LevelViewModel(
     private val subject: ChallengeSubject,
     private val catalogue: CatalogueRepository,
     private val challenges: ChallengeRepository,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private class Loaded(
@@ -223,6 +226,23 @@ class LevelViewModel(
 
     fun setSwitch(key: String, on: Boolean) = choice.update { current ->
         current?.copy(second = if (on) current.second - key else current.second + key)
+    }
+
+    /** True once "Set includes" was opened on this visit: opening it again isn't reported. */
+    private var includesOpened = false
+
+    fun includesOpened() {
+        val ready = uiState.value as? LevelUiState.Ready ?: return
+        if (includesOpened) return
+        includesOpened = true
+        analytics.track(
+            AnalyticsEvent.SetIncludesOpened(
+                setId = (subject as? ChallengeSubject.OfSet)?.setId,
+                level = ready.level,
+                tracked = ready.tracked,
+                illustratorId = (subject as? ChallengeSubject.OfIllustrator)?.illustratorId,
+            ),
+        )
     }
 
     /** True from the first confirm until it's done: a second tap mustn't start (or report) the challenge twice. */

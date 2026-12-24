@@ -59,7 +59,7 @@ val viewModelModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::TrackViewModel)
     viewModelOf(::IllustratorPickerViewModel)
-    viewModel { (subject: ChallengeSubject) -> LevelViewModel(subject, get(), get()) }
+    viewModel { (subject: ChallengeSubject) -> LevelViewModel(subject, get(), get(), get()) }
     viewModel { (subject: ChallengeSubject) -> SetPreviewViewModel(subject, get(), get()) }
     viewModel { (challengeId: Long) -> SetViewModel(challengeId, get(), get(), get(), get()) }
     viewModel { (challengeId: Long, source: BulkTickSource) -> BulkTickViewModel(challengeId, source, get(), get(), get(), get()) }

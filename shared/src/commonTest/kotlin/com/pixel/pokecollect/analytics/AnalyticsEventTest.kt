@@ -155,6 +155,17 @@ class AnalyticsEventTest {
     }
 
     @Test
+    fun openingSetIncludesSaysWhereAndWhetherItsTracked() {
+        val set = AnalyticsEvent.SetIncludesOpened("me02.5", ChallengeLevel.Set, tracked = false)
+        assertEquals("set_includes_opened", set.name)
+        assertEquals(mapOf("kind" to "set", "set_id" to "me02.5", "level" to "set", "tracked" to false), set.properties)
+        assertEquals(
+            mapOf("kind" to "illustrator", "illustrator_id" to "sui", "level" to "master", "tracked" to true),
+            AnalyticsEvent.SetIncludesOpened(null, ChallengeLevel.Master, tracked = true, illustratorId = "sui").properties,
+        )
+    }
+
+    @Test
     fun aSetSaysWhichRarityGroupsItLeavesOut() {
         // Ascended Heroes without its special illustration and secret rares; the Dex Challenge has none to say.
         val started = AnalyticsEvent.ChallengeStarted(
