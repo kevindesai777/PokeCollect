@@ -494,7 +494,8 @@ class AskViewModel(
      */
     private fun trackDelivery() = viewModelScope.launch {
         var requested = false
-        delivery.state.distinctUntilChangedBy { it::class }.collect { state ->
+        // One failure after another is news when the reason is: the store hadn't answered, and then it had.
+        delivery.state.distinctUntilChangedBy { (it as? DeliveryState.Failed)?.problem ?: it::class }.collect { state ->
             if (state == DeliveryState.Checking) return@collect
             if (state == DeliveryState.Delivered) {
                 if (settings.modelDownloadPending) {
@@ -515,7 +516,7 @@ class AskViewModel(
                 is DeliveryState.Failed -> DownloadStep.Failed
                 else -> null
             }
-            step?.let { analytics.track(AnalyticsEvent.ModelDownload(it)) }
+            step?.let { analytics.track(AnalyticsEvent.ModelDownload(it, (state as? DeliveryState.Failed)?.problem)) }
         }
     }
 

@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.asStateFlow
 interface ModelDelivery {
     val state: StateFlow<DeliveryState>
 
-    /** Starts or resumes the download if the model isn't on the phone yet. Safe to call again. */
+    /**
+     * Starts or resumes the download if the model isn't on the phone yet. Safe to call again. After a
+     * [DeliveryState.Failed] it's [DeliveryState.Checking] again until the store answers.
+     */
     fun request()
 }
 
@@ -32,7 +35,33 @@ sealed interface DeliveryState {
     /** The store has to confirm the download, e.g. for an app that wasn't installed from it. */
     data object NeedsConfirmation : DeliveryState
 
-    data class Failed(val reason: String) : DeliveryState
+    /** [reason] is for the person; [problem] is the same in one word, for the usage stats. */
+    data class Failed(val reason: String, val problem: DownloadProblem) : DeliveryState
+}
+
+/** Why the model didn't come. The names go into the usage stats, so renaming one splits its history. */
+enum class DownloadProblem {
+    /** The store hasn't said anything. It still can: then the download goes on from there. */
+    NoAnswer,
+    NoConnection,
+    NoSpace,
+
+    /** The store has no such pack for this version of the app. */
+    PackUnavailable,
+
+    /** This copy of the app isn't from the store, or the phone has no store that can deliver it. */
+    NotFromPlay,
+
+    /** The store won't download it now, e.g. with the app in the background. */
+    AccessDenied,
+
+    /** Something went wrong in the store itself. */
+    StoreError,
+    Cancelled,
+
+    /** It came, without the model in it. */
+    FileMissing,
+    Other,
 }
 
 /** iOS: Apple's Foundation Models is part of the OS. */

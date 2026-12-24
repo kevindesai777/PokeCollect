@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -380,8 +381,11 @@ private fun DeliveryStatus(
     onConfirm: () -> Unit,
 ) {
     fun mb(bytes: Long) = bytes / 1_000_000
+    // The button goes away with the tap, so what comes of it is read out (see StoreQuestionStatus).
+    var triedAgain by remember { mutableStateOf(false) }
+    val sinceTheTap = if (triedAgain) readOut else Modifier
     when (delivery) {
-        DeliveryState.Checking, DeliveryState.Delivered -> PokeCollectSpinner("Looking for $modelName…")
+        DeliveryState.Checking, DeliveryState.Delivered -> PokeCollectSpinner("Looking for $modelName…", sinceTheTap)
         is DeliveryState.Downloading -> {
             val total = delivery.totalBytes
             PokeCollectSpinner(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…")
@@ -410,8 +414,8 @@ private fun DeliveryStatus(
             onConfirm,
         )
         is DeliveryState.Failed -> {
-            Text(delivery.reason, style = small)
-            PokeCollectButton("Try again", onRetry, size = ButtonSize.Small)
+            Text(delivery.reason, sinceTheTap, style = small)
+            PokeCollectButton("Try again", { triedAgain = true; onRetry() }, size = ButtonSize.Small)
         }
     }
 }

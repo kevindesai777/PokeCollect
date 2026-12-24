@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.model.ModelUnavailableException
@@ -37,6 +38,7 @@ class ModelDownloadScreenTest : ScreenTest() {
     private val downloadState get() = delivery.state
 
     private val steps get() = analytics.events.filterIsInstance<AnalyticsEvent.ModelDownload>().map { it.step }
+    private val problems get() = analytics.events.filterIsInstance<AnalyticsEvent.ModelDownload>().map { it.problem }
 
     @Test
     fun downloadNowReportsTheTap() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
@@ -229,6 +231,41 @@ class ModelDownloadScreenTest : ScreenTest() {
         }
     }
 
+    /** Google Play says nothing for a while, then why (2026-12-24: a phone on Wi-Fi without internet). */
+    @Test
+    fun aStoreThatDoesNotAnswerCanBeAskedAgain() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil { delivery.requests == 1 }
+        assertEquals(emptyList(), steps)
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        assertAccessible("Ask, Google Play isn't answering")
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        val before = delivery.requests
+        onNodeWithText("Try again").performClick()
+        waitForText(Looking)
+        onNodeWithText(Looking).assert(readOut)
+        assertEquals(before + 1, delivery.requests)
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        onNodeWithText(NoAnswer.reason).assert(readOut)
+        downloadState.value = DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)
+        waitForText("No connection.")
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Failed, DownloadStep.Failed)
+        assertEquals(listOf(null, DownloadProblem.NoAnswer, DownloadProblem.NoAnswer, DownloadProblem.NoConnection), problems)
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForTextGone("Try again")
+    }
+
+    @Test
+    fun aStoreThatDoesNotAnswerIsSaidInFullAtTheLargestText() = openAsk(DeliveryState.Checking, screen = Phone.withText(200)) {
+        waitForText(Looking)
+        waitUntil { delivery.requests == 1 }
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        assertEquals(emptyList(), cutOffTexts().filter { "Google Play" in it || "again" in it })
+    }
+
     /** Waits for exactly these [expected] steps: the ViewModel hears of the download on its own thread. */
     private fun ComposeUiTest.waitForSteps(vararg expected: DownloadStep) {
         try {
@@ -269,6 +306,8 @@ class ModelDownloadScreenTest : ScreenTest() {
 
     private companion object {
         const val DownloadNow = "Download now"
+        const val Looking = "Looking for rules only…" // the model's name here
+        val NoAnswer = DeliveryState.Failed("Google Play isn't answering. Check your connection, then try again.", DownloadProblem.NoAnswer)
 
         /** A screen reader says it when it appears or changes. */
         val readOut = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
@@ -285,6 +324,7 @@ class FakeDelivery : ModelDelivery {
 
     override fun request() {
         requests++
+        if (state.value is DeliveryState.Failed) state.value = DeliveryState.Checking
     }
 }
 

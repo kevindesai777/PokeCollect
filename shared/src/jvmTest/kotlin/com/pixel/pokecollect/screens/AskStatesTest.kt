@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.voice.MicrophoneAnswer
 import kotlin.test.Test
@@ -128,6 +129,23 @@ class AskStatesTest : ScreenTest() {
             meanwhile = { delivery.state.value = DeliveryState.Delivered },
         ) {
             openAsk()
+            ask(Fire)
+        },
+        AskState(
+            "the store not answering",
+            NeedsTheModel,
+            remembered = null,
+            field = Fire,
+            setUp = {
+                delivery.state.value = DeliveryState.Checking
+                loadModules(listOf(module { single<LocalModel> { LateGemma(delivery) } }))
+            },
+            meanwhile = { delivery.state.value = DeliveryState.Delivered },
+        ) {
+            val before = delivery.requests
+            openAsk()
+            waitUntil("the store asked", Patience) { delivery.requests > before }
+            delivery.state.value = DeliveryState.Failed("Google Play isn't answering.", DownloadProblem.NoAnswer)
             ask(Fire)
         },
         AskState("microphone refused", MicDenied, MicDenied) {

@@ -3,6 +3,7 @@ package com.pixel.pokecollect.analytics
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.images.ImageTrouble
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.step
 import com.posthog.kmp.PostHogEvent
@@ -259,6 +260,18 @@ class AnalyticsEventTest {
         assertEquals("continue_tapped", AnalyticsEvent.ModelDownload(DownloadStep.ContinueTapped).properties["step"])
         assertEquals("remove_from_home", AnalyticsEvent.ChallengeMenu(MenuChoice.RemoveFromHome, ChallengeKind.Dex).properties["action"])
         assertEquals("catch_effects", AnalyticsEvent.SettingChanged(Setting.CatchEffects, "false").properties["setting"])
+    }
+
+    @Test
+    fun aFailedDownloadSaysWhy() {
+        assertEquals(mapOf<String, Any>("step" to "requested"), AnalyticsEvent.ModelDownload(DownloadStep.Requested).properties)
+        assertEquals(
+            listOf(
+                "no_answer", "no_connection", "no_space", "pack_unavailable", "not_from_play", "access_denied", "store_error",
+                "cancelled", "file_missing", "other",
+            ),
+            DownloadProblem.entries.map { AnalyticsEvent.ModelDownload(DownloadStep.Failed, it).properties["reason"] },
+        )
     }
 
     @Test
