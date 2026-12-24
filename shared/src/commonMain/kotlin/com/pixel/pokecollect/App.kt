@@ -426,6 +426,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 state = state,
                 onLevelChange = viewModel::setLevel,
                 onSwitchChange = viewModel::setSwitch,
+                onIncludesOpen = viewModel::includesOpened,
                 onPreview = { nav.open(PreviewIllustrator(key.illustratorId)) },
                 onConfirm = {
                     viewModel.confirm { challengeId, started ->
@@ -472,6 +473,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 state = state,
                 onLevelChange = viewModel::setLevel,
                 onSwitchChange = viewModel::setSwitch,
+                onIncludesOpen = viewModel::includesOpened,
                 onPreview = { nav.open(PreviewSet(key.setId)) },
                 onConfirm = {
                     viewModel.confirm { challengeId, started ->

@@ -109,7 +109,7 @@ abstract class IllustratorScreensTest {
     @Test
     fun theLevelStepCountsAnIllustratorsCardsAndStartsTheirChallenge() = runTest(timeout = 60.seconds) {
         val catalogue = backgroundScope.catalogue()
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges, analytics).kept()
         val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
         assertEquals("Yuka Morii", ready.title)
         assertTrue(ready.ofIllustrator)
@@ -141,7 +141,7 @@ abstract class IllustratorScreensTest {
 
     @Test
     fun aCareerAcrossErasHasEditionsAndReversesAtMaster() = runTest(timeout = 60.seconds) {
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), backgroundScope.catalogue(), challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), backgroundScope.catalogue(), challenges, analytics).kept()
         val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
         // The screen then says "each card's Unlimited and 1st Edition prints and its reverse holo" (no set has both).
         assertEquals(com.pixel.pokecollect.data.SetReverses.BesideTheCard, ready.reverses)
@@ -152,7 +152,7 @@ abstract class IllustratorScreensTest {
     fun nothingToCollectStartsNothing() = runTest(timeout = 60.seconds) {
         val catalogue = backgroundScope.catalogue()
         // Acorviart's one card is a Black Star Promo: no "Also collect" to switch everything off with.
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("acorviart"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("acorviart"), catalogue, challenges, analytics).kept()
         val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
         assertEquals(emptyList(), ready.alsoCollect)
         assertEquals(1, ready.setTotal)
@@ -168,7 +168,7 @@ abstract class IllustratorScreensTest {
 
     @Test
     fun aDoubleTapStartsAndReportsOnce() = runTest(timeout = 60.seconds) {
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("sui"), backgroundScope.catalogue(), challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("sui"), backgroundScope.catalogue(), challenges, analytics).kept()
         level.uiState.ready { it is LevelUiState.Ready }
         var calls = 0
         withContext(Dispatchers.Default) {
@@ -187,7 +187,7 @@ abstract class IllustratorScreensTest {
         val catalogue = backgroundScope.catalogue()
         val id = challenges.addIllustratorChallenge("yuka-morii", ChallengeLevel.Set)
         analytics.clear()
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges, analytics).kept()
         assertTrue((level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready).tracked)
         level.setLevel(ChallengeLevel.Master)
         level.setSwitch("sets:mcdonalds", on = false)
@@ -209,7 +209,7 @@ abstract class IllustratorScreensTest {
         challenges.setTicked(id, com.pixel.pokecollect.catalogue.CatalogueVersion("neo2-37:normal", "neo2-37", "neo2", "normal"), ticked = true)
         challenges.removeFromHome(id)
         analytics.clear()
-        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges, analytics).kept()
         assertEquals(false, (level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready).tracked, "off home: chosen again")
         assertEquals(id to true, confirm(level))
         assertEquals(setOf("neo2-37:normal"), challenges.observeTicks(id).first())
@@ -220,7 +220,7 @@ abstract class IllustratorScreensTest {
     @Test
     fun aSetsLevelStepAndScreenAreAsBefore() = runTest(timeout = 60.seconds) {
         val catalogue = backgroundScope.catalogue()
-        val level = LevelViewModel(ChallengeSubject.OfSet("swsh9"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfSet("swsh9"), catalogue, challenges, analytics).kept()
         val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
         assertEquals("Brilliant Stars" to false, ready.title to ready.ofIllustrator)
         assertEquals(listOf("swsh9tg"), ready.alsoCollect.map { it.key }, "its Trainer Gallery")
@@ -240,7 +240,7 @@ abstract class IllustratorScreensTest {
     @Test
     fun aSwordAndShieldSetsSwitchesAreItsAltArtsRainbowAndGoldCards() = runTest(timeout = 60.seconds) {
         val catalogue = backgroundScope.catalogue()
-        val level = LevelViewModel(ChallengeSubject.OfSet("swsh7"), catalogue, challenges).kept()
+        val level = LevelViewModel(ChallengeSubject.OfSet("swsh7"), catalogue, challenges, analytics).kept()
         val ready = level.uiState.ready { it is LevelUiState.Ready } as LevelUiState.Ready
         assertEquals(
             listOf(
@@ -250,6 +250,30 @@ abstract class IllustratorScreensTest {
             ready.rarities.map { it.label to it.count },
         )
         assertTrue(ready.rarities.all { it.on }, "every group counts until it's switched off")
+    }
+
+    /** Reported once a visit, with the level chosen by then and whether it's tracked already (Kevin, 2026-12-24). */
+    @Test
+    fun openingSetIncludesIsReportedOnceAVisit() = runTest(timeout = 60.seconds) {
+        val catalogue = backgroundScope.catalogue()
+        val set = LevelViewModel(ChallengeSubject.OfSet("swsh7"), catalogue, challenges, analytics).kept()
+        set.uiState.ready { it is LevelUiState.Ready }
+        assertEquals(emptyList(), analytics.events, "seeing the step isn't opening it")
+        set.setLevel(ChallengeLevel.Master)
+        set.uiState.ready { it is LevelUiState.Ready && it.level == ChallengeLevel.Master }
+        set.includesOpened()
+        set.includesOpened()
+        assertEquals(listOf<AnalyticsEvent>(AnalyticsEvent.SetIncludesOpened("swsh7", ChallengeLevel.Master, tracked = false)), analytics.events)
+
+        challenges.addIllustratorChallenge("yuka-morii", ChallengeLevel.Set)
+        analytics.clear()
+        val illustrator = LevelViewModel(ChallengeSubject.OfIllustrator("yuka-morii"), catalogue, challenges, analytics).kept()
+        illustrator.uiState.ready { it is LevelUiState.Ready }
+        illustrator.includesOpened()
+        assertEquals(
+            listOf<AnalyticsEvent>(AnalyticsEvent.SetIncludesOpened(null, ChallengeLevel.Set, tracked = true, illustratorId = "yuka-morii")),
+            analytics.events,
+        )
     }
 
     @Test

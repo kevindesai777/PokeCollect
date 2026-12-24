@@ -145,6 +145,23 @@ sealed interface AnalyticsEvent {
         }
     }
 
+    /**
+     * "Set includes" ("Includes" for an illustrator) opened on the level step: once a visit to the step, however often
+     * it's opened and closed. [tracked]: from a challenge already on home, not before starting it. Against
+     * [ChallengeStarted] and [ChallengeChanged] with every group counted: whether people see the switches and leave
+     * them on, or never open them (Kevin, 2026-12-24).
+     */
+    data class SetIncludesOpened(val setId: String?, val level: ChallengeLevel, val tracked: Boolean, val illustratorId: String? = null) : AnalyticsEvent {
+        override val name = "set_includes_opened"
+        override val properties = buildMap {
+            put("kind", (if (illustratorId != null) ChallengeKind.Illustrator else ChallengeKind.Set).value())
+            setId?.let { put("set_id", it) }
+            illustratorId?.let { put("illustrator_id", it) }
+            put("level", level.value())
+            put("tracked", tracked)
+        }
+    }
+
     /** A set's or illustrator's list ↔ binder button: the layout it switched to. */
     data class LayoutSwitched(val layout: SetLayout, val setId: String?, val level: ChallengeLevel, val illustratorId: String? = null) : AnalyticsEvent {
         override val name = "layout_switched"
