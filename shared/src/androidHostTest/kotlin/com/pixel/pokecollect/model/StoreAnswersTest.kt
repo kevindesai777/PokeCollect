@@ -103,6 +103,14 @@ class StoreAnswersTest {
         assertEquals(WaitingForWifi, answers.state.value)
     }
 
+    @Test
+    fun anAnswerThatSaysNothingIsNotOne() = waiting {
+        val request = answers.asked()
+        answers.answered(DeliveryState.Checking) // Play's status "unknown"
+        answers.failed(request, NoConnection)
+        assertEquals(DownloadProblem.NoConnection, problem)
+    }
+
     /** "Download now" asks Play again for its dialog: the wait stays on screen, and a failure is said. */
     @Test
     fun askingAgainWhileItWaitsForWifiKeepsThatOnScreen() = waiting {

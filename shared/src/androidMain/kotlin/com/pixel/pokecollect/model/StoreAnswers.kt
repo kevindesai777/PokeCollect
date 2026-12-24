@@ -25,9 +25,9 @@ internal class StoreAnswers(private val patience: Duration = 15.seconds) {
         return ++newest
     }
 
-    /** The store said where the model is. A request from before that says nothing new by failing. */
+    /** The store said where the model is. A request from before that says nothing new by failing, unless it's still not known. */
     fun answered(answer: DeliveryState) {
-        newest++
+        if (answer != DeliveryState.Checking) newest++
         _state.value = answer
     }
 
