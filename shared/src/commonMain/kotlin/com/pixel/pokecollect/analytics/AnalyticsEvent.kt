@@ -339,6 +339,9 @@ enum class DownloadStep {
     DialogAccepted,
     DialogDeclined,
     DialogNotShown,
+
+    /** The store hadn't answered (a [Failed] with [DownloadProblem.NoAnswer]), and now the download is running. */
+    Answered,
     Delivered,
     Failed,
 }

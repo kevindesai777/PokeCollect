@@ -12,6 +12,7 @@ import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.CollectionRepository
 import com.pixel.pokecollect.data.PokemonWithCollection
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.model.ModelUnavailableException
@@ -228,7 +229,6 @@ class AskViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AskUiState(model.displayName))
 
     init {
-        trackDelivery()
         viewModelScope.launch {
             // "Didn't open" is about the wait it was tapped in: not a later one, once the download has moved on.
             delivery.state.distinctUntilChangedBy { it::class }.drop(1).collect {
@@ -240,6 +240,8 @@ class AskViewModel(
             delivery.state.first { it == DeliveryState.Delivered }
             loadModel()
         }
+        // After asking, which clears a failure that an earlier ViewModel has reported.
+        trackDelivery()
     }
 
     private suspend fun loadModel() {
@@ -494,6 +496,7 @@ class AskViewModel(
      */
     private fun trackDelivery() = viewModelScope.launch {
         var requested = false
+        var unanswered = false
         // One failure after another is news when the reason is: the store hadn't answered, and then it had.
         delivery.state.distinctUntilChangedBy { (it as? DeliveryState.Failed)?.problem ?: it::class }.collect { state ->
             if (state == DeliveryState.Checking) return@collect
@@ -514,8 +517,11 @@ class AskViewModel(
                 is DeliveryState.WaitingForWifi -> DownloadStep.WaitingForWifi
                 DeliveryState.NeedsConfirmation -> DownloadStep.NeedsConfirmation
                 is DeliveryState.Failed -> DownloadStep.Failed
+                // Otherwise silent, but this tells a store that was only slow from one that never answered.
+                is DeliveryState.Downloading if unanswered -> DownloadStep.Answered
                 else -> null
             }
+            unanswered = (state as? DeliveryState.Failed)?.problem == DownloadProblem.NoAnswer
             step?.let { analytics.track(AnalyticsEvent.ModelDownload(it, (state as? DeliveryState.Failed)?.problem)) }
         }
     }

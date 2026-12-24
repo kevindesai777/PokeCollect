@@ -88,7 +88,7 @@ dashboard.
 - card names were heard or typed: how many, how many matched, and how many needed the AI model;
 - the AI model's download (Android): asked for, waiting for Wi-Fi or for you to confirm it, done or
   failed, and why it failed (no connection, not enough storage or Google Play not answering, for
-  example); whether you tapped the button to go ahead, and whether you then agreed to Google Play's
+  example), or that Google Play answered after all; whether you tapped the button to go ahead, and whether you then agreed to Google Play's
   own question, turned it down, or it couldn't open;
 - a challenge's menu was used (Remove from home, Undo, Start fresh): on the Dex Challenge, a set
   or an illustrator (by its set code or illustrator ID, and at which level);

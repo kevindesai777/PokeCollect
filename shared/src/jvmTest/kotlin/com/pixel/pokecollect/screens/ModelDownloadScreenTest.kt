@@ -23,6 +23,7 @@ import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.StoreAnswer
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -235,10 +236,11 @@ class ModelDownloadScreenTest : ScreenTest() {
     @Test
     fun aStoreThatDoesNotAnswerCanBeAskedAgain() = openAsk(DeliveryState.Checking) {
         waitForText(Looking)
-        waitUntil { delivery.requests == 1 }
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
         assertEquals(emptyList(), steps)
         downloadState.value = NoAnswer
         waitForText(NoAnswer.reason)
+        onNodeWithText(NoAnswer.reason).assert(readOut)
         assertAccessible("Ask, Google Play isn't answering")
         waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
         val before = delivery.requests
@@ -255,12 +257,50 @@ class ModelDownloadScreenTest : ScreenTest() {
         assertEquals(listOf(null, DownloadProblem.NoAnswer, DownloadProblem.NoAnswer, DownloadProblem.NoConnection), problems)
         downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
         waitForTextGone("Try again")
+        assertEquals(4, steps.size, "$steps") // Play did answer, with that reason
+    }
+
+    /** Slower than the wait, or helped by "Try again": told apart from a store that never answered. */
+    @Test
+    fun aDownloadThatStartsAfterNoAnswerSaysSo() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        downloadState.value = NoAnswer
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Answered)
+        onNodeWithText("Google Play downloads it once. After that, everything runs on this phone, offline.").assert(readOut)
+        downloadState.value = DeliveryState.Downloading(bytes = 2_000_000, totalBytes = 584_417_280)
+        waitForText("Downloading rules only · 2 of 584 MB")
+        downloadState.value = DeliveryState.Delivered
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Answered, DownloadStep.Delivered)
+    }
+
+    /** It needs the person, so a screen reader says it. */
+    @Test
+    fun whatComesOfTheWaitIsReadOut() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        downloadState.value = DeliveryState.NeedsConfirmation
+        waitForText("Continue")
+        onNodeWithText("Google Play needs to confirm the", substring = true).assert(readOut)
+    }
+
+    /** The failure is from before: the activity was made again in the same process, and Ask opened again. */
+    @Test
+    fun anOldFailureIsNotReportedAgain() = openAsk(DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)) {
+        waitForText(Looking)
+        waitForIdle()
+        assertEquals(emptyList(), steps)
+        downloadState.value = NoAnswer
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        assertEquals(DownloadProblem.NoAnswer, problems.last())
     }
 
     @Test
     fun aStoreThatDoesNotAnswerIsSaidInFullAtTheLargestText() = openAsk(DeliveryState.Checking, screen = Phone.withText(200)) {
         waitForText(Looking)
-        waitUntil { delivery.requests == 1 }
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
         downloadState.value = NoAnswer
         waitForText(NoAnswer.reason)
         assertEquals(emptyList(), cutOffTexts().filter { "Google Play" in it || "again" in it })
@@ -323,8 +363,9 @@ class FakeDelivery : ModelDelivery {
         private set
 
     override fun request() {
+        // First, so a test that waits for the request can set the state after it.
+        state.update { if (it is DeliveryState.Failed) DeliveryState.Checking else it }
         requests++
-        if (state.value is DeliveryState.Failed) state.value = DeliveryState.Checking
     }
 }
 

@@ -49,6 +49,9 @@ enum class DownloadProblem {
     /** The store has no such pack for this version of the app. */
     PackUnavailable,
 
+    /** The store doesn't have this version of the app, or not for this person (a release mistake, or a test track). */
+    AppUnavailable,
+
     /** This copy of the app isn't from the store, or the phone has no store that can deliver it. */
     NotFromPlay,
 

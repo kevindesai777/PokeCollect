@@ -15,16 +15,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -42,8 +37,8 @@ import kotlin.time.Duration.Companion.seconds
 class AiPackModelDelivery(private val context: Context) : ModelDelivery {
     private val manager = AiPackManagerFactory.getInstance(context)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val _state = MutableStateFlow<DeliveryState>(DeliveryState.Checking)
-    override val state: StateFlow<DeliveryState> = _state.asStateFlow()
+    private val answers = StoreAnswers()
+    override val state: StateFlow<DeliveryState> = answers.state
 
     private val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val listener = AiPackStateUpdateListener { pack ->
@@ -55,32 +50,27 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
     private var listening = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    /** Counts the calls to Play: an older one that fails late says nothing about the newest. */
-    private var asked = 0
-
     /** The model file, or null while it isn't on the phone. Don't cache it: app updates move the pack. */
     fun modelFile(): File? = (if (debuggable) developerModelFile(context) else null) ?: packFile()
 
     override fun request() {
         if (modelFile() != null) {
-            _state.value = DeliveryState.Delivered
+            answers.answered(DeliveryState.Delivered)
             return
         }
         if (!listening) {
             manager.registerListener(listener)
             listening = true
-            scope.launch { _state.giveUpWaiting() }
+            scope.launch { answers.giveUpWaiting() }
         }
-        // "Try again": looking for it once more, not still the old failure.
-        _state.update { if (it is DeliveryState.Failed) DeliveryState.Checking else it }
-        val request = ++asked
+        val request = answers.asked()
         // On-demand: nothing downloads until this call. fetch() starts the download, or resumes
         // one that stopped (the app closed, or the connection dropped).
         manager.fetch(listOf(PACK))
             .addOnSuccessListener { states -> states.packStates()[PACK]?.let(::update) }
             .addOnFailureListener { e ->
                 Log.w(TAG, "fetch($PACK) failed", e)
-                if (request == asked) _state.value = failed((e as? ApiException)?.statusCode)
+                answers.failed(request, failed((e as? ApiException)?.statusCode))
             }
     }
 
@@ -96,12 +86,14 @@ class AiPackModelDelivery(private val context: Context) : ModelDelivery {
     private fun update(pack: AiPackState) {
         val next = deliveryState(pack.status(), pack.errorCode(), pack.bytesDownloaded(), pack.totalBytesToDownload())
         Log.i(TAG, "$PACK: status ${pack.status()}, ${pack.bytesDownloaded()} / ${pack.totalBytesToDownload()} bytes, error ${pack.errorCode()}")
-        _state.value = when {
-            // Completed only counts once the file is really there.
-            next == DeliveryState.Delivered && packFile() == null ->
-                DeliveryState.Failed("The model downloaded, but $MODEL_FILE isn't in it.", DownloadProblem.FileMissing)
-            else -> next
-        }
+        answers.answered(
+            when {
+                // Completed only counts once the file is really there.
+                next == DeliveryState.Delivered && packFile() == null ->
+                    DeliveryState.Failed("The model downloaded, but $MODEL_FILE isn't in it.", DownloadProblem.FileMissing)
+                else -> next
+            },
+        )
     }
 
     private fun packFile(): File? =
@@ -132,23 +124,6 @@ internal suspend fun openDialog(
     return opened
 }
 
-/**
- * Play can take minutes to say anything, or never do (a phone on Wi-Fi without internet, 2026-12-24: almost four
- * minutes). After [patience] in [DeliveryState.Checking] this says so, which brings "Try again". The request itself
- * isn't given up: when Play does answer, the state follows.
- */
-internal suspend fun MutableStateFlow<DeliveryState>.giveUpWaiting(patience: Duration = 15.seconds) {
-    collectLatest { state ->
-        if (state == DeliveryState.Checking) {
-            delay(patience)
-            compareAndSet(
-                DeliveryState.Checking,
-                DeliveryState.Failed("Google Play isn't answering. Check your connection, then try again.", DownloadProblem.NoAnswer),
-            )
-        }
-    }
-}
-
 /** Play's pack status, in the app's words. */
 internal fun deliveryState(status: Int, errorCode: Int, bytes: Long, totalBytes: Long): DeliveryState = when (status) {
     AiPackStatus.COMPLETED -> DeliveryState.Delivered
@@ -169,8 +144,9 @@ internal fun failed(errorCode: Int?): DeliveryState.Failed = when (errorCode) {
     AiPackErrorCode.INSUFFICIENT_STORAGE ->
         DeliveryState.Failed("Not enough storage for the model (about 600 MB). Free some space and try again.", DownloadProblem.NoSpace)
     AiPackErrorCode.PACK_UNAVAILABLE -> DeliveryState.Failed(NOT_FROM_PLAY, DownloadProblem.PackUnavailable)
-    AiPackErrorCode.APP_UNAVAILABLE, AiPackErrorCode.APP_NOT_OWNED, AiPackErrorCode.UNRECOGNIZED_INSTALLATION,
-    AiPackErrorCode.API_NOT_AVAILABLE -> DeliveryState.Failed(NOT_FROM_PLAY, DownloadProblem.NotFromPlay)
+    AiPackErrorCode.APP_UNAVAILABLE -> DeliveryState.Failed(NOT_FROM_PLAY, DownloadProblem.AppUnavailable)
+    AiPackErrorCode.APP_NOT_OWNED, AiPackErrorCode.UNRECOGNIZED_INSTALLATION, AiPackErrorCode.API_NOT_AVAILABLE,
+    PLAY_STORE_NOT_FOUND -> DeliveryState.Failed(NOT_FROM_PLAY, DownloadProblem.NotFromPlay)
     null -> DeliveryState.Failed("The model download didn't start. Try again.", DownloadProblem.Other)
     else -> DeliveryState.Failed(
         "The model download failed (error $errorCode). Try again.",
@@ -181,6 +157,9 @@ internal fun failed(errorCode: Int?): DeliveryState.Failed = when (errorCode) {
         },
     )
 }
+
+/** In Play's documentation and its library's code, but missing from [AiPackErrorCode] (ai-delivery 0.2.0-beta01). */
+internal const val PLAY_STORE_NOT_FOUND = -11
 
 private const val NOT_FROM_PLAY = "This copy of PokeCollect can't get the model from Google Play. Install it from Play. " +
     "Development build: adb push $MODEL_FILE /data/local/tmp/llm/"

@@ -352,6 +352,7 @@ private fun DownloadCard(state: AskUiState, onRetryDownload: () -> Unit, onConfi
 @Composable
 private fun StoreQuestionStatus(
     question: StoreQuestion,
+    waited: Boolean,
     why: String,
     button: String,
     otherWay: String,
@@ -361,7 +362,7 @@ private fun StoreQuestionStatus(
     val didNotOpen = question == StoreQuestion.DidNotOpen
     // Read out from the tap on: the button goes away, so a screen reader would say nothing. Not before, or it would
     // come up again after every answer that has the download below it.
-    val sinceTheTap = if (question == StoreQuestion.None) Modifier else readOut
+    val sinceTheTap = if (question == StoreQuestion.None && !waited) Modifier else readOut
     Text(if (didNotOpen) "Google Play didn't open its download prompt. Try again, or $otherWay." else why, sinceTheTap, style = small)
     if (question == StoreQuestion.Asking) {
         PokeCollectSpinner("Asking Google Play…", readOut)
@@ -381,22 +382,28 @@ private fun DeliveryStatus(
     onConfirm: () -> Unit,
 ) {
     fun mb(bytes: Long) = bytes / 1_000_000
-    // The button goes away with the tap, so what comes of it is read out (see StoreQuestionStatus).
+    // Read out: "Looking for…" after "Try again", whose button goes away with the tap, and what comes of any wait that was
+    // on screen here. Not without one (see StoreQuestionStatus).
     var triedAgain by remember { mutableStateOf(false) }
-    val sinceTheTap = if (triedAgain) readOut else Modifier
+    var waited by remember { mutableStateOf(false) }
+    if (delivery == DeliveryState.Checking) LaunchedEffect(Unit) { waited = true }
+    val afterTheWait = if (waited) readOut else Modifier
     when (delivery) {
-        DeliveryState.Checking, DeliveryState.Delivered -> PokeCollectSpinner("Looking for $modelName…", sinceTheTap)
+        DeliveryState.Checking, DeliveryState.Delivered ->
+            PokeCollectSpinner("Looking for $modelName…", if (triedAgain) readOut else Modifier)
         is DeliveryState.Downloading -> {
             val total = delivery.totalBytes
             PokeCollectSpinner(if (total > 0) "Downloading $modelName · ${mb(delivery.bytes)} of ${mb(total)} MB" else "Downloading $modelName…")
             if (total > 0) {
                 PokeCollectProgressBar(delivery.bytes.toFloat() / total, size = ProgressBarSize.Small)
             }
-            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", style = small.copy(color = LocalMutedContentColor.current))
+            // Not the line above, which changes all the time.
+            Text("Google Play downloads it once. After that, everything runs on this phone, offline.", afterTheWait, style = small.copy(color = LocalMutedContentColor.current))
         }
         // Also on Wi-Fi with a data limit, so it never says there's no Wi-Fi.
         is DeliveryState.WaitingForWifi -> StoreQuestionStatus(
             question,
+            waited,
             why = "Google Play is waiting for Wi-Fi without a data limit to download $modelName" +
                 (if (delivery.totalBytes > 0) " (${mb(delivery.totalBytes)} MB)" else "") +
                 ". Downloading it now may use your mobile data.",
@@ -407,6 +414,7 @@ private fun DeliveryStatus(
         )
         DeliveryState.NeedsConfirmation -> StoreQuestionStatus(
             question,
+            waited,
             why = "Google Play needs to confirm the $modelName download.",
             button = "Continue",
             otherWay = "install PokeCollect from Google Play",
@@ -414,7 +422,7 @@ private fun DeliveryStatus(
             onConfirm,
         )
         is DeliveryState.Failed -> {
-            Text(delivery.reason, sinceTheTap, style = small)
+            Text(delivery.reason, afterTheWait, style = small)
             PokeCollectButton("Try again", { triedAgain = true; onRetry() }, size = ButtonSize.Small)
         }
     }

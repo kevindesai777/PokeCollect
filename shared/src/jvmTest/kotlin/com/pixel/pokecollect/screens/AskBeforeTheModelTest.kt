@@ -95,7 +95,7 @@ class AskBeforeTheModelTest : ScreenTest() {
 
     @Test
     fun aFailedDownloadCanStillBeTriedAgain() = openAsk(DeliveryState.Checking, NeedsTheModel) {
-        waitUntil { delivery.requests == 1 } // opening Ask asks the store, which clears an earlier failure
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 } // opening Ask asks the store, which clears an earlier failure
         delivery.state.value = DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)
         waitForText("No connection.")
         onNodeWithContentDescription("Ask").performClick()

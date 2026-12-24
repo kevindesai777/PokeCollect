@@ -267,8 +267,8 @@ class AnalyticsEventTest {
         assertEquals(mapOf<String, Any>("step" to "requested"), AnalyticsEvent.ModelDownload(DownloadStep.Requested).properties)
         assertEquals(
             listOf(
-                "no_answer", "no_connection", "no_space", "pack_unavailable", "not_from_play", "access_denied", "store_error",
-                "cancelled", "file_missing", "other",
+                "no_answer", "no_connection", "no_space", "pack_unavailable", "app_unavailable", "not_from_play", "access_denied",
+                "store_error", "cancelled", "file_missing", "other",
             ),
             DownloadProblem.entries.map { AnalyticsEvent.ModelDownload(DownloadStep.Failed, it).properties["reason"] },
         )
