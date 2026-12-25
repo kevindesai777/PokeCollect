@@ -3,6 +3,7 @@ package com.pixel.pokecollect.analytics
 import com.pixel.pokecollect.data.ChallengeKind
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.images.ImageTrouble
+import com.pixel.pokecollect.model.DownloadProblem
 
 /**
  * The events the app sends (Kevin, 2026-12-11). Properties are enum values, counts and catalogue set and
@@ -259,11 +260,15 @@ sealed interface AnalyticsEvent {
 
     /**
      * Android: the model's way from Google Play, from the first step that needs a download, with the taps that let it
-     * use mobile data and what became of the store's dialog.
+     * use mobile data and what became of the store's dialog. A failed one says why ([problem]): the store's own reason,
+     * or that the store hadn't answered.
      */
-    data class ModelDownload(val step: DownloadStep) : AnalyticsEvent {
+    data class ModelDownload(val step: DownloadStep, val problem: DownloadProblem? = null) : AnalyticsEvent {
         override val name = "model_download"
-        override val properties = mapOf("step" to step.value())
+        override val properties = buildMap {
+            put("step", step.value())
+            problem?.let { put("reason", it.value()) }
+        }
     }
 
     /**
@@ -334,6 +339,9 @@ enum class DownloadStep {
     DialogAccepted,
     DialogDeclined,
     DialogNotShown,
+
+    /** The store hadn't answered (a [Failed] with [DownloadProblem.NoAnswer]), and now the download is running. */
+    Answered,
     Delivered,
     Failed,
 }

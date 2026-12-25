@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.model.ModelDelivery
 import com.pixel.pokecollect.model.ModelUnavailableException
@@ -22,6 +23,7 @@ import com.pixel.pokecollect.settings.SettingsRepository
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.StoreAnswer
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,6 +39,7 @@ class ModelDownloadScreenTest : ScreenTest() {
     private val downloadState get() = delivery.state
 
     private val steps get() = analytics.events.filterIsInstance<AnalyticsEvent.ModelDownload>().map { it.step }
+    private val problems get() = analytics.events.filterIsInstance<AnalyticsEvent.ModelDownload>().map { it.problem }
 
     @Test
     fun downloadNowReportsTheTap() = openAsk(DeliveryState.WaitingForWifi(totalBytes = 584_417_280)) {
@@ -229,6 +232,80 @@ class ModelDownloadScreenTest : ScreenTest() {
         }
     }
 
+    /** Google Play says nothing for a while, then why (2026-12-24: a phone on Wi-Fi without internet). */
+    @Test
+    fun aStoreThatDoesNotAnswerCanBeAskedAgain() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        assertEquals(emptyList(), steps)
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        onNodeWithText(NoAnswer.reason).assert(readOut)
+        assertAccessible("Ask, Google Play isn't answering")
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        val before = delivery.requests
+        onNodeWithText("Try again").performClick()
+        waitForText(Looking)
+        onNodeWithText(Looking).assert(readOut)
+        assertEquals(before + 1, delivery.requests)
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        onNodeWithText(NoAnswer.reason).assert(readOut)
+        downloadState.value = DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)
+        waitForText("No connection.")
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Failed, DownloadStep.Failed)
+        assertEquals(listOf(null, DownloadProblem.NoAnswer, DownloadProblem.NoAnswer, DownloadProblem.NoConnection), problems)
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForTextGone("Try again")
+        assertEquals(4, steps.size, "$steps") // Play did answer, with that reason
+    }
+
+    /** Slower than the wait, or helped by "Try again": told apart from a store that never answered. */
+    @Test
+    fun aDownloadThatStartsAfterNoAnswerSaysSo() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        downloadState.value = NoAnswer
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        downloadState.value = DeliveryState.Downloading(bytes = 1_000_000, totalBytes = 584_417_280)
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Answered)
+        onNodeWithText("Google Play downloads it once. After that, everything runs on this phone, offline.").assert(readOut)
+        downloadState.value = DeliveryState.Downloading(bytes = 2_000_000, totalBytes = 584_417_280)
+        waitForText("Downloading rules only · 2 of 584 MB")
+        downloadState.value = DeliveryState.Delivered
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed, DownloadStep.Answered, DownloadStep.Delivered)
+    }
+
+    /** It needs the person, so a screen reader says it. */
+    @Test
+    fun whatComesOfTheWaitIsReadOut() = openAsk(DeliveryState.Checking) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        downloadState.value = DeliveryState.NeedsConfirmation
+        waitForText("Continue")
+        onNodeWithText("Google Play needs to confirm the", substring = true).assert(readOut)
+    }
+
+    /** The failure is from before: the activity was made again in the same process, and Ask opened again. */
+    @Test
+    fun anOldFailureIsNotReportedAgain() = openAsk(DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)) {
+        waitForText(Looking)
+        waitForIdle()
+        assertEquals(emptyList(), steps)
+        downloadState.value = NoAnswer
+        waitForSteps(DownloadStep.Requested, DownloadStep.Failed)
+        assertEquals(DownloadProblem.NoAnswer, problems.last())
+    }
+
+    @Test
+    fun aStoreThatDoesNotAnswerIsSaidInFullAtTheLargestText() = openAsk(DeliveryState.Checking, screen = Phone.withText(200)) {
+        waitForText(Looking)
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 }
+        downloadState.value = NoAnswer
+        waitForText(NoAnswer.reason)
+        assertEquals(emptyList(), cutOffTexts().filter { "Google Play" in it || "again" in it })
+    }
+
     /** Waits for exactly these [expected] steps: the ViewModel hears of the download on its own thread. */
     private fun ComposeUiTest.waitForSteps(vararg expected: DownloadStep) {
         try {
@@ -269,6 +346,8 @@ class ModelDownloadScreenTest : ScreenTest() {
 
     private companion object {
         const val DownloadNow = "Download now"
+        const val Looking = "Looking for rules only…" // the model's name here
+        val NoAnswer = DeliveryState.Failed("Google Play isn't answering. Check your connection, then try again.", DownloadProblem.NoAnswer)
 
         /** A screen reader says it when it appears or changes. */
         val readOut = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
@@ -284,6 +363,8 @@ class FakeDelivery : ModelDelivery {
         private set
 
     override fun request() {
+        // First, so a test that waits for the request can set the state after it.
+        state.update { if (it is DeliveryState.Failed) DeliveryState.Checking else it }
         requests++
     }
 }

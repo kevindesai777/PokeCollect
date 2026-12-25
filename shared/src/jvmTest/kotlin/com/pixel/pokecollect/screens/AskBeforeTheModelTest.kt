@@ -16,6 +16,7 @@ import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.DownloadStep
 import com.pixel.pokecollect.analytics.QuestionResult
 import com.pixel.pokecollect.model.DeliveryState
+import com.pixel.pokecollect.model.DownloadProblem
 import com.pixel.pokecollect.model.LocalModel
 import com.pixel.pokecollect.ui.DownloadConfirmation
 import com.pixel.pokecollect.ui.StoreAnswer
@@ -93,14 +94,17 @@ class AskBeforeTheModelTest : ScreenTest() {
     }
 
     @Test
-    fun aFailedDownloadCanStillBeTriedAgain() = openAsk(DeliveryState.Failed("No connection."), NeedsTheModel) {
+    fun aFailedDownloadCanStillBeTriedAgain() = openAsk(DeliveryState.Checking, NeedsTheModel) {
+        waitUntil(timeoutMillis = 10_000) { delivery.requests == 1 } // opening Ask asks the store, which clears an earlier failure
+        delivery.state.value = DeliveryState.Failed("No connection.", DownloadProblem.NoConnection)
         waitForText("No connection.")
         onNodeWithContentDescription("Ask").performClick()
         waitForText(QuestionFirst)
         onNodeWithText("No connection.").assertExists()
         val before = delivery.requests
         onNodeWithText("Try again").performClick()
-        waitForIdle()
+        waitForText("Looking for Gemma 3 1B…")
+        onNodeWithText(QuestionFirst).assertExists()
         assertEquals(before + 1, delivery.requests)
     }
 
