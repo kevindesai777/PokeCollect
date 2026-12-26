@@ -1,3 +1,4 @@
-- Track an illustrator: their cards from every set, set by set.
-- Choose what a set counts. Under "Set includes", switch off secret rares, full arts, alt arts, rainbow rares and the other rarity groups you don't collect.
+- Already collecting a set? Tick it in bulk by rarity, subset or version, then untick the ones you don't have. Undo takes it back.
+- Ask is steadier: turning your phone no longer cuts you off, a spoken question is still answered if you go back, and a new question opens on a clean screen.
+- Clearer messages when Ask isn't ready to answer yet.
 - Bug fixes.
