@@ -52,6 +52,8 @@ data class CardSet(
     val aliases: List<String>,
     /** Versions by kind ("reverse-pokeball" → 100), in catalogue order. */
     val totals: Map<String, Int>,
+    /** The English name while [name] is another language's: a search finds the set by either. */
+    val englishName: String? = null,
 ) {
     /** A set someone can track: everything except subsets, which come with their parent. */
     val isTrackable: Boolean get() = kind != SetKind.Subset
@@ -91,6 +93,8 @@ data class CatalogueCard(
     val illustratorIds: List<String> = emptyList(),
     /** In the order the card lists them. Every card has at least one. */
     val versions: List<CatalogueVersion>,
+    /** The English name while [name] is another language's: a search finds the card by either. */
+    val englishName: String? = null,
 )
 
 /**

@@ -28,8 +28,9 @@ class CatalogueLoader(
         }
         val index = CatalogueFiles.parseIndex(indexText)
         if (dao.version() == index.version) return false
-        val cards = withContext(Dispatchers.Default) {
-            index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }
+        val (cards, names) = withContext(Dispatchers.Default) {
+            val cards = index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }
+            cards to index.languages.map { CatalogueLanguages.parseNames(it, source.read(CatalogueLanguages.fileName(it)), index.sets, cards) }
         }
         dao.replaceAll(
             version = index.version,
@@ -42,6 +43,8 @@ class CatalogueLoader(
             },
             illustrators = index.illustrators.map { IllustratorEntity(it.id, it.name) },
             cardIllustrators = cards.flatMap { card -> card.illustratorIds.distinct().map { CardIllustratorEntity(it, card.id) } },
+            setNames = names.flatMap { it.sets },
+            cardNames = names.flatMap { it.cards },
         )
         // Housekeeping: gives back the disk space the swap left in the WAL. A failure costs only that space, so it
         // never fails the load.

@@ -116,6 +116,26 @@ data class VersionEntity(
     val rarityGroup: String?,
 )
 
+/**
+ * A set as printed in another language ([CardLanguage.code]). A row means the set was printed in it: a set without one
+ * isn't offered in that language.
+ */
+@Entity(tableName = "set_name", primaryKeys = ["language", "setId"])
+data class SetNameEntity(
+    val language: String,
+    val setId: String,
+    val name: String,
+)
+
+/** A card's name in another language, for the sets that have a [SetNameEntity]. */
+@Entity(tableName = "card_name", primaryKeys = ["language", "cardId"], indices = [Index(value = ["language", "setId"])])
+data class CardNameEntity(
+    val language: String,
+    val cardId: String,
+    val setId: String,
+    val name: String,
+)
+
 @Entity(tableName = "catalogue_meta")
 data class CatalogueMetaEntity(
     @PrimaryKey val key: String,

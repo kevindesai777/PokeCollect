@@ -12,6 +12,7 @@ import com.pixel.pokecollect.analytics.CardList
 import com.pixel.pokecollect.analytics.CatchSource
 import com.pixel.pokecollect.analytics.SetLayout
 import com.pixel.pokecollect.data.ChallengeKind
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -118,6 +119,8 @@ sealed interface SetUiState {
         val afterBulk: Boolean = false,
         /** Changes with each bulk tick: ticks that arrive with a new one play no catch effects. */
         val bulkStamp: Long? = null,
+        /** The language of the cards this challenge collects. */
+        val language: CardLanguage = CardLanguage.English,
     ) : SetUiState {
         /** Every card on screen, in order: what the card page swipes through. */
         val cards: List<SetCardUi> get() = sections.flatMap { it.cards }
@@ -159,6 +162,7 @@ class SetViewModel(
         val cards: List<CatalogueCard>,
         val setsById: Map<String, CardSet>,
         val ownNumbers: Map<String, Set<String>>,
+        val language: CardLanguage = CardLanguage.English,
     ) {
         val kind get() = if (illustratorId != null) ChallengeKind.Illustrator else ChallengeKind.Set
     }
@@ -174,7 +178,7 @@ class SetViewModel(
     private var data: SetData? = null
 
     private suspend fun load(challenge: ChallengeEntity): SetData = data ?: run {
-        val setsById = catalogue.sets().associateBy { it.id }
+        val setsById = catalogue.sets(challenge.language).associateBy { it.id }
         val illustratorId = challenge.illustratorId
         if (illustratorId != null) {
             val cards = catalogue.illustratorCards(illustratorId)
@@ -192,8 +196,8 @@ class SetViewModel(
         } else {
             val setId = requireNotNull(challenge.setId)
             val set = requireNotNull(setsById[setId])
-            val cards = catalogue.cards(setId)
-            SetData(set, catalogue.subsets(setId), null, set.name, cards, setsById, ownNumbers(cards))
+            val cards = catalogue.cards(setId, challenge.language)
+            SetData(set, catalogue.subsets(setId, challenge.language), null, set.name, cards, setsById, ownNumbers(cards), challenge.language)
         }.also { data = it }
     }
 
@@ -267,7 +271,7 @@ class SetViewModel(
             illustratorId = data.illustratorId,
             title = data.title,
             code = data.set?.code,
-            logoUrl = data.set?.let { if (it.kind == SetKind.McDonalds) null else TcgdexAssets.logo(it) },
+            logoUrl = data.set?.let { if (it.kind == SetKind.McDonalds) null else TcgdexAssets.logo(it, data.language) },
             level = level,
             ticked = progress.ticked,
             total = progress.total,
@@ -284,6 +288,7 @@ class SetViewModel(
             canBulkTick = data.set != null && progress.ticked < progress.total,
             afterBulk = data.set != null && bulk != null && bulk.id != visit.noteGoneFor,
             bulkStamp = bulkStamp(bulk, ticks),
+            language = data.language,
         )
     }
 
@@ -295,7 +300,7 @@ class SetViewModel(
     }
 
     private fun CatalogueCard.toUi(data: SetData, ticks: Set<String>, off: Set<String>): SetCardUi =
-        toSetCardUi(data.setsById, data.ownNumbers, ticks, off)
+        toSetCardUi(data.setsById, data.ownNumbers, ticks, off, data.language)
 
     fun search(text: String) {
         query = text
@@ -431,6 +436,7 @@ internal fun CatalogueCard.toSetCardUi(
     ownNumbers: Map<String, Set<String>>,
     ticks: Set<String>,
     off: Set<String>,
+    language: CardLanguage = CardLanguage.English,
 ): SetCardUi {
     val folder = TcgdexAssets.imageFolder(this, setsById) { ownNumbers[it].orEmpty() }
     val code = setsById[setId]?.code
@@ -444,8 +450,8 @@ internal fun CatalogueCard.toSetCardUi(
         types = types,
         subtype = subtypeLabel(this),
         illustrator = illustrator,
-        lowImage = folder?.let { TcgdexAssets.card(it, this) },
-        highImage = folder?.let { TcgdexAssets.card(it, this, high = true) },
+        lowImage = folder?.let { TcgdexAssets.card(it, this, language = language) },
+        highImage = folder?.let { TcgdexAssets.card(it, this, high = true, language = language) },
         versions = countedVersions(off).let { counted ->
             counted.map { v ->
                 val label = versionLabel(v, counted)

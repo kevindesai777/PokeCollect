@@ -4,6 +4,7 @@ import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.analytics.NoAnalytics
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,12 +48,17 @@ class ChallengeRepository(
     }
 
     /**
-     * Starts tracking [setId], or returns its challenge if it's already tracked (as it was set up then).
+     * Starts tracking [setId] in [language], or returns its challenge if it's already tracked (as it was set up then).
      * One removed from home comes back with its ticks, at this [level] and [switchedOff].
      */
-    suspend fun addSetChallenge(setId: String, level: ChallengeLevel, switchedOff: Set<String> = emptySet()): Long {
-        val before = dao.forSet(setId)
-        val id = dao.setChallenge(setId, level, switchedOff, createdAt = now())
+    suspend fun addSetChallenge(
+        setId: String,
+        level: ChallengeLevel,
+        switchedOff: Set<String> = emptySet(),
+        language: CardLanguage = CardLanguage.English,
+    ): Long {
+        val before = dao.forSet(setId, language)
+        val id = dao.setChallenge(setId, level, switchedOff, createdAt = now(), language)
         if (before == null || before.removedFromHomeAt != null) {
             val off = switchedOffAt(level, switchedOff)
             analytics.track(

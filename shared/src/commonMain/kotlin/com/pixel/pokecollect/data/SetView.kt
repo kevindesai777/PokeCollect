@@ -231,8 +231,9 @@ private fun CatalogueCard.matches(query: String): Boolean {
     }
     if (matchesLetteredNumber(trimmed)) return true
     val words = searchWords(trimmed)
-    val name = searchWords(name)
-    return words.isNotEmpty() && words.all { w -> name.any { it.startsWith(w) } }
+    // Another language's card is found by its English name too ("Charizard" finds Dracaufeu): each name on its own.
+    return words.isNotEmpty() && listOfNotNull(name, englishName).map(::searchWords)
+        .any { name -> words.all { w -> name.any { it.startsWith(w) } } }
 }
 
 /**

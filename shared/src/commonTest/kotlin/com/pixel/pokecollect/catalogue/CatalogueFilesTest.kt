@@ -31,6 +31,16 @@ class CatalogueFilesTest {
         }
     }
 
+    /** Each language the index lists (none is fine): its names fit these sets, or the whole catalogue wouldn't load. */
+    @Test
+    fun everyLanguagesNamesFitTheCatalogue() {
+        val cards = index.sets.flatMap { CatalogueFiles.parseSet(it, catalogueFileText("${it.id}.json")) }
+        for (language in index.languages) {
+            val names = CatalogueLanguages.parseNames(language, catalogueFileText(CatalogueLanguages.fileName(language)), index.sets, cards)
+            assertTrue(names.sets.isNotEmpty(), "${language.label} has no sets")
+        }
+    }
+
     @Test
     fun everyRarityHasARank() {
         // The set screen's rarity orders put a rarity they don't know last, so a new one needs a place.

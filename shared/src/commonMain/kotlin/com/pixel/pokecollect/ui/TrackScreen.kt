@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.designsystem.components.CardSize
 import com.pixel.pokecollect.designsystem.components.PokeCollectCard
 import com.pixel.pokecollect.designsystem.components.PokeCollectTag
@@ -53,6 +54,7 @@ fun PickSetScreen(
     state: TrackUiState,
     query: String,
     onQueryChange: (String) -> Unit,
+    onLanguageChange: (CardLanguage) -> Unit,
     onOpenEra: (eraId: String) -> Unit,
     onPickSet: (SetRow) -> Unit,
     onBack: () -> Unit,
@@ -67,6 +69,15 @@ fun PickSetScreen(
             PokeCollectTextField(query, onQueryChange, "Set name or code (POR, 151…)", style = TextFieldStyle.Search)
         }
         if (state !is TrackUiState.Ready) return@LazyColumn
+        if (state.languages.size > 1) {
+            item {
+                PokeCollectMenuChip(
+                    label = "${state.language.label} cards",
+                    description = "Language",
+                    choices = state.languages.map { language -> MenuChoice("${language.label} cards", language == state.language, { onLanguageChange(language) }) },
+                )
+            }
+        }
         if (state.searching) {
             if (state.results.isEmpty()) {
                 item {

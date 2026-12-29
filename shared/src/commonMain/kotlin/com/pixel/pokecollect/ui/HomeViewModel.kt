@@ -2,6 +2,7 @@ package com.pixel.pokecollect.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CatalogueRepository
 import com.pixel.pokecollect.data.ChallengeEntity
 import com.pixel.pokecollect.data.ChallengeKind
@@ -104,9 +105,11 @@ data class ChallengeSummary(
     val level: ChallengeLevel? = null,
     /** An illustrator's challenge: a brush where a set's logo goes. */
     val illustrator: Boolean = false,
+    /** "French", for a set in another language; null in English. */
+    val language: String? = null,
 ) {
     /** What the challenge's screen draws while its own data loads. */
-    fun preview() = ChallengePreview(title, ticked, total, level, breakdown)
+    fun preview() = ChallengePreview(title, ticked, total, level, breakdown, language)
 }
 
 sealed interface HomeUiState {
@@ -189,7 +192,7 @@ class HomeViewModel(
         }
         ChallengeKind.Set -> flow {
             val setId = requireNotNull(challenge.setId)
-            val set = catalogue.set(setId)
+            val set = catalogue.set(setId, challenge.language)
             val versions = catalogue.versions(setId)
             emitAll(
                 challenges.observeTicks(challenge.id).map { ticks ->
@@ -197,15 +200,19 @@ class HomeViewModel(
                     val progress = setProgress(versions, ticks, level, challenge.countedOff)
                     ChallengeSummary(
                         challengeId = challenge.id, route = SetChallenge(challenge.id), title = set?.name ?: setId,
-                        subtitle = listOfNotNull(level.label, set?.code).joinToString(" · "),
+                        subtitle = listOfNotNull(level.label, set?.code, challenge.language.unlessEnglish).joinToString(" · "),
                         ticked = progress.ticked, total = progress.total, breakdown = progress.breakdown(level),
-                        code = set?.code, logoUrl = set?.let(TcgdexAssets::logo), level = level,
+                        code = set?.code, logoUrl = set?.let { TcgdexAssets.logo(it, challenge.language) }, level = level,
+                        language = challenge.language.unlessEnglish,
                     )
                 },
             )
         }
     }
 }
+
+/** What a set's challenge says about its cards' language: nothing in English, as before there were others. */
+internal val CardLanguage.unlessEnglish: String? get() = label.takeIf { this != CardLanguage.English }
 
 internal val ChallengeLevel.label: String
     get() = when (this) {

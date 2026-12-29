@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.ui
 
+import com.pixel.pokecollect.catalogue.CardLanguage
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
@@ -17,7 +18,7 @@ class RouteSavingTest {
     /** One of each route. A new route has to be added here, or [everyRouteIsHere] fails. */
     private val everyRoute: List<Route> = listOf(
         Home, DexChallenge, Ask(draft = "how many fire", listen = true), About, Track, PickSet, EraSets("sv"),
-        ChooseLevel("sv01"), PreviewSet("sv01"), SetChallenge(7), BulkTick(7, fromCard = true), PickIllustrator,
+        ChooseLevel("sv01"), PreviewSet("sv01"), ChooseLevel("sv01", CardLanguage.French), PreviewSet("sv01", CardLanguage.French), SetChallenge(7), BulkTick(7, fromCard = true), PickIllustrator,
         ChooseIllustratorLevel("yuka-morii"), PreviewIllustrator("yuka-morii"),
     )
 

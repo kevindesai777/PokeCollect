@@ -63,5 +63,20 @@ object AppDatabaseMigrations {
         }
     }
 
-    val all: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * 4 → 5: sets in other languages. Adds `challenge.language`, English for every row, and makes the unique index on
+     * the set one on the set and its language: a set can be tracked once in each. No row is rewritten, and `set_tick`
+     * isn't touched.
+     *
+     * The index is Room's own statement, from shared/schemas/…AppDatabase/5.json.
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `challenge` ADD COLUMN `language` TEXT NOT NULL DEFAULT 'en'")
+            connection.execSQL("DROP INDEX IF EXISTS `index_challenge_setId`")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_challenge_setId_language` ON `challenge` (`setId`, `language`)")
+        }
+    }
+
+    val all: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -59,6 +60,8 @@ sealed interface LevelUiState {
     data class Ready(
         /** The set's name, or the illustrator's. */
         val title: String,
+        /** "French", for a set in another language; null in English. */
+        val language: String? = null,
         /** A set's step, or an illustrator's (whose copy says "them" and "the cards", and says what's covered). */
         val ofIllustrator: Boolean,
         val level: ChallengeLevel,
@@ -117,11 +120,13 @@ class LevelViewModel(
         val ticks: Set<String>,
     )
 
+    private val language = (subject as? ChallengeSubject.OfSet)?.language ?: CardLanguage.English
+
     private val loaded = flow {
         val existing = challenges.observeChallenges().first().firstOrNull { subject.tracks(it) }
         val atSetLevel = existing != null && existing.level == ChallengeLevel.Set
         val ticks = if (atSetLevel) challenges.observeTicks(existing.id).first() else emptySet()
-        val sets = catalogue.sets()
+        val sets = catalogue.sets(language)
         emit(
             when (subject) {
                 is ChallengeSubject.OfSet -> {
@@ -129,8 +134,8 @@ class LevelViewModel(
                     Loaded(
                         title = set.name,
                         set = set,
-                        subsets = catalogue.subsets(set.id),
-                        cards = if (atSetLevel) catalogue.cards(set.id) else emptyList(),
+                        subsets = catalogue.subsets(set.id, language),
+                        cards = if (atSetLevel) catalogue.cards(set.id, language) else emptyList(),
                         versions = catalogue.versions(set.id),
                         sets = sets,
                         existing = existing,
@@ -165,6 +170,7 @@ class LevelViewModel(
         val rarities = rarities(data, off)
         LevelUiState.Ready(
             title = data.title,
+            language = language.unlessEnglish,
             ofIllustrator = subject is ChallengeSubject.OfIllustrator,
             level = level,
             setTotal = setProgress(data.versions, emptySet(), ChallengeLevel.Set, counted(ChallengeLevel.Set)).total,
@@ -265,7 +271,7 @@ class LevelViewModel(
             } else {
                 onDone(
                     when (subject) {
-                        is ChallengeSubject.OfSet -> challenges.addSetChallenge(subject.setId, level, off)
+                        is ChallengeSubject.OfSet -> challenges.addSetChallenge(subject.setId, level, off, subject.language)
                         is ChallengeSubject.OfIllustrator -> challenges.addIllustratorChallenge(subject.illustratorId, level, off)
                     },
                     true,

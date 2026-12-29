@@ -22,6 +22,7 @@ import coil3.size.Size
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MainServerFailure
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.SetKind
@@ -59,7 +60,7 @@ class CardImages internal constructor(
      * URLs TCGdex has no image for this session (~8% of cards): not asked for again. Only those: a
      * failure without a connection is tried again the next time the row is composed.
      */
-    private val missing = mutableSetOf<String>()
+    private val missing = MutableStateFlow<Set<String>>(emptySet())
     private val servers = ImageServers(now)
     private val lock = Mutex()
 
@@ -82,20 +83,29 @@ class CardImages internal constructor(
     private val troubleReported = mutableSetOf<ImageTrouble>()
 
     /** Already in memory: shown in the first frame, so a scrolled-back row doesn't flash its placeholder. */
-    fun cached(url: String): ImageBitmap? = inMemory(url)
+    fun cached(url: String): ImageBitmap? =
+        inMemory(url) ?: if (url in missing.value) TcgdexAssets.inEnglish(url)?.let(inMemory) else null
 
     /** The picture at [url] (always on the main server), or null while there's none. See [picture]. */
     suspend fun load(url: String): ImageBitmap? = picture(url)?.image?.invoke()
 
     /**
+     * The picture at [url] ([ask]), or the English one where TCGdex has none of another language's card: the same
+     * artwork, so the row shows the card rather than a placeholder. Offline too, as this session may not know yet that
+     * there's none, and the English one may be on the phone.
+     */
+    internal suspend fun picture(url: String): Fetched.Picture? = ask(url)
+        ?: TcgdexAssets.inEnglish(url)?.takeIf { url in missing.value || !isOnline() }?.let { ask(it) }
+
+    /**
      * The picture at [url] from the phone's caches, else from the network: the main server, then the backups (or the
      * other way round, see [ImageServers]). Offline, only the cache is asked: it's keyed by [url].
      */
-    internal suspend fun picture(url: String): Fetched.Picture? {
+    private suspend fun ask(url: String): Fetched.Picture? {
         val fetch = fetch ?: return null
         val online = isOnline()
         val sources = lock.withLock {
-            if (url in missing) return null
+            if (url in missing.value) return null
             if (online) servers.sources(url) else listOf(url)
         }
         var mainFailure: ImageFailure? = null
@@ -120,7 +130,7 @@ class CardImages internal constructor(
                 is Fetched.Failed -> {
                     val failure = if (online) fetched.failure else ImageFailure.Unreachable
                     if (failure == ImageFailure.Missing) {
-                        lock.withLock { missing += url }
+                        missing.update { it + url }
                         // TCGdex has no such picture, but that's an answer: the server works again.
                         record { answered(mainFailed = mainFailure != null) }
                         return null
@@ -232,11 +242,16 @@ fun rememberRemoteImage(url: String?): ImageBitmap? {
 
 /** TCGdex's asset URLs follow from the IDs, so the catalogue stores none. */
 object TcgdexAssets {
-    private const val BASE = "${ImageHosts.MAIN}/en"
+    private fun base(language: CardLanguage) = "${ImageHosts.MAIN}/${language.code}"
+
+    /** [url]'s picture of the English card, or null when it's that one already. */
+    fun inEnglish(url: String): String? = CardLanguage.entries.filter { it != CardLanguage.English }
+        .firstOrNull { url.startsWith(base(it) + "/") }
+        ?.let { base(CardLanguage.English) + url.removePrefix(base(it)) }
 
     /** [card]'s image in [folder], the set [imageFolder] picks. */
-    fun card(folder: CardSet, card: CatalogueCard, high: Boolean = false): String =
-        "$BASE/${folder.serie}/${folder.id}/${card.number}/${if (high) "high" else "low"}.webp"
+    fun card(folder: CardSet, card: CatalogueCard, high: Boolean = false, language: CardLanguage = CardLanguage.English): String =
+        "${base(language)}/${folder.serie}/${folder.id}/${card.number}/${if (high) "high" else "low"}.webp"
 
     /**
      * The set whose TCGdex folder holds [card]'s image, or null if [setsById] doesn't know it.
@@ -258,5 +273,5 @@ object TcgdexAssets {
     }
 
     /** Subsets and McDonald's sets have none on TCGdex; the screen shows the set's code instead. */
-    fun logo(set: CardSet): String = "$BASE/${set.serie}/${set.id}/logo.webp"
+    fun logo(set: CardSet, language: CardLanguage = CardLanguage.English): String = "${base(language)}/${set.serie}/${set.id}/logo.webp"
 }

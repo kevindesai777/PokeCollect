@@ -300,4 +300,39 @@ class CardImagesRetryTest {
             analytics.events,
         )
     }
+
+    /** A French card's picture: its own, or the English one where TCGdex has none, never asked for twice in a visit. */
+    @Test
+    fun aFrenchCardWithoutAPictureShowsTheEnglishOne() = runTest {
+        val servers = servers().apply { mainUp = true }
+        val images = images(servers)
+        val french = url(1).replace("/en/", "/fr/")
+        assertNotNull(images.picture(french))
+        assertEquals(listOf(french), servers.asked.map { it.second }, "it has its own: English isn't asked for")
+
+        servers.asked.clear()
+        val absent = url(2).replace("/en/", "/fr/")
+        servers.absent += absent
+        assertNotNull(images.picture(absent))
+        assertEquals(listOf(absent, url(2)), servers.asked.map { it.second })
+        assertNotNull(images.picture(absent))
+        assertEquals(2, servers.asked.size, "the second time, from the phone")
+        assertNull(images.trouble.value)
+    }
+
+    /** A new launch, offline: nothing says yet that TCGdex has no French picture, but the English one is on the phone. */
+    @Test
+    fun offlineTheEnglishPictureOnThePhoneStillShows() = runTest {
+        val servers = servers().apply { online = false; cached += url(2) }
+        assertNotNull(images(servers).picture(url(2).replace("/en/", "/fr/")))
+        assertNull(images(servers).picture(url(3).replace("/en/", "/fr/")))
+    }
+
+    /** A server that fails says nothing about which pictures there are: English isn't shown in a French set for that. */
+    @Test
+    fun aFailingServerIsNotAMissingPicture() = runTest {
+        val servers = servers()
+        assertNull(images(servers).picture(url(1).replace("/en/", "/fr/")))
+        assertTrue(servers.asked.none { "/en/" in it.second })
+    }
 }

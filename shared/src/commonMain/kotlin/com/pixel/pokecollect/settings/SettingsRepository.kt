@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.settings
 
+import com.pixel.pokecollect.catalogue.CardLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,16 @@ class SettingsRepository(private val store: SettingsStore) {
         _shareUsage.value = on
     }
 
+    private val _setLanguage = MutableStateFlow(store.getString(SET_LANGUAGE)?.let(CardLanguage::of) ?: CardLanguage.English)
+
+    /** The language the set picker lists, kept for the next visit: someone who collects French sets keeps to them. */
+    val setLanguage: StateFlow<CardLanguage> = _setLanguage.asStateFlow()
+
+    fun setSetLanguage(language: CardLanguage) {
+        store.putString(SET_LANGUAGE, language.code)
+        _setLanguage.value = language
+    }
+
     /**
      * Android: the usage stats have the model's download as asked for, and not as delivered yet. Kept across launches,
      * because Google Play often finishes it while the app is closed. Not a setting: only the usage stats read it.
@@ -103,6 +114,7 @@ class SettingsRepository(private val store: SettingsStore) {
         const val APPEARANCE = "appearance"
         const val CATCH_EFFECTS = "catch_effects"
         const val SHARE_USAGE = "share_usage"
+        const val SET_LANGUAGE = "set_language"
         const val MODEL_DOWNLOAD_PENDING = "model_download_pending"
 
         fun bulkCardKey(challengeId: Long) = "bulk_card_$challengeId"

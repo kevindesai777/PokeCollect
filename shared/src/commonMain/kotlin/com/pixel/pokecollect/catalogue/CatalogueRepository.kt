@@ -24,6 +24,9 @@ class CatalogueRepository(
     private val setsLock = Mutex()
     private var setsCache: List<CardSet>? = null
 
+    /** Per language: the names of the sets printed in it, by set ID. */
+    private val setNamesCache = mutableMapOf<CardLanguage, Map<String, String>>()
+
     /** Starts the load without waiting for it. A failure is retried by the next read. */
     fun loadInBackground() {
         scope.launch {
@@ -66,39 +69,75 @@ class CatalogueRepository(
         }
     }
 
-    suspend fun set(id: String): CardSet? = sets().firstOrNull { it.id == id }
+    /** English, then every language this build has names for. Just English until a names file is in the build. */
+    suspend fun languages(): List<CardLanguage> {
+        ensureLoaded()
+        val there = dao.languages()
+        return CardLanguage.entries.filter { it == CardLanguage.English || it.code in there }
+    }
+
+    /**
+     * Every set, as [sets], under its name in [language]. A set not printed in it (or a build without that language)
+     * keeps its English name: a challenge always has something to show. [printedIn] is what's offered to track.
+     */
+    suspend fun sets(language: CardLanguage): List<CardSet> {
+        val names = setNames(language)
+        return if (names.isEmpty()) sets() else sets().map { set -> names[set.id]?.let { set.copy(name = it, englishName = set.name) } ?: set }
+    }
+
+    /** The sets printed in [language], under their names in it, newest first: every set, in English. */
+    suspend fun printedIn(language: CardLanguage): List<CardSet> {
+        if (language == CardLanguage.English) return sets()
+        val names = setNames(language)
+        return sets(language).filter { it.id in names }
+    }
+
+    private suspend fun setNames(language: CardLanguage): Map<String, String> {
+        if (language == CardLanguage.English) return emptyMap()
+        ensureLoaded()
+        return setsLock.withLock {
+            setNamesCache.getOrPut(language) { dao.setNames(language.code).associate { it.setId to it.name } }
+        }
+    }
+
+    suspend fun set(id: String, language: CardLanguage = CardLanguage.English): CardSet? = sets(language).firstOrNull { it.id == id }
 
     /** A set's subsets (Trainer Gallery…), oldest first. Empty for most sets. */
-    suspend fun subsets(setId: String): List<CardSet> =
-        sets().filter { it.parentSetId == setId }.sortedWith(compareBy({ it.releaseDate }, { it.id }))
+    suspend fun subsets(setId: String, language: CardLanguage = CardLanguage.English): List<CardSet> =
+        sets(language).filter { it.parentSetId == setId }.sortedWith(compareBy({ it.releaseDate }, { it.id }))
 
     /**
      * Trackable sets whose name, code or search aliases match every word of [query] (each a word's
      * start, ignoring case, accents and punctuation), newest first. A subset that matches ("trainer
-     * gallery") brings its parent.
+     * gallery") brings its parent. In another [language], the sets printed in it, by that name or the English one.
      */
-    suspend fun search(query: String): List<CardSet> {
+    suspend fun search(query: String, language: CardLanguage = CardLanguage.English): List<CardSet> {
         val words = searchWords(query)
         if (words.isEmpty()) return emptyList()
-        val all = sets()
+        val all = printedIn(language)
         val byId = all.associateBy { it.id }
         return all
             .filter { set ->
-                val haystack = searchWords(listOfNotNull(set.name, set.code).plus(set.aliases).joinToString(" "))
+                val haystack = searchWords(listOfNotNull(set.name, set.englishName, set.code).plus(set.aliases).joinToString(" "))
                 words.all { word -> haystack.any { it.startsWith(word) } }
             }
             .mapNotNull { if (it.isTrackable) it else byId[it.parentSetId] }
             .distinct()
     }
 
-    /** What a challenge on [setId] covers: the set's cards, then each subset's, each in number order. */
-    suspend fun cards(setId: String): List<CatalogueCard> {
+    /**
+     * What a challenge on [setId] covers: the set's cards, then each subset's, each in number order. Their names are
+     * [language]'s, where it has them; the cards and versions are the same in every language.
+     */
+    suspend fun cards(setId: String, language: CardLanguage = CardLanguage.English): List<CatalogueCard> {
         val setIds = challengeSetIds(setId)
+        val names = if (language == CardLanguage.English) emptyMap() else dao.cardNames(language.code, setIds).associate { it.cardId to it.name }
         val versions = dao.versions(setIds).groupBy { it.cardId }
         val order = setIds.withIndex().associate { (i, id) -> id to i }
         return dao.cards(setIds)
             .sortedWith(compareBy({ order.getValue(it.setId) }, { it.sortKey }))
             .map { it.toCard(versions[it.id].orEmpty()) }
+            .map { card -> names[card.id]?.let { card.copy(name = it, englishName = card.name) } ?: card }
     }
 
     /** Just the versions of [cards]: what counting needs, without the cards. */
@@ -169,12 +208,13 @@ private fun CardEntity.toCard(versions: List<VersionEntity>) = CatalogueCard(
 
 private val accents = mapOf(
     'á' to 'a', 'à' to 'a', 'â' to 'a', 'ä' to 'a', 'é' to 'e', 'è' to 'e', 'ê' to 'e', 'ë' to 'e',
-    'í' to 'i', 'ï' to 'i', 'ó' to 'o', 'ö' to 'o', 'ú' to 'u', 'ü' to 'u', 'ñ' to 'n', 'ç' to 'c',
+    'í' to 'i', 'ï' to 'i', 'î' to 'i', 'ó' to 'o', 'ö' to 'o', 'ô' to 'o', 'ú' to 'u', 'ü' to 'u', 'ù' to 'u', 'û' to 'u', 'ñ' to 'n', 'ç' to 'c',
 )
 
 /** "Pokémon GO" → [pokemon, go]; "Champion's Path" → [champions, path]; "BRS:TG" → [brs, tg]. */
 internal fun searchWords(text: String): List<String> =
     text.lowercase()
+        .replace("œ", "oe")
         .map { accents[it] ?: it }
         .filter { it != '\'' && it != '’' }
         .joinToString("")

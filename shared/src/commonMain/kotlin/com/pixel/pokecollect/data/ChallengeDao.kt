@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.pixel.pokecollect.catalogue.CardLanguage
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,8 +22,8 @@ abstract class ChallengeDao {
     @Query("SELECT * FROM challenge WHERE kind = 'dex' ORDER BY id LIMIT 1")
     abstract suspend fun dex(): ChallengeEntity?
 
-    @Query("SELECT * FROM challenge WHERE setId = :setId")
-    abstract suspend fun forSet(setId: String): ChallengeEntity?
+    @Query("SELECT * FROM challenge WHERE setId = :setId AND language = :language")
+    abstract suspend fun forSet(setId: String, language: CardLanguage = CardLanguage.English): ChallengeEntity?
 
     @Query("SELECT * FROM challenge WHERE illustratorId = :illustratorId")
     abstract suspend fun forIllustrator(illustratorId: String): ChallengeEntity?
@@ -60,14 +61,22 @@ abstract class ChallengeDao {
     }
 
     /**
-     * [setId]'s challenge, created with [level] and [switchedOff] if it isn't there. One per set. On
+     * [setId]'s challenge in [language], created with [level] and [switchedOff] if it isn't there. One per set and language. On
      * home already, it stays as it was set up; removed from home, it comes back with this [level] and
      * [switchedOff] (chosen again on the level step) and its ticks.
      */
     @Transaction
-    open suspend fun setChallenge(setId: String, level: ChallengeLevel, switchedOff: Set<String>, createdAt: Long): Long {
-        val set = forSet(setId) ?: return insert(
-            ChallengeEntity(kind = ChallengeKind.Set, setId = setId, level = level, switchedOff = switchedOff, createdAt = createdAt),
+    open suspend fun setChallenge(
+        setId: String,
+        level: ChallengeLevel,
+        switchedOff: Set<String>,
+        createdAt: Long,
+        language: CardLanguage = CardLanguage.English,
+    ): Long {
+        val set = forSet(setId, language) ?: return insert(
+            ChallengeEntity(
+                kind = ChallengeKind.Set, setId = setId, level = level, switchedOff = switchedOff, createdAt = createdAt, language = language,
+            ),
         )
         if (set.removedFromHomeAt != null) update(set.copy(level = level, switchedOff = switchedOff, removedFromHomeAt = null))
         return set.id

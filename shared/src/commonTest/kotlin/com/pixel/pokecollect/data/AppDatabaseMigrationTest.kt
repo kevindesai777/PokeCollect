@@ -14,7 +14,7 @@ import kotlin.time.Clock
 
 /**
  * pokecollect.db 1 → 2, the app's first migration on people's phones (1.2 has version 1), 2 → 3
- * (remove from home) and 3 → 4 (illustrator challenges).
+ * (remove from home), 3 → 4 (illustrator challenges) and 4 → 5 (sets in other languages).
  *
  * Room's MigrationTestHelper builds version 1 from shared/schemas/…AppDatabase/1.json. Android's
  * helper needs Instrumentation, so this runs on the phone (AppDatabaseMigrationDeviceTest) and in
@@ -212,7 +212,7 @@ abstract class AppDatabaseMigrationTest {
         }
     }
 
-    /** 1.3's and 1.4's database (version 2) straight to today's, 2 → 3 → 4 in one go: its challenges and ticks as they were. */
+    /** 1.3's and 1.4's database (version 2) straight to today's, 2 → 3 → 4 → 5 in one go: its challenges and ticks as they were. */
     @Test
     fun version2MigratesAllTheWay() {
         val challenges = "SELECT id, kind, setId, level, switchedOff, createdAt FROM challenge ORDER BY id"
@@ -226,7 +226,7 @@ abstract class AppDatabaseMigrationTest {
             db.rows(challenges) to db.rows(ticks)
         }
 
-        helper.runMigrationsAndValidate(4, AppDatabaseMigrations.all.toList()).use { db ->
+        helper.runMigrationsAndValidate(5, AppDatabaseMigrations.all.toList()).use { db ->
             assertEquals(before.first, db.rows(challenges))
             assertEquals(before.second, db.rows(ticks))
             assertEquals(
@@ -238,14 +238,39 @@ abstract class AppDatabaseMigrationTest {
         }
     }
 
-    /** 1.2's database straight to today's: 1 → 2 → 3 → 4. */
+    /** 1.2's database straight to today's: 1 → 2 → 3 → 4 → 5. */
     @Test
     fun version1MigratesAllTheWay() {
         helper.createDatabase(1).use { it.seedVersion1(caught = listOf(25), unticked = emptyList()) }
 
-        helper.runMigrationsAndValidate(4, AppDatabaseMigrations.all.toList()).use { db ->
+        helper.runMigrationsAndValidate(5, AppDatabaseMigrations.all.toList()).use { db ->
             assertEquals(listOf(listOf<String?>("dex", null, null)), db.rows("SELECT kind, removedFromHomeAt, illustratorId FROM challenge"))
             assertEquals(listOf(listOf<String?>("25", "1")), db.rows("SELECT pokemonId, caught FROM collection"))
+        }
+    }
+
+    /** 4 → 5 (sets in other languages): every challenge is the English one it was, row for row, and keeps its ticks. */
+    @Test
+    fun everyChallengeIsInEnglishAfter4To5() {
+        val challenges = "SELECT id, kind, setId, level, switchedOff, createdAt, removedFromHomeAt, illustratorId FROM challenge ORDER BY id"
+        val ticks = "SELECT challengeId, versionId, kind FROM set_tick ORDER BY challengeId, versionId"
+        val before = helper.createDatabase(4).use { db ->
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt) VALUES (1, 'dex', NULL, NULL, '', 5)")
+            db.execSQL("INSERT INTO challenge (id, kind, setId, level, switchedOff, createdAt, removedFromHomeAt) VALUES (2, 'set', 'me03', 'master', 'reverse-masterball', 6, 9)")
+            db.execSQL("INSERT INTO challenge (id, kind, level, switchedOff, createdAt, illustratorId) VALUES (3, 'illustrator', 'set', '', 7, 'yuka-morii')")
+            db.execSQL("INSERT INTO set_tick VALUES (2, 'me03-006:holo', 'holo'), (3, 'me03-006:holo', 'holo')")
+            db.rows(challenges) to db.rows(ticks)
+        }
+
+        helper.runMigrationsAndValidate(5, listOf(AppDatabaseMigrations.MIGRATION_4_5)).use { db ->
+            assertEquals(before.first, db.rows(challenges))
+            assertEquals(before.second, db.rows(ticks))
+            assertEquals(listOf(listOf<String?>("en")), db.rows("SELECT DISTINCT language FROM challenge"))
+            // The same set in French is another challenge; a second English one is still refused.
+            db.execSQL("INSERT INTO challenge (kind, setId, level, switchedOff, createdAt, language) VALUES ('set', 'me03', 'set', '', 10, 'fr')")
+            assertFailsWith<Exception> {
+                db.execSQL("INSERT INTO challenge (kind, setId, level, switchedOff, createdAt) VALUES ('set', 'me03', 'set', '', 11)")
+            }
         }
     }
 

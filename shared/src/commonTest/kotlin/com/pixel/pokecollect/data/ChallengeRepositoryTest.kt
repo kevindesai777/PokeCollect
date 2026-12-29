@@ -4,6 +4,7 @@ import androidx.room.useReaderConnection
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.analytics.RecordingAnalytics
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -44,6 +45,22 @@ abstract class ChallengeRepositoryTest {
         val challenge = repository.observeChallenges().first().single()
         assertEquals(ChallengeLevel.Master, challenge.level)
         assertEquals(emptySet(), challenge.switchedOff)
+    }
+
+    @Test
+    fun aSetInTwoLanguagesIsTwoChallengesWithTheirOwnTicks() = runTest {
+        val english = repository.addSetChallenge("sv08.5", ChallengeLevel.Master)
+        val french = repository.addSetChallenge("sv08.5", ChallengeLevel.Set, language = CardLanguage.French)
+        assertEquals(french, repository.addSetChallenge("sv08.5", ChallengeLevel.Master, language = CardLanguage.French), "one per language")
+        assertEquals(
+            listOf(CardLanguage.English to ChallengeLevel.Master, CardLanguage.French to ChallengeLevel.Set),
+            repository.observeChallenges().first().map { it.language to it.level },
+        )
+        repository.setTicked(french, exeggcuteReverse, ticked = true)
+        assertEquals(emptySet(), repository.observeTicks(english).first())
+        repository.removeFromHome(french)
+        assertEquals(french, repository.addSetChallenge("sv08.5", ChallengeLevel.Set, language = CardLanguage.French))
+        assertEquals(setOf(exeggcuteReverse.id), repository.observeTicks(french).first(), "removed and tracked again, it keeps its ticks")
     }
 
     @Test

@@ -41,6 +41,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.designsystem.catcheffects.LocalCatchEffects
 import com.pixel.pokecollect.designsystem.catcheffects.catchEffectsSupported
 import com.pixel.pokecollect.designsystem.catcheffects.rememberSystemReducedMotion
@@ -456,25 +457,26 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 state = state,
                 query = viewModel.query,
                 onQueryChange = viewModel::search,
+                onLanguageChange = viewModel::setLanguage,
                 onOpenEra = { nav.open(EraSets(it)) },
-                onPickSet = { nav.open(it.destination()) },
+                onPickSet = { nav.open(it.destination(state)) },
                 onBack = nav::back,
             )
         }
         entry<EraSets> { key ->
             val viewModel = koinViewModel<TrackViewModel>()
             val state: TrackUiState by viewModel.uiState.collectAsStateWithLifecycle()
-            EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination()) }, onBack = nav::back)
+            EraSetsScreen(state, key.eraId, onPickSet = { nav.open(it.destination(state)) }, onBack = nav::back)
         }
         entry<ChooseLevel> { key ->
-            val viewModel = koinViewModel<LevelViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId)) }
+            val viewModel = koinViewModel<LevelViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId, key.language)) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             LevelScreen(
                 state = state,
                 onLevelChange = viewModel::setLevel,
                 onSwitchChange = viewModel::setSwitch,
                 onIncludesOpen = viewModel::includesOpened,
-                onPreview = { nav.open(PreviewSet(key.setId)) },
+                onPreview = { nav.open(PreviewSet(key.setId, key.language)) },
                 onConfirm = {
                     viewModel.confirm { challengeId, started ->
                         if (started) nav.started(SetChallenge(challengeId)) else nav.back()
@@ -484,7 +486,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
             )
         }
         entry<PreviewSet> { key ->
-            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId)) }
+            val viewModel = koinViewModel<SetPreviewViewModel> { parametersOf(ChallengeSubject.OfSet(key.setId, key.language)) }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             SetPreviewScreen(
                 state = state,
@@ -520,7 +522,7 @@ private fun Navigation(start: List<Route>, starter: StartViewModel, reducedMotio
                 onBackToTop = viewModel::backToTop,
                 onLevel = leaving {
                     (state as? SetUiState.Ready)?.let { ready ->
-                        ready.setId?.let { nav.open(ChooseLevel(it)) } ?: ready.illustratorId?.let { nav.open(ChooseIllustratorLevel(it)) }
+                        ready.setId?.let { nav.open(ChooseLevel(it, ready.language)) } ?: ready.illustratorId?.let { nav.open(ChooseIllustratorLevel(it)) }
                     }
                 },
                 onRemoveFromHome = { (state as? SetUiState.Ready)?.let { nav.removeFromHome(key.challengeId, it.title) } },
@@ -683,7 +685,8 @@ internal val EntrancesSaver = Saver<MutableMap<Route, ScreenChange>, List<String
 )
 
 /** A tracked set opens; any other goes to the level step first. */
-private fun SetRow.destination(): Route = challengeId?.let { SetChallenge(it) } ?: ChooseLevel(set.id)
+private fun SetRow.destination(state: TrackUiState): Route = challengeId?.let { SetChallenge(it) }
+    ?: ChooseLevel(set.id, (state as? TrackUiState.Ready)?.language ?: CardLanguage.English)
 
 /** Swaps the whole stack in one step, so the display never sees it empty. */
 private fun NavBackStack<NavKey>.replaceWith(vararg routes: Route) {

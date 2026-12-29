@@ -1,23 +1,25 @@
 package com.pixel.pokecollect.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import com.pixel.pokecollect.catalogue.CardLanguage
 
 /**
  * Something the person tracks: the Dex Challenge, one set or one illustrator. User data, never reloaded.
  * Home lists these rows in the order they were added (by [id]).
  *
- * One challenge per set and one per illustrator ([setId] and [illustratorId] are unique; SQLite never
+ * One challenge per set in each language and one per illustrator ([setId] with [language], and [illustratorId], are unique; SQLite never
  * calls two nulls equal, so the rows without one don't clash). The Dex Challenge has neither, so an
  * index can't hold it to one row: `ChallengeRepository` does. A row removed from home stays, so a set
  * or an illustrator tracked again finds it.
  */
 @Entity(
     tableName = "challenge",
-    indices = [Index(value = ["setId"], unique = true), Index(value = ["illustratorId"], unique = true)],
+    indices = [Index(value = ["setId", "language"], unique = true), Index(value = ["illustratorId"], unique = true)],
 )
 data class ChallengeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -41,6 +43,12 @@ data class ChallengeEntity(
      * like [setId]: the catalogue is another file, and its illustrator IDs never change (pokecollect.db 4).
      */
     val illustratorId: String? = null,
+    /**
+     * The language of the cards a set challenge collects: the same set in English and in French is two challenges,
+     * each with its own ticks. English for the Dex Challenge and illustrators (pokecollect.db 5).
+     */
+    @ColumnInfo(defaultValue = "en")
+    val language: CardLanguage = CardLanguage.English,
 )
 
 /**
@@ -98,6 +106,13 @@ class ChallengeConverters {
 
     @TypeConverter
     fun codeToLevel(code: String?): ChallengeLevel? = code?.let { c -> ChallengeLevel.entries.first { it.code == c } }
+
+    @TypeConverter
+    fun languageToCode(language: CardLanguage): String = language.code
+
+    /** A language this app doesn't know (a newer app's, restored from a backup) reads as English rather than failing. */
+    @TypeConverter
+    fun codeToLanguage(code: String): CardLanguage = CardLanguage.of(code) ?: CardLanguage.English
 
     /** Sorted and comma-joined; nothing switched off is the empty string. */
     @TypeConverter
