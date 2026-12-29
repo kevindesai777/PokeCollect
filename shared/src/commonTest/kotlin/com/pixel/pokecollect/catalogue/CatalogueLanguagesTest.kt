@@ -62,5 +62,17 @@ class CatalogueLanguagesTest {
     @Test
     fun frenchLettersAreSearchedWithoutTheirAccents() {
         assertEquals(listOf("coeur", "de", "foret", "pole", "ou", "brulure"), searchWords("Cœur de Forêt, Pôle où Brûlure"))
+        assertEquals(listOf("fondation", "aether"), searchWords("Fondation Æther"))
+    }
+
+    /** "ondine" finds "Psykokwak d'Ondine". An English apostrophe still joins: "ns" finds N's Pokémon. */
+    @Test
+    fun theWordAfterAFrenchElisionIsSearchedOnItsOwn() {
+        assertEquals(listOf("psykokwak", "d", "ondine"), searchWords("Psykokwak d'Ondine"))
+        assertEquals(listOf("necrozma", "ailes", "de", "l", "aurore", "gx"), searchWords("Necrozma Ailes de l’Aurore GX"))
+        assertEquals(listOf("echange", "d", "energie"), searchWords("Échange d'Énergie"))
+        assertEquals(listOf("ns", "zoroark", "ex"), searchWords("N's Zoroark ex"))
+        assertEquals(listOf("galarian", "farfetchd"), searchWords("Galarian Farfetch’d"))
+        assertEquals(listOf("champions", "path"), searchWords("Champion's Path"))
     }
 }

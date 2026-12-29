@@ -5,6 +5,7 @@ import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MenuChoice
 import com.pixel.pokecollect.analytics.RecordingAnalytics
 import com.pixel.pokecollect.catalogue.CardCategory
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueVersion
 import kotlinx.coroutines.flow.first
@@ -365,6 +366,50 @@ abstract class ChallengeIndependenceTest {
             analytics.events.filterIsInstance<AnalyticsEvent.ChallengeCompleted>(),
         )
         assertEquals(setOf(duo.id, duoReverse.id, other.id), ticks(sugimori), "the illustrator's bulk tick wasn't undone")
+    }
+
+    /** One set in two languages (2026-12-29), beside an illustrator of its cards: the same version IDs, three challenges. */
+    @Test
+    fun aSetInEnglishAndInFrenchAreTwoChallenges() = runTest {
+        val english = repository.addSetChallenge("sm12", ChallengeLevel.Master)
+        val french = repository.addSetChallenge("sm12", ChallengeLevel.Set, setOf("rarity:secret"), CardLanguage.French)
+        val sugimori = repository.addIllustratorChallenge("ken-sugimori", ChallengeLevel.Master)
+        assertNotEquals(english, french)
+
+        repository.setTicked(french, duo, ticked = true)
+        assertEquals(emptySet(), ticks(english))
+        assertEquals(emptySet(), ticks(sugimori))
+        for (id in listOf(english, sugimori)) repository.setTicked(id, duo, ticked = true)
+        assertEquals(listOf(english to duo.id, french to duo.id, sugimori to duo.id), storedTicks())
+
+        // Level and switches.
+        repository.changeLevel(english, ChallengeLevel.Set, setOf("rarity:full-art"))
+        val untouched = dao.get(french)!!
+        assertEquals(Triple(ChallengeLevel.Set, setOf("rarity:secret"), CardLanguage.French), Triple(untouched.level, untouched.switchedOff, untouched.language))
+        repository.changeLevel(french, ChallengeLevel.Master, emptySet())
+        assertEquals(CardLanguage.French, dao.get(french)?.language, "a new level keeps the language")
+        assertEquals(ChallengeLevel.Set to setOf("rarity:full-art"), dao.get(english)!!.let { it.level to it.switchedOff })
+
+        // A bulk tick and its Undo.
+        repository.bulkTick(french, listOf(duo, duoReverse, other), complete = { _, _ -> false })
+        assertEquals(setOf(duo.id), ticks(english))
+        assertEquals(0, repository.undoBulkTick(english), "the English set had no bulk tick")
+        assertEquals(2, repository.undoBulkTick(french))
+        assertEquals(setOf(duo.id), ticks(french))
+
+        // Off home and back.
+        repository.removeFromHome(french)
+        assertEquals(null, dao.get(english)?.removedFromHomeAt)
+        assertEquals(english, repository.addSetChallenge("sm12", ChallengeLevel.Set), "English again is the English one")
+        assertEquals(1_700_000_000_000, dao.get(french)?.removedFromHomeAt, "and the French one stays off home")
+        assertEquals(french, repository.addSetChallenge("sm12", ChallengeLevel.Set, language = CardLanguage.French))
+        assertEquals(setOf(duo.id), ticks(french))
+
+        // Start fresh.
+        repository.clearTicks(french)
+        assertEquals(emptySet(), ticks(french))
+        assertEquals(setOf(duo.id), ticks(english))
+        assertEquals(setOf(duo.id), ticks(sugimori))
     }
 
     private suspend fun storedTicks(): List<Pair<Long, String>> = db.useReaderConnection { connection ->

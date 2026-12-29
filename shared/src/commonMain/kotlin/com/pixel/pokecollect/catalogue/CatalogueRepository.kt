@@ -211,12 +211,24 @@ private val accents = mapOf(
     'í' to 'i', 'ï' to 'i', 'î' to 'i', 'ó' to 'o', 'ö' to 'o', 'ô' to 'o', 'ú' to 'u', 'ü' to 'u', 'ù' to 'u', 'û' to 'u', 'ñ' to 'n', 'ç' to 'c',
 )
 
-/** "Pokémon GO" → [pokemon, go]; "Champion's Path" → [champions, path]; "BRS:TG" → [brs, tg]. */
-internal fun searchWords(text: String): List<String> =
+/** Lower case without accents, for comparing and sorting names: "Échange" → "echange", "Œuf" → "oeuf". The rest stays. */
+internal fun foldAccents(text: String): String =
     text.lowercase()
         .replace("œ", "oe")
+        .replace("æ", "ae")
         .map { accents[it] ?: it }
-        .filter { it != '\'' && it != '’' }
         .joinToString("")
+
+/** French "d'" and "l'" at the start of a word: a word of their own, so "ondine" finds "Psykokwak d'Ondine". Not "N's". */
+private val elision = Regex("(^|[^a-z0-9'’])([dl])['’]")
+
+/**
+ * "Pokémon GO" → [pokemon, go]; "Champion's Path" → [champions, path]; "BRS:TG" → [brs, tg];
+ * "Psykokwak d'Ondine" → [psykokwak, d, ondine].
+ */
+internal fun searchWords(text: String): List<String> =
+    foldAccents(text)
+        .replace(elision) { "${it.groupValues[1]}${it.groupValues[2]} " }
+        .filter { it != '\'' && it != '’' }
         .split(Regex("[^a-z0-9]+"))
         .filter { it.isNotEmpty() }

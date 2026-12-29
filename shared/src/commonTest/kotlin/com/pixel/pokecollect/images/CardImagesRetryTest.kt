@@ -33,6 +33,8 @@ class CardImagesRetryTest {
         val cached = mutableSetOf<String>()
         val asked = mutableListOf<Pair<Long, String>>()
 
+        override suspend fun isOnThePhone(key: String) = key in cached
+
         override suspend fun fetch(source: String, key: String): Fetched {
             if (key in cached) return Fetched.Picture(fromNetwork = false) { error("not drawn in tests") }
             asked += clock() to source
@@ -63,11 +65,15 @@ class CardImagesRetryTest {
 
     private fun TestScope.servers() = FakeServers { testScheduler.currentTime }
 
-    private fun TestScope.images(servers: FakeServers, analytics: Analytics = RecordedAnalytics()) = CardImages(
+    private fun TestScope.images(
+        servers: FakeServers,
+        analytics: Analytics = RecordedAnalytics(),
+        isOnline: () -> Boolean = { servers.online },
+    ) = CardImages(
         enabled = true,
         fetch = servers,
         inMemory = { null },
-        isOnline = { servers.online },
+        isOnline = isOnline,
         analytics = analytics,
         now = { testScheduler.currentTime },
     )
@@ -328,7 +334,37 @@ class CardImagesRetryTest {
         assertNull(images(servers).picture(url(3).replace("/en/", "/fr/")))
     }
 
-    /** A server that fails says nothing about which pictures there are: English isn't shown in a French set for that. */
+    /**
+     * A French set seen before, whose pictures are English ones on the phone: all of them show in a new launch without
+     * the servers, so nothing is said, retried or reported. On an iPhone too, where Coil always thinks it's online.
+     */
+    @Test
+    fun englishPicturesOnThePhoneAreNoFailure() = runTest {
+        for (alwaysOnline in listOf(false, true)) {
+            val servers = servers().apply { online = false; for (number in 1..4) cached += url(number) }
+            val analytics = RecordedAnalytics()
+            val images = images(servers, analytics, isOnline = { alwaysOnline || servers.online })
+            for (number in 1..4) assertNotNull(images.picture(url(number).replace("/en/", "/fr/")), "$number, always online: $alwaysOnline")
+            assertNull(images.trouble.value)
+            assertEquals(0, images.failures.value)
+            assertEquals(emptyList(), analytics.events)
+            assertTrue(servers.asked.none { "/en/" in it.second }, "English is asked of the phone, not of a server")
+        }
+    }
+
+    /** With neither picture on the phone a card is one failure, not one for each language. */
+    @Test
+    fun aFrenchCardWithNoPictureAnywhereCountsOnce() = runTest {
+        val servers = servers().apply { online = false }
+        val images = images(servers)
+        for (number in 1..2) assertNull(images.picture(url(number).replace("/en/", "/fr/")))
+        assertNull(images.trouble.value, "the note waits for three")
+        assertNull(images.picture(url(3).replace("/en/", "/fr/")))
+        assertEquals(ImageTrouble.Offline, images.trouble.value)
+        assertEquals(3, images.failures.value)
+    }
+
+    /** A server that fails says nothing about which pictures there are: English isn't asked for in a French set for that. */
     @Test
     fun aFailingServerIsNotAMissingPicture() = runTest {
         val servers = servers()

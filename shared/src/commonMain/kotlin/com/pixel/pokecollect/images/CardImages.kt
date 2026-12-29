@@ -27,6 +27,8 @@ import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.SetKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okio.Path
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -91,11 +94,27 @@ class CardImages internal constructor(
 
     /**
      * The picture at [url] ([ask]), or the English one where TCGdex has none of another language's card: the same
-     * artwork, so the row shows the card rather than a placeholder. Offline too, as this session may not know yet that
-     * there's none, and the English one may be on the phone.
+     * artwork, so the row shows the card rather than a placeholder.
      */
     internal suspend fun picture(url: String): Fetched.Picture? = ask(url)
-        ?: TcgdexAssets.inEnglish(url)?.takeIf { url in missing.value || !isOnline() }?.let { ask(it) }
+        ?: TcgdexAssets.inEnglish(url)?.takeIf { url in missing.value }?.let { ask(it) }
+
+    /**
+     * The English picture of another language's card at [url], if it's on the phone. For when no server answers: this
+     * session can't know then whether TCGdex has the card's own. The phone alone is asked, whatever [isOnline] says (on
+     * iOS it's always true), and like any cached picture it's no failure: a set seen before says nothing offline.
+     */
+    private suspend fun englishOnThePhone(url: String): Fetched.Picture? {
+        val fetch = fetch ?: return null
+        val english = TcgdexAssets.inEnglish(url) ?: return null
+        return try {
+            if (fetch.isOnThePhone(english)) fetch.fetch(english, key = english) as? Fetched.Picture else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /**
      * The picture at [url] from the phone's caches, else from the network: the main server, then the backups (or the
@@ -140,6 +159,7 @@ class CardImages internal constructor(
                 }
             }
         }
+        englishOnThePhone(url)?.let { return it }
         record { failed(url, worst) }
         failuresNow.update { it + 1 }
         return null
@@ -220,6 +240,12 @@ private class CoilFetch(private val context: PlatformContext, private val loader
             is SuccessResult -> Fetched.Picture(fromNetwork = result.dataSource == DataSource.NETWORK) { result.image.toImageBitmap() }
             is ErrorResult -> Fetched.Failed(imageFailure(result.throwable))
         }
+    }
+
+    // Asked of the caches themselves: with its network policy off, Coil still sends the request, and only OkHttp
+    // knows to answer it from the phone.
+    override suspend fun isOnThePhone(key: String): Boolean = withContext(Dispatchers.IO) {
+        loader.memoryCache?.get(MemoryCache.Key(key)) != null || loader.diskCache?.openSnapshot(key)?.use { true } == true
     }
 }
 
