@@ -222,19 +222,19 @@ abstract class CatalogueStorageTest {
     }
 
     @Test
-    fun aPrintWithACorrectedFinishKeepsItsIdAndItsTicks() = runTest {
+    fun aPrintWithACorrectedFinishKeepsItsId() = runTest {
         // Every 30th Celebration card is holo. The catalogue had 86 of them as non-holos until TCGdex corrected them
         // (December 2026), so people's ticks are on "30th-001:normal". The ID stays; the app shows a holo.
         val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
         val own = repository.versions("30th").filter { it.setId == "30th" }
         assertEquals(setOf("holo"), own.map { it.kind }.toSet())
-        val kept = own.filter { it.id.endsWith(":normal") }
-        assertEquals(86, kept.size)
+        assertEquals(86, own.count { it.id.endsWith(":normal") })
 
-        val ticks = kept.map { it.id }.toSet()
+        // Ticks as a phone has them from before: one of the 86, and one that was a holo all along.
+        val ticks = setOf("30th-001:normal", "mee-009:holo")
         for (level in ChallengeLevel.entries) {
             val progress = setProgress(own, ticks, level, emptySet())
-            assertEquals(86 to 166, progress.ticked to progress.total, "$level")
+            assertEquals(2 to 166, progress.ticked to progress.total, "$level")
         }
         val exeggcute = repository.cards("30th").single { it.id == "30th-001" }
         assertEquals(CatalogueVersion("30th-001:normal", "30th-001", "30th", "holo"), exeggcute.versions.single())

@@ -58,8 +58,8 @@ data class ChallengeEntity(
  *
  * [versionId] ("me03-120:holo") is plain text, not a foreign key: the catalogue is a different file
  * and is reloaded, and a version that leaves it keeps its tick (not shown or counted) in case it
- * comes back. [kind] is fixed by the version ID ("holo", "reverse-pokeball"), so counts by kind need
- * only this table.
+ * comes back. [kind] is the version's kind when it was ticked, and nothing reads it: count by the catalogue's
+ * kind, which can be corrected later (86 of 30th Celebration's "normal" cards turned out to be holos).
  */
 @Entity(
     tableName = "set_tick",

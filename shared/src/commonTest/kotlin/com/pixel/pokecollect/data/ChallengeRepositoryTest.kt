@@ -96,6 +96,42 @@ abstract class ChallengeRepositoryTest {
     }
 
     @Test
+    fun aTickFromBeforeItsKindWasCorrectedIsStillTheSameTick() = runTest {
+        // Ticked while the catalogue called it a non-holo; it's a holo now, under the same ID.
+        val id = repository.addSetChallenge("30th", ChallengeLevel.Master)
+        db.challengeDao().insertTick(SetTickEntity(id, "30th-001:normal", "normal"))
+        val exeggcute = CatalogueVersion("30th-001:normal", "30th-001", "30th", "holo")
+        val ticks = repository.observeTicks(id).first()
+        assertEquals(1, setProgress(listOf(exeggcute), ticks, ChallengeLevel.Master, emptySet()).ticked)
+
+        repository.setTicked(id, exeggcute, ticked = true)
+        assertEquals(setOf(exeggcute.id), repository.observeTicks(id).first())
+        repository.setTicked(id, exeggcute, ticked = false)
+        assertEquals(emptySet(), repository.observeTicks(id).first(), "unticked: no old row stays behind")
+    }
+
+    @Test
+    fun aFinishedSetThatGainsAVersionIsOneShortUntilItIsTicked() = runTest {
+        // Sword & Shield's Evolution Incense got its reverse holo in December 2026.
+        val incense = CatalogueVersion("swsh1-163:normal", "swsh1-163", "swsh1", "normal")
+        val reverse = CatalogueVersion("swsh1-163:reverse", "swsh1-163", "swsh1", "reverse")
+        val id = repository.addSetChallenge("swsh1", ChallengeLevel.Master)
+        fun progress(versions: List<CatalogueVersion>, ticks: Set<String>, level: ChallengeLevel = ChallengeLevel.Master) =
+            setProgress(versions, ticks, level, emptySet()).let { it.ticked to it.total }
+        repository.setTicked(id, incense, ticked = true)
+        val ticks = repository.observeTicks(id).first()
+        assertEquals(1 to 1, progress(listOf(incense), ticks), "finished before the update")
+
+        val now = listOf(incense, reverse)
+        assertEquals(1 to 2, progress(now, ticks), "Master wants the new one")
+        assertEquals(1 to 1, progress(now, ticks, ChallengeLevel.Set), "Set still has the card")
+        repository.writeTicks(id, adds = true, complete = { _, all -> progress(now, all).let { it.first == it.second } }) {
+            repository.setTicked(id, reverse, ticked = true)
+        }
+        assertEquals(1, analytics.events.count { it is AnalyticsEvent.ChallengeCompleted }, "finished again, once")
+    }
+
+    @Test
     fun theDexChallengeHasNoLevel() = runTest {
         val id = repository.startDexChallenge()
         assertFailsWith<IllegalArgumentException> { repository.changeLevel(id, ChallengeLevel.Master, emptySet()) }
