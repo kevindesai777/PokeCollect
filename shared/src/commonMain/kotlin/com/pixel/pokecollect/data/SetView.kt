@@ -3,6 +3,7 @@ package com.pixel.pokecollect.data
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueVersion
+import com.pixel.pokecollect.catalogue.foldAccents
 import com.pixel.pokecollect.catalogue.searchWords
 
 /** Have / Missing / All on a set's screen. */
@@ -231,8 +232,9 @@ private fun CatalogueCard.matches(query: String): Boolean {
     }
     if (matchesLetteredNumber(trimmed)) return true
     val words = searchWords(trimmed)
-    val name = searchWords(name)
-    return words.isNotEmpty() && words.all { w -> name.any { it.startsWith(w) } }
+    // Another language's card is found by its English name too ("Charizard" finds Dracaufeu): each name on its own.
+    return words.isNotEmpty() && listOfNotNull(name, englishName).map(::searchWords)
+        .any { name -> words.all { w -> name.any { it.startsWith(w) } } }
 }
 
 /**
@@ -256,8 +258,9 @@ private fun CatalogueCard.matchesLetteredNumber(query: String): Boolean {
 private fun List<CatalogueCard>.ordered(order: SetOrder): List<CatalogueCard> = when (order) {
     SetOrder.NumberUp -> sortedBy { it.sortKey }
     SetOrder.NumberDown -> sortedByDescending { it.sortKey }
-    SetOrder.NameUp -> sortedWith(compareBy({ it.name.lowercase() }, { it.sortKey }))
-    SetOrder.NameDown -> sortedWith(compareByDescending<CatalogueCard> { it.name.lowercase() }.thenBy { it.sortKey })
+    // By letter whatever its accent: "Évoli" between "Dracaufeu" and "Feunard", not after "Zarbi".
+    SetOrder.NameUp -> sortedWith(compareBy({ foldAccents(it.name) }, { it.sortKey }))
+    SetOrder.NameDown -> sortedWith(compareByDescending<CatalogueCard> { foldAccents(it.name) }.thenBy { it.sortKey })
     SetOrder.CommonestFirst -> sortedWith(compareBy({ rarityRank(it.rarity) }, { it.sortKey }))
     SetOrder.RarestFirst -> sortedWith(compareBy({ rarestRank(it.rarity) }, { it.sortKey }))
     // An illustrator's orders sort sets, not cards (illustratorSections): inside one, number order.

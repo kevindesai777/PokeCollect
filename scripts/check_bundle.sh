@@ -30,12 +30,16 @@ grep -q "gemma_pack/assets/gemma3-1b-it-int4.litertlm" <<<"$listing" && ok "mode
 bundletool dump manifest --bundle="$aab" --module=gemma_pack 2>/dev/null | grep -q "dist:on-demand" \
   && ok "gemma_pack is on-demand" || bad "gemma_pack is not on-demand"
 
-# The catalogue: the index, and a file for every set it lists.
+# The catalogue: the index, and a file for every set and every other language it lists.
 catalogue='base/assets/composeResources/pokecollect.shared.generated.resources/files/catalogue'
 if index="$(unzip -p "$aab" "$catalogue/index.json" 2>/dev/null)" && [[ -n "$index" ]]; then
   absent=0
   for id in $(jq -r '.sets[].id' <<<"$index"); do
     grep -qF "$catalogue/$id.json" <<<"$listing" || { bad "catalogue file missing: $id.json"; absent=1; }
+  done
+  # Another language's names: without its file, the app loads the catalogue in English only.
+  for code in $(jq -r '.languages[]?' <<<"$index"); do
+    grep -qF "$catalogue/names-$code.json" <<<"$listing" || { bad "catalogue names missing: names-$code.json"; absent=1; }
   done
   (( absent == 0 )) && ok "catalogue $(jq -r .version <<<"$index"): $(jq '.sets | length' <<<"$index") sets"
 else

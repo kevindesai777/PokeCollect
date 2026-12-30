@@ -177,7 +177,7 @@ fun SetScreen(
         val challenge = SetChallenge(challengeId)
         // The set's own name and numbers, or until they load, what home's card showed: the parts that
         // travel are there from the first frame.
-        val header = ready?.let { ChallengePreview(it.title, it.ticked, it.total, it.level, it.breakdown) } ?: preview
+        val header = ready?.let { ChallengePreview(it.title, it.ticked, it.total, it.level, it.breakdown, it.language.unlessEnglish) } ?: preview
         // A switch moves only the cards: matched in both layouts, the header's shared parts would lift and
         // land in place. So the layout being left drops them; the one arriving keeps them, for home.
         val title: @Composable (shared: Boolean) -> Unit = { shared ->
@@ -414,7 +414,7 @@ private fun ProgressCard(state: ChallengePreview, challenge: Route, shared: Bool
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(state.ticked.toString(), style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
-                Text(listOfNotNull(" / ${state.total}", state.level?.label).joinToString(" · "), style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
+                Text(listOfNotNull(" / ${state.total}", state.level?.label, state.language).joinToString(" · "), style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
             }
             PokeCollectTag("${(fraction * 100).toInt()}%", style = TagStyle.Accent, sharedKey = part(ChallengePart.Part.Percent))
         }

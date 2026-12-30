@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.CardList
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueRepository
@@ -70,16 +71,18 @@ class SetPreviewViewModel(
         val setNames = setsById.mapValues { it.value.name }
     }
 
+    private val language = (subject as? ChallengeSubject.OfSet)?.language ?: CardLanguage.English
+
     private var data: Loaded? = null
 
     private suspend fun load(): Loaded = data ?: run {
-        val all = catalogue.sets()
+        val all = catalogue.sets(language)
         val setsById = all.associateBy { it.id }
         when (subject) {
             is ChallengeSubject.OfSet -> {
-                val cards = catalogue.cards(subject.setId)
+                val cards = catalogue.cards(subject.setId, language)
                 val set = requireNotNull(setsById[subject.setId])
-                Loaded(set.name, set, catalogue.subsets(set.id), cards, setsById, ownNumbers(cards))
+                Loaded(set.name, set, catalogue.subsets(set.id, language), cards, setsById, ownNumbers(cards))
             }
             is ChallengeSubject.OfIllustrator -> {
                 val cards = catalogue.illustratorCards(subject.illustratorId)
@@ -135,7 +138,7 @@ class SetPreviewViewModel(
             sections = sections.map { section ->
                 SetSectionUi(
                     section.title,
-                    section.cards.map { it.toSetCardUi(data.setsById, data.ownNumbers, ticks = emptySet(), off = emptySet()) },
+                    section.cards.map { it.toSetCardUi(data.setsById, data.ownNumbers, ticks = emptySet(), off = emptySet(), language) },
                     section.subtitle,
                 )
             },

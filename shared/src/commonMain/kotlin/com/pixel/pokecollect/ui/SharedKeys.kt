@@ -60,4 +60,6 @@ data class ChallengePreview(
     /** A set's level; null for the Dex Challenge. */
     val level: ChallengeLevel?,
     val breakdown: String?,
+    /** "French", for a set in another language; null in English. */
+    val language: String? = null,
 )

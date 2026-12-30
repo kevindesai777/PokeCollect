@@ -240,6 +240,17 @@ class SetViewTest {
         assertEquals(1, ticksAsOwnPrint(prismaticCards, ticks + holoOnly.versions.single().id, emptySet()))
     }
 
+    /** By letter, whatever its accent: French names from É or Œ on aren't after Z. */
+    @Test
+    fun accentedNamesAreInTheirPlaceAToZ() {
+        val french = listOf("Zeraora", "Évoli", "Feunard", "Œuf", "Dracaufeu", "Ossatueur", "Échange")
+        val cards = prismaticCards.take(french.size).mapIndexed { i, card -> card.copy(name = french[i]) }
+        fun names(order: SetOrder) = sections(prismatic, cards, view = SetViewOptions(order = order)).single().cards.map { it.name }
+        val aToZ = listOf("Dracaufeu", "Échange", "Évoli", "Feunard", "Œuf", "Ossatueur", "Zeraora")
+        assertEquals(aToZ, names(SetOrder.NameUp))
+        assertEquals(aToZ.reversed(), names(SetOrder.NameDown))
+    }
+
     @Test
     fun ordersByNameAndRarity() {
         val byName = sections(prismatic, prismaticCards, view = SetViewOptions(order = SetOrder.NameUp)).first().cards

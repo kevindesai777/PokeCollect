@@ -5,6 +5,10 @@ import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.setProgress
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.compose.resources.MissingResourceException
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -87,6 +91,30 @@ abstract class CatalogueStorageTest {
         assertFalse(CatalogueLoader(dao, none).loadIfNeeded())
         assertEquals(index.version, dao.version(), "what was loaded stays")
         assertEquals(index.sets.sumOf { it.masterCount }, dao.versionCount())
+    }
+
+    /** Another language's names missing or wrong cost that language, never the catalogue: every set is there in English. */
+    @Test
+    fun aLanguageWhoseNamesDontFitIsLeftOut() = runTest {
+        val indexText = JsonObject(
+            (Json.parseToJsonElement(files.read("index.json")) as JsonObject) +
+                mapOf("version" to JsonPrimitive("no-names"), "languages" to JsonArray(listOf(JsonPrimitive("fr")))),
+        ).toString()
+        val unnamed = """{"language":"fr","sets":{"${index.sets.first().id}":{"name":"Sans cartes","cards":{}}}}"""
+        for (names in listOf(null, "not JSON", unnamed)) {
+            dao.replaceAll("before", emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+            val loader = CatalogueLoader(dao, CatalogueSource { name ->
+                when (name) {
+                    "index.json" -> indexText
+                    "names-fr.json" -> names ?: throw MissingResourceException("files/catalogue/$name")
+                    else -> files.read(name)
+                }
+            })
+            assertTrue(loader.loadIfNeeded(), "$names")
+            assertEquals("no-names", dao.version())
+            assertEquals(index.sets.sumOf { it.cardCount }, dao.cardCount())
+            assertEquals(emptyList(), dao.languages())
+        }
     }
 
     /** A load swaps the whole catalogue through the WAL; the loader truncates it after, so the space isn't kept. */

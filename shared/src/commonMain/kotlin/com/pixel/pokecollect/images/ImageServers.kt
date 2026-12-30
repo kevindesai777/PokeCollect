@@ -37,8 +37,11 @@ internal enum class ImageFailure {
 }
 
 /** Asks one server for one picture, cached under [key] (its main-server URL). Coil in the app; a fake server in tests. */
-internal fun interface ImageFetch {
+internal interface ImageFetch {
     suspend fun fetch(source: String, key: String): Fetched
+
+    /** Whether the picture cached under [key] is on the phone, so that [fetch] answers without the network. */
+    suspend fun isOnThePhone(key: String): Boolean
 }
 
 /** What one server gave for one picture. */

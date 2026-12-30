@@ -69,6 +69,15 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     @Query("SELECT setId, number FROM card WHERE setId IN (:setIds) AND fromSetId IS NULL")
     abstract suspend fun ownNumbers(setIds: List<String>): List<SetNumber>
 
+    @Query("SELECT * FROM set_name WHERE language = :language")
+    abstract suspend fun setNames(language: String): List<SetNameEntity>
+
+    @Query("SELECT DISTINCT language FROM set_name")
+    abstract suspend fun languages(): List<String>
+
+    @Query("SELECT * FROM card_name WHERE language = :language AND setId IN (:setIds)")
+    abstract suspend fun cardNames(language: String, setIds: List<String>): List<CardNameEntity>
+
     @Query("SELECT COUNT(*) FROM card")
     abstract suspend fun cardCount(): Int
 
@@ -89,8 +98,12 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
         versions: List<VersionEntity>,
         illustrators: List<IllustratorEntity>,
         cardIllustrators: List<CardIllustratorEntity>,
+        setNames: List<SetNameEntity> = emptyList(),
+        cardNames: List<CardNameEntity> = emptyList(),
     ) {
         clearMeta()
+        clearCardNames()
+        clearSetNames()
         clearCardIllustrators()
         clearIllustrators()
         clearVersions()
@@ -105,6 +118,8 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
         insertVersions(versions)
         insertIllustrators(illustrators)
         insertCardIllustrators(cardIllustrators)
+        insertSetNames(setNames)
+        insertCardNames(cardNames)
         upsertMeta(CatalogueMetaEntity("version", version))
     }
 
@@ -128,6 +143,11 @@ abstract class CatalogueDao(private val database: RoomDatabase) {
     @Query("DELETE FROM card_set") protected abstract suspend fun clearSets()
     @Query("DELETE FROM era") protected abstract suspend fun clearEras()
 
+    @Query("DELETE FROM set_name") protected abstract suspend fun clearSetNames()
+    @Query("DELETE FROM card_name") protected abstract suspend fun clearCardNames()
+
+    @Insert protected abstract suspend fun insertSetNames(names: List<SetNameEntity>)
+    @Insert protected abstract suspend fun insertCardNames(names: List<CardNameEntity>)
     @Insert protected abstract suspend fun insertEras(eras: List<EraEntity>)
     @Insert protected abstract suspend fun insertSets(sets: List<CardSetEntity>)
     @Insert protected abstract suspend fun insertTotals(totals: List<SetTotalEntity>)

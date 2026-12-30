@@ -10,7 +10,8 @@ import org.jetbrains.compose.resources.MissingResourceException
  *
  * Reads only index.json when the stored version matches, so most starts cost one small file. When
  * it differs (a new install, or an app update with new card data), every set is read and swapped in
- * in one transaction. A bad file throws before anything is written, and the next start tries again.
+ * in one transaction. A bad file throws before anything is written, and the next start tries again. Not another
+ * language's names, though: without them the catalogue loads in English, which is most people's.
  */
 class CatalogueLoader(
     private val dao: CatalogueDao,
@@ -28,8 +29,9 @@ class CatalogueLoader(
         }
         val index = CatalogueFiles.parseIndex(indexText)
         if (dao.version() == index.version) return false
-        val cards = withContext(Dispatchers.Default) {
-            index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }
+        val (cards, names) = withContext(Dispatchers.Default) {
+            val cards = index.sets.flatMap { set -> CatalogueFiles.parseSet(set, source.read("${set.id}.json")) }
+            cards to index.languages.mapNotNull { names(it, index.sets, cards) }
         }
         dao.replaceAll(
             version = index.version,
@@ -42,6 +44,8 @@ class CatalogueLoader(
             },
             illustrators = index.illustrators.map { IllustratorEntity(it.id, it.name) },
             cardIllustrators = cards.flatMap { card -> card.illustratorIds.distinct().map { CardIllustratorEntity(it, card.id) } },
+            setNames = names.flatMap { it.sets },
+            cardNames = names.flatMap { it.cards },
         )
         // Housekeeping: gives back the disk space the swap left in the WAL. A failure costs only that space, so it
         // never fails the load.
@@ -52,6 +56,19 @@ class CatalogueLoader(
         } catch (_: Exception) {
         }
         return true
+    }
+
+    /**
+     * One language's names, or null when its file isn't there or doesn't fit: that language isn't offered until the next
+     * catalogue version, and its challenges show English names. CatalogueFilesTest and scripts/check_bundle.sh stop a
+     * build like that before it's released.
+     */
+    private suspend fun names(language: CardLanguage, sets: List<CardSet>, cards: List<CatalogueCard>): LanguageNames? = try {
+        CatalogueLanguages.parseNames(language, source.read(CatalogueLanguages.fileName(language)), sets, cards)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 }
 

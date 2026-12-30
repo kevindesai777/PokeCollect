@@ -2,6 +2,7 @@ package com.pixel.pokecollect.ui
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.pixel.pokecollect.catalogue.CardLanguage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -35,13 +36,13 @@ data object PickSet : Route
 @Serializable
 data class EraSets(val eraId: String) : Route
 
-/** Set or Master and the switches: before tracking [setId], or for its challenge later. */
+/** Set or Master and the switches: before tracking [setId] in [language], or for its challenge later. */
 @Serializable
-data class ChooseLevel(val setId: String) : Route
+data class ChooseLevel(val setId: String, val language: CardLanguage = CardLanguage.English) : Route
 
 /** A set's cards as a binder page, before tracking it: opened from [ChooseLevel]. */
 @Serializable
-data class PreviewSet(val setId: String) : Route
+data class PreviewSet(val setId: String, val language: CardLanguage = CardLanguage.English) : Route
 
 /** A tracked set's challenge, or an illustrator's: the same screen ([SetViewModel] reads which). */
 @Serializable

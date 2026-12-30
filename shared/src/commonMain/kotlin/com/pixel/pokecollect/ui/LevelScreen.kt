@@ -76,6 +76,8 @@ fun LevelScreen(
         if (ready == null) return@LazyColumn
         item {
             Text(if (ready.ofIllustrator) "How do you want to collect them?" else "How do you want to collect it?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+            // Another language's set says so before it's tracked: its name alone may not ("151", "Pokémon GO").
+            ready.language?.let { Text("$it cards", style = MaterialTheme.typography.bodyMedium, color = PokeColors.OnSurfaceVariant) }
         }
         item {
             LevelChoice(

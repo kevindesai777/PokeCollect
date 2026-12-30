@@ -21,9 +21,10 @@ import kotlinx.coroutines.IO
 @Database(
     entities = [
         EraEntity::class, CardSetEntity::class, SetTotalEntity::class, CardEntity::class, VersionEntity::class,
-        IllustratorEntity::class, CardIllustratorEntity::class, CatalogueMetaEntity::class,
+        IllustratorEntity::class, CardIllustratorEntity::class, SetNameEntity::class, CardNameEntity::class,
+        CatalogueMetaEntity::class,
     ],
-    version = 4,
+    version = 5,
 )
 @TypeConverters(CatalogueConverters::class)
 @ConstructedBy(CatalogueDatabaseConstructor::class)

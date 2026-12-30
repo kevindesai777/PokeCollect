@@ -99,8 +99,8 @@ class BulkTickViewModel(
         viewModelScope.launch {
             val challenge = challenges.observeChallenges().first().firstOrNull { it.id == challengeId } ?: return@launch
             val setId = challenge.setId ?: return@launch
-            val set = catalogue.sets().firstOrNull { it.id == setId } ?: return@launch
-            val data = Loaded(challenge, set, catalogue.subsets(setId), catalogue.cards(setId))
+            val set = catalogue.set(setId, challenge.language) ?: return@launch
+            val data = Loaded(challenge, set, catalogue.subsets(setId, challenge.language), catalogue.cards(setId, challenge.language))
             // Reported before the rows show, so it always comes before the bulk tick it may lead to.
             analytics.track(AnalyticsEvent.BulkTickOpened(source, setId, data.level))
             loaded.value = data
