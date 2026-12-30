@@ -22,6 +22,8 @@ class VersionLabelTest {
         )
         // A promo whose only print is Cosmos: nothing to tell apart.
         assertEquals(listOf("Holo" to "Holo"), labels(version("holo-cosmos", "holo", "bwp-BW09")))
+        // A holo whose ID says otherwise: it shipped as a non-holo, and the ID stays for the ticks on it.
+        assertEquals(listOf("Holo" to "Holo"), labels(version("normal", "holo", "30th-001")))
     }
 
     @Test

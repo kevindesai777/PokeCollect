@@ -2,6 +2,7 @@ package com.pixel.pokecollect.catalogue
 
 import androidx.room.useReaderConnection
 import com.pixel.pokecollect.data.ChallengeLevel
+import com.pixel.pokecollect.data.ownPrint
 import com.pixel.pokecollect.data.rarityGroups
 import com.pixel.pokecollect.data.setProgress
 import kotlinx.coroutines.test.runTest
@@ -218,6 +219,26 @@ abstract class CatalogueStorageTest {
         assertEquals(199, master(repository.versions("30th")), "TCG Watchtower's count")
         assertEquals(16, master(repository.versions("mee")))
         assertEquals((1..8).map { it.toString().padStart(3, '0') }, repository.cards("mee").map { it.number })
+    }
+
+    @Test
+    fun aPrintWithACorrectedFinishKeepsItsIdAndItsTicks() = runTest {
+        // Every 30th Celebration card is holo. The catalogue had 86 of them as non-holos until TCGdex corrected them
+        // (December 2026), so people's ticks are on "30th-001:normal". The ID stays; the app shows a holo.
+        val repository = CatalogueRepository(dao, CatalogueLoader(dao, files), backgroundScope)
+        val own = repository.versions("30th").filter { it.setId == "30th" }
+        assertEquals(setOf("holo"), own.map { it.kind }.toSet())
+        val kept = own.filter { it.id.endsWith(":normal") }
+        assertEquals(86, kept.size)
+
+        val ticks = kept.map { it.id }.toSet()
+        for (level in ChallengeLevel.entries) {
+            val progress = setProgress(own, ticks, level, emptySet())
+            assertEquals(86 to 166, progress.ticked to progress.total, "$level")
+        }
+        val exeggcute = repository.cards("30th").single { it.id == "30th-001" }
+        assertEquals(CatalogueVersion("30th-001:normal", "30th-001", "30th", "holo"), exeggcute.versions.single())
+        assertEquals(exeggcute.versions.single(), exeggcute.ownPrint(emptySet()), "what a tick at the Set level records")
     }
 
     @Test
