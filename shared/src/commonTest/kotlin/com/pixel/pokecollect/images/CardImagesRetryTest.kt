@@ -1,6 +1,8 @@
 package com.pixel.pokecollect.images
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MainServerFailure
@@ -363,7 +365,7 @@ class CardImagesRetryTest {
     /** A row scrolled back shows its stand-in in the first frame, once the session knows there's nothing better. */
     @Test
     fun aStandInAlreadyInMemoryShowsAtOnce() = runTest {
-        val picture = ImageBitmap(1, 1)
+        val picture = NoBitmap
         val servers = servers().apply { mainUp = true; absent += url(1) }
         val images = CardImages(
             enabled = true, fetch = servers, inMemory = { if (it == large(1)) picture else null }, isOnline = { true },
@@ -519,4 +521,18 @@ class CardImagesRetryTest {
         assertNull(images(servers).picture(url(1).replace("/en/", "/fr/")))
         assertTrue(servers.asked.none { "/en/" in it.second })
     }
+}
+
+/** A picture nothing draws: a real bitmap needs Android itself, which the host tests don't have. */
+private object NoBitmap : ImageBitmap {
+    override val width = 1
+    override val height = 1
+    override val colorSpace = ColorSpaces.Srgb
+    override val hasAlpha = false
+    override val config = ImageBitmapConfig.Argb8888
+
+    override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) =
+        error("not drawn in tests")
+
+    override fun prepareToDraw() {}
 }
