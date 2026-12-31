@@ -99,7 +99,7 @@ fun SetPreviewScreen(
                     if (cards.isEmpty()) full(3) { NoMatch(query, ready.searchesSets) }
                     var order = 3
                     for (section in ready.sections) {
-                        if (section.title != null) full(order++) { SectionHeading(section) }
+                        if (section.title != null) full(order++) { SectionHeading(section, ready.searching) }
                         val first = order
                         itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card ->
                             // The 4 dp below make a binder line 14 dp from the next, as on a set's binder page.

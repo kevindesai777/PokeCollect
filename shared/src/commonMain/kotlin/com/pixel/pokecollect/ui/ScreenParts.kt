@@ -160,10 +160,13 @@ internal fun NoPicturesNote() {
     )
 }
 
-/** A section's label, with [NoPicturesNote] under it when none of its cards has a picture. */
+/**
+ * A section's label, with [NoPicturesNote] under it when none of its cards has a picture. Not while [searching], as on a
+ * set's screen: an illustrator's search keeps its sections.
+ */
 @Composable
-internal fun SectionHeading(section: SetSectionUi) {
-    val noPictures = rememberNoPictures(section)
+internal fun SectionHeading(section: SetSectionUi, searching: Boolean) {
+    val noPictures = rememberNoPictures(section.takeIf { !searching })
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SectionLabel(section)
         if (noPictures) NoPicturesNote()

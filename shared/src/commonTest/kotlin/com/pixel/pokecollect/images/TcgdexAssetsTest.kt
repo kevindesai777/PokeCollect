@@ -69,13 +69,12 @@ class TcgdexAssetsTest {
         assertEquals("sma", folder(sv1)?.id)
     }
 
-    /** Shining Legends' and Dragon Majesty's are under sm35 and sm75; sm3.5 and sm7.5 answer 404 (checked 2026-12-30). */
+    /** Shining Legends' and Dragon Majesty's English ones are under sm35 and sm75 (checked 2026-12-30). */
     @Test
     fun twoSetsPicturesAreUnderAnotherName() {
         assertEquals("https://assets.tcgdex.net/en/sm/sm35/40/low.webp", url(card("sm3.5", "40")))
         assertEquals("https://assets.tcgdex.net/en/sm/sm75/78/high.webp", url(card("sm7.5", "78"), high = true))
         assertEquals("https://assets.tcgdex.net/en/sm/sm35/logo.webp", TcgdexAssets.logo(setsById.getValue("sm3.5")))
-        assertEquals("https://assets.tcgdex.net/fr/sm/sm75/logo.webp", TcgdexAssets.logo(setsById.getValue("sm7.5"), CardLanguage.French))
         // No other set's ID is one of those names.
         assertEquals(emptyList(), index.sets.filter { it.id in setOf("sm35", "sm75") })
     }
@@ -85,17 +84,24 @@ class TcgdexAssetsTest {
         fun paths(url: String) = TcgdexAssets.addresses(url).map { it.removePrefix("https://assets.tcgdex.net/") }
         val card = card("sv08.5", "001")
         assertEquals(listOf("en/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/high.webp"), paths(url(card)!!))
+        // A small one: English next, so a card with no French picture costs one 404, not two.
         assertEquals(
-            listOf("fr/sv/sv08.5/001/low.webp", "fr/sv/sv08.5/001/high.webp", "en/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/high.webp"),
+            listOf("fr/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/low.webp", "fr/sv/sv08.5/001/high.webp", "en/sv/sv08.5/001/high.webp"),
             paths(TcgdexAssets.card(setsById.getValue("sv08.5"), card, language = CardLanguage.French)),
+        )
+        // A large one: French at any size before English.
+        assertEquals(
+            listOf("fr/sv/sv08.5/001/high.webp", "fr/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/high.webp", "en/sv/sv08.5/001/low.webp"),
+            paths(TcgdexAssets.card(setsById.getValue("sv08.5"), card, high = true, language = CardLanguage.French)),
         )
         // Last, the folder named after the ID: 25 and 46, which sm35 lacks, may turn up there.
         assertEquals(
             listOf("en/sm/sm35/25/low.webp", "en/sm/sm35/25/high.webp", "en/sm/sm3.5/25/low.webp", "en/sm/sm3.5/25/high.webp"),
             paths(url(card("sm3.5", "25"))!!),
         )
+        // The French logos are in the ID's folder, the English ones in the other: French comes first in both.
         assertEquals(
-            listOf("fr/sm/sm75/logo.webp", "en/sm/sm75/logo.webp", "fr/sm/sm7.5/logo.webp", "en/sm/sm7.5/logo.webp"),
+            listOf("fr/sm/sm75/logo.webp", "fr/sm/sm7.5/logo.webp", "en/sm/sm75/logo.webp", "en/sm/sm7.5/logo.webp"),
             paths(TcgdexAssets.logo(setsById.getValue("sm7.5"), CardLanguage.French)),
         )
     }

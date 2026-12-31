@@ -256,7 +256,7 @@ fun SetScreen(
                 // The first label sits under the header in both layouts (or above the screen in both), so it
                 // stays put with it; a later one is somewhere else in each.
                 val onSwitch = if (index == 0) OnSwitch.Stays else OnSwitch.Deals
-                if (section.title != null) full(order++, onSwitch) { SectionHeading(section) }
+                if (section.title != null) full(order++, onSwitch) { SectionHeading(section, searching = ready?.searching == true) }
                 val first = order
                 itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card -> Box(Modifier.arrival(first + i)) { cardContent(card) } }
                 order += section.cards.size

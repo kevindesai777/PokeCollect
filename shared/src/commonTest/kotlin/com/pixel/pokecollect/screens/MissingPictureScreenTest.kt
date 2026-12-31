@@ -7,10 +7,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.pixel.pokecollect.data.ChallengeLevel
 import com.pixel.pokecollect.images.ImageFailure
+import kotlinx.coroutines.CompletableDeferred
 import org.koin.core.Koin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +66,61 @@ class MissingPictureScreenTest : ScreenTest() {
         assertNone(SET_LINE)
     }
 
+    /**
+     * On the smallest phone, at Master, one row fits under the set's header: the line can't wait for the others to be
+     * scrolled to and asked for (2026-12-30 review).
+     */
+    @Test
+    fun aSetWithoutPicturesSaysSoWithOneRowOnScreen() =
+        runAppTest(screen = SmallPhone, given = { trackMcDonalds(ChallengeLevel.Master) }) {
+            waitForText("Already collecting this set?")
+            assertEquals(emptyList(), screenTexts().filter { it == "Totodile" }, "the last card's row isn't there to ask")
+            waitForText(SET_LINE)
+        }
+
+    /** Nothing is said while a server hasn't answered. */
+    @Test
+    fun picturesStillLoadingArentMissing() {
+        pictures.answering = CompletableDeferred()
+        runAppTest(given = { trackMcDonalds() }) {
+            waitForText("Chikorita")
+            assertNone(SET_LINE)
+            openCard("Chikorita")
+            assertNone(CARD_LINE)
+            pictures.answering.complete(Unit)
+            waitForText(CARD_LINE)
+            onNodeWithContentDescription("Close").performClick()
+            waitForText(SET_LINE)
+        }
+    }
+
+    @Test
+    fun aSetsPreviewSaysItToo() = runAppTest {
+        waitForText("A set")
+        onNodeWithText("A set").performClick()
+        waitForText("Modern Fixtures")
+        onNodeWithText("Modern Fixtures").performClick()
+        waitForText("Fixture McDonald's")
+        onNodeWithText("Fixture McDonald's").performScrollTo().performClick()
+        waitForText("Preview the set")
+        onNodeWithText("Preview the set").performScrollTo().performClick()
+        waitForText("3 cards")
+        waitForText(SET_LINE)
+    }
+
+    /** An illustrator's cards have a section a set: only the sets without pictures say so, and none does over a search. */
+    @Test
+    fun anIllustratorsSetsWithoutPicturesSaySo() =
+        runAppTest(screen = TallPhone, given = { challenges().addIllustratorChallenge("ada-fixture", ChallengeLevel.Set) }) {
+            waitForText("Fixture McDonald's")
+            waitForText(SET_LINE)
+            assertEquals(1, screenTexts().count { it == SET_LINE }, "the gallery has one card of theirs: its page says it")
+            onNode(hasSetTextAction()).performTextInput("mcdonald")
+            waitForTextGone("Fixture Classic")
+            waitForText("Totodile")
+            assertNone(SET_LINE)
+        }
+
     /** A subset without pictures says so under its own label, and the set around it, whose cards have some, doesn't. */
     @Test
     fun aSubsetWithoutPicturesSaysSoUnderItsLabel() = runAppTest(screen = TallPhone, given = { trackExpedition() }) {
@@ -95,6 +152,18 @@ class MissingPictureScreenTest : ScreenTest() {
         }
     }
 
+    /** The server comes back, the 30 s retry finds out, and the rest of the set is asked for again by itself. */
+    @Test
+    fun onceTheServerIsBackTheSetSaysIt() {
+        pictures.failure = ImageFailure.ServerError
+        runAppTest(given = { trackMcDonalds() }) {
+            waitForText("The image server is down")
+            pictures.failure = ImageFailure.Missing
+            waitForText(SET_LINE, timeoutMillis = 30_000)
+            assertNone("The image server is down")
+        }
+    }
+
     private fun ComposeUiTest.openCard(name: String) {
         waitForText(name)
         onNodeWithText(name, useUnmergedTree = true).performClick()
@@ -106,7 +175,8 @@ class MissingPictureScreenTest : ScreenTest() {
         assertEquals(emptyList(), screenTexts().filter { it == text })
     }
 
-    private suspend fun Koin.trackMcDonalds() = challenges().addSetChallenge(FixtureCatalogue.MCDONALDS, ChallengeLevel.Set)
+    private suspend fun Koin.trackMcDonalds(level: ChallengeLevel = ChallengeLevel.Set) =
+        challenges().addSetChallenge(FixtureCatalogue.MCDONALDS, level)
 
     private companion object {
         /** Tall enough to show the whole expedition, its gallery at the end. */

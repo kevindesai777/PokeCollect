@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -110,7 +111,7 @@ class CardImages internal constructor(
 
     /**
      * The picture at [url] ([ask]), or where TCGdex has none there, at the next of its [TcgdexAssets.addresses]: the
-     * card's other size, then the English card (the same artwork), so the row shows the card rather than a placeholder.
+     * English card (the same artwork) or the card's other size, so the row shows the card rather than a placeholder.
      */
     internal suspend fun picture(url: String): Fetched.Picture? {
         for (address in TcgdexAssets.addresses(url)) {
@@ -132,14 +133,16 @@ class CardImages internal constructor(
     internal fun noneOf(urls: List<String>): Flow<Boolean> = missing.map { urls.all(::hasNone) }.distinctUntilChanged()
 
     /**
-     * Asks for the rest of [urls] once the first [FIRST_FEW] turn out to have no picture, a few at a time and until one
-     * has: only then can a screen say that none of them does. The rows on screen ask for the first few themselves, so
-     * cards with pictures cost nothing more.
+     * Asks for the rest of [urls] once the first turns out to have no picture, a few at a time and until one has: only
+     * then can a screen say that none of them does. The first card's row asks for its own, so cards with pictures cost
+     * nothing more. Only the first: on a small phone there's no room for a second row under a set's header (2026-12-30
+     * review). From the last one back: those rows aren't on screen asking too, and where only a set's newest cards have
+     * none (the promos, newest first), the last ones have.
      */
     internal suspend fun askForTheRest(urls: List<String>) {
-        val first = urls.take(FIRST_FEW)
-        missing.first { first.all(::hasNone) }
-        for (few in urls.drop(FIRST_FEW).chunked(ASK_AT_ONCE)) {
+        val first = urls.firstOrNull() ?: return
+        missing.first { hasNone(first) }
+        for (few in urls.drop(1).asReversed().chunked(ASK_AT_ONCE)) {
             val none = coroutineScope { few.map { async { hasNone(it) || (picture(it) == null && hasNone(it)) } }.awaitAll() }
             if (false in none) return
         }
@@ -253,8 +256,7 @@ class CardImages internal constructor(
         private const val DISK_CACHE_BYTES = 128L * 1024 * 1024
         internal val RETRY_EVERY = 30.seconds
 
-        /** How many cards without a picture before [askForTheRest] asks for the others: a line of the binder. */
-        internal const val FIRST_FEW = 3
+        /** How many cards [askForTheRest] asks for together: OkHttp sends one server five requests at a time. */
         private const val ASK_AT_ONCE = 4
 
         fun build(enabled: Boolean, context: PlatformContext, cacheDirectory: Path, analytics: Analytics): CardImages {
@@ -328,7 +330,7 @@ fun rememberNoPicture(url: String?): Boolean = rememberNoneOf(listOfNotNull(url)
 
 /**
  * True once a server has said that of every card in [urls], two or more: it asks for the ones no row has asked for yet,
- * if the first few have none ([CardImages.askForTheRest]).
+ * if the first has none ([CardImages.askForTheRest]).
  */
 @Composable
 fun rememberNoPictures(urls: List<String>): Boolean {
@@ -347,8 +349,8 @@ private fun rememberNoneOf(urls: List<String>): Boolean {
     val images = LocalCardImages.current
     if (images == null || !images.enabled || urls.isEmpty()) return false
     // Known already on the first frame when the list has asked, so a card's page doesn't move as it opens.
-    val none by remember(images, urls) { images.noneOf(urls) }.collectAsState(urls.all(images::hasNone))
-    return none
+    // Keyed, so one set of cards never answers for another.
+    return key(images, urls) { remember { images.noneOf(urls) }.collectAsState(urls.all(images::hasNone)).value }
 }
 
 /** TCGdex's asset URLs follow from the IDs, so the catalogue stores none. */
@@ -358,8 +360,8 @@ object TcgdexAssets {
 
     /**
      * The sets whose pictures TCGdex keeps under another name than their ID, by set ID. Shining Legends and Dragon
-     * Majesty had none in sm3.5 and sm7.5, but 76 and all 78 here, and their logos (checked 2026-12-30). Two of Shining
-     * Legends' are in both, so new ones may be going to the ID's own folder: [addresses] ends with it.
+     * Majesty have 76 and all 78 of their English pictures here, and their English logos; their French logos, and two
+     * English pictures that are in both, are in the ID's own folder (checked 2026-12-30). So [addresses] has that one too.
      */
     private val PICTURE_FOLDERS = mapOf("sm3.5" to "sm35", "sm7.5" to "sm75")
 
@@ -372,7 +374,7 @@ object TcgdexAssets {
         .firstOrNull { url.startsWith(base(it) + "/") }
         ?.let { base(CardLanguage.English) + url.removePrefix(base(it)) }
 
-    /** The card's other size: six English cards and six French ones have only the large picture, four French only the small. */
+    /** The card's other size: six English cards have only the large picture, and four French ones only the small (2026-12-30). */
     private fun otherSize(url: String): String? = when {
         url.endsWith(LOW) -> url.removeSuffix(LOW) + HIGH
         url.endsWith(HIGH) -> url.removeSuffix(HIGH) + LOW
@@ -384,14 +386,23 @@ object TcgdexAssets {
         ?.let { (id, folder) -> url.replace("/$folder/", "/$id/") }
 
     /**
-     * Everywhere the picture at [url] may be, best first: [url] itself, the card's other size, both in English, then all
-     * of those in the folder named after the set's ID ([PICTURE_FOLDERS]). Each is asked for only after a 404 for the
-     * ones before it.
+     * Everywhere the picture at [url] may be, best first. Each is asked for only after a 404 for the ones before it, and
+     * 404s are forgotten between launches, so the order is also about how many a card without a French picture costs:
+     * - a small picture: in English next, as before (520 French cards have neither size), then the large ones;
+     * - a large one: the small one in its own language, which the list has shown already, then English;
+     * - a logo: its own language in both folders, then English.
+     *
+     * Then, for a card, all of those in the folder named after the set's ID ([PICTURE_FOLDERS]).
      */
     fun addresses(url: String): List<String> {
-        val sizes = listOfNotNull(url, otherSize(url))
-        val languages = sizes + sizes.mapNotNull(::inEnglish)
-        return languages + languages.mapNotNull(::inTheIdsFolder)
+        val other = otherSize(url)
+            ?: return listOfNotNull(url, inEnglish(url)).flatMap { listOfNotNull(it, inTheIdsFolder(it)) }
+        val inFolder = if (url.endsWith(LOW)) {
+            listOfNotNull(url, inEnglish(url), other, inEnglish(other))
+        } else {
+            listOfNotNull(url, other, inEnglish(url), inEnglish(other))
+        }
+        return inFolder + inFolder.mapNotNull(::inTheIdsFolder)
     }
 
     /**
