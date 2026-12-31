@@ -48,6 +48,7 @@ import com.pixel.pokecollect.designsystem.theme.PokeColors
 import com.pixel.pokecollect.designsystem.theme.monoFontFamily
 import com.pixel.pokecollect.images.ImageTrouble
 import com.pixel.pokecollect.images.LocalCardImages
+import com.pixel.pokecollect.images.rememberNoPictures
 import com.pixel.pokecollect.images.rememberRemoteImage
 
 /**
@@ -138,6 +139,35 @@ internal fun RetryImagesWhileFailing() {
     val images = LocalCardImages.current ?: return
     val failing = imageTrouble() != null
     LaunchedEffect(images, failing) { if (failing) images.retryWhileFailing() }
+}
+
+/**
+ * Whether none of [section]'s cards has a picture yet (a McDonald's set, a Classic Collection), so the screen says so once
+ * with [NoPicturesNote] instead of leaving a page of coloured boxes to explain itself.
+ */
+@Composable
+internal fun rememberNoPictures(section: SetSectionUi?): Boolean =
+    rememberNoPictures(remember(section) { section?.cards.orEmpty().mapNotNull { it.lowImage } })
+
+/** One quiet line, never "soon": TCGdex's volunteers add pictures, with no dates (Kevin, 2026-12-30). */
+@Composable
+internal fun NoPicturesNote() {
+    Text(
+        "No pictures of these cards yet. They'll show up here once there are some.",
+        style = MaterialTheme.typography.bodySmall,
+        color = PokeColors.OnSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    )
+}
+
+/** A section's label, with [NoPicturesNote] under it when none of its cards has a picture. */
+@Composable
+internal fun SectionHeading(section: SetSectionUi) {
+    val noPictures = rememberNoPictures(section)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionLabel(section)
+        if (noPictures) NoPicturesNote()
+    }
 }
 
 /** The note over a set's cards while their pictures can't load (Kevin, 2026-12-16): the image server is down, or the phone is offline. */

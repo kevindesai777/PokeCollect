@@ -1,0 +1,23 @@
+Text “Fixture McDonald's” · heading
+Button “Show as a binder page”
+Button “Track something”
+Button “About”
+DropdownList “More”
+TextField “Name or number”
+Text “0”
+Text “/ 3 · Set”
+Text “0%”
+Progress (no name) · 0%
+Text “Already collecting this set?”
+Button “Close Tick in bulk”
+Text “Tick what you have in a few taps, then untick what you're missing.”
+Button “Tick in bulk”
+DropdownList “Show All cards”
+DropdownList “Order 1–9”
+Text “No pictures of these cards yet. They'll show up here once there are some.”
+Button “Chikorita 1/3”
+Checkbox “Chikorita” · off
+Button “Cyndaquil 2/3”
+Checkbox “Cyndaquil” · off
+Button “Totodile 3/3”
+Checkbox “Totodile” · off

@@ -1,0 +1,9 @@
+Button “Close”
+Text “1 of 3”
+Button “Chikorita”
+Text “No picture of this card yet. It'll show up here once there is one.”
+Text “Chikorita”
+Text “1/3”
+Text “GRASS”
+Text “Illustrated by Ada Fixture”
+Checkbox “Normal Normal” · off

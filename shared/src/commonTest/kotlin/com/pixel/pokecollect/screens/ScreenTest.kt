@@ -76,6 +76,10 @@ abstract class ScreenTest {
     /** What hears the person: nothing, unless a test is about talking. */
     protected open val speech: SpeechToText = SilentSpeech
 
+    /** Off, as in the benchmark build, unless a test is about them: the placeholder shows, nothing is fetched. */
+    protected open fun cardImages(): CardImages =
+        CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics = analytics, now = { 0L })
+
     private var appShown by mutableStateOf(true)
     private var owner = TestOwner()
 
@@ -133,8 +137,7 @@ abstract class ScreenTest {
                     single<ModelDelivery> { delivery }
                     single<LocalModel> { RulesOnlyModel() }
                     single<SpeechToText> { speech }
-                    // Off, as in the benchmark build: the placeholder shows, nothing is fetched.
-                    single { CardImages(enabled = false, fetch = null, inMemory = { null }, isOnline = { true }, analytics = get(), now = { 0L }) }
+                    single { cardImages() }
                 },
                 dataModule,
                 // After dataModule: the loader reads the test's catalogue, not the app's bundled one, and the model's
