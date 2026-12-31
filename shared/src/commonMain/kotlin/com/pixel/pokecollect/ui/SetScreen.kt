@@ -223,6 +223,8 @@ fun SetScreen(
             title(true)
             return@Box
         }
+        // A set in one section has no label to put the line under: it goes above the cards. Not over a search's results.
+        val noPictures = rememberNoPictures(ready?.takeIf { !it.searching }?.sections?.singleOrNull { it.title == null })
         // Each block has its place in the deal when the screen opens from home (arrival): top to bottom.
         // The header is the same in the list and the binder, so it stays put when they switch.
         val top: LazyGridScope.(shared: Boolean) -> Unit = { shared ->
@@ -243,6 +245,7 @@ fun SetScreen(
                 if (ready?.afterBulk == true) full(2, OnSwitch.Stays) { AfterBulkNote(ready.view.show) }
                 if (ready != null) full(3, OnSwitch.Stays) { SetViewChips(ready, onShow, onShowKind, onOrderChange) }
             }
+            if (noPictures) full(4, OnSwitch.Stays) { NoPicturesNote() }
             if (ready != null && ready.sections.all { it.cards.isEmpty() }) full(4, OnSwitch.Stays) { NothingHere(ready, query) }
         }
         val sections = ready?.sections.orEmpty()
@@ -253,7 +256,7 @@ fun SetScreen(
                 // The first label sits under the header in both layouts (or above the screen in both), so it
                 // stays put with it; a later one is somewhere else in each.
                 val onSwitch = if (index == 0) OnSwitch.Stays else OnSwitch.Deals
-                if (section.title != null) full(order++, onSwitch) { SectionLabel(section) }
+                if (section.title != null) full(order++, onSwitch) { SectionHeading(section, searching = ready?.searching == true) }
                 val first = order
                 itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card -> Box(Modifier.arrival(first + i)) { cardContent(card) } }
                 order += section.cards.size

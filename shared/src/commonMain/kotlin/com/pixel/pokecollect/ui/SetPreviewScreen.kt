@@ -63,6 +63,8 @@ fun SetPreviewScreen(
     val ready = state as? SetPreviewUiState.Ready
     val cards = ready?.cards.orEmpty()
     val shownCard = openCard?.takeIf { id -> cards.any { it.id == id } }
+    // As on a set's screen: one section has no label to put the line under.
+    val noPictures = rememberNoPictures(ready?.takeIf { !it.searching }?.sections?.singleOrNull { it.title == null })
     // Out here, so the binder keeps its place while a card's page is open.
     val grid = rememberLazyGridState()
 
@@ -93,10 +95,11 @@ fun SetPreviewScreen(
                     }
                     if (imageTrouble != null) full(2) { ImageTroubleNote(imageTrouble) }
                     if (!ready.searching) full(2) { PreviewHeader(ready, onOrderChange) }
+                    if (noPictures) full(3) { NoPicturesNote() }
                     if (cards.isEmpty()) full(3) { NoMatch(query, ready.searchesSets) }
                     var order = 3
                     for (section in ready.sections) {
-                        if (section.title != null) full(order++) { SectionLabel(section) }
+                        if (section.title != null) full(order++) { SectionHeading(section, ready.searching) }
                         val first = order
                         itemsIndexed(section.cards, key = { _, card -> card.id }) { i, card ->
                             // The 4 dp below make a binder line 14 dp from the next, as on a set's binder page.

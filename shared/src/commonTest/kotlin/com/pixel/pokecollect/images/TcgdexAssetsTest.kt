@@ -1,5 +1,6 @@
 package com.pixel.pokecollect.images
 
+import com.pixel.pokecollect.catalogue.CardLanguage
 import com.pixel.pokecollect.catalogue.CardSet
 import com.pixel.pokecollect.catalogue.CatalogueCard
 import com.pixel.pokecollect.catalogue.CatalogueFiles
@@ -17,7 +18,7 @@ class TcgdexAssetsTest {
 
     /** The subsets and their parents: every set where a number could clash. */
     private val cards: Map<String, List<CatalogueCard>> =
-        (subsets.map { it.id } + subsets.mapNotNull { it.parentSetId } + "sv08.5").distinct()
+        (subsets.map { it.id } + subsets.mapNotNull { it.parentSetId } + listOf("sv08.5", "sm3.5", "sm7.5")).distinct()
             .associateWith { id -> CatalogueFiles.parseSet(setsById.getValue(id), catalogueFileText("$id.json")) }
 
     private fun ownNumbers(setId: String): Set<String> =
@@ -66,6 +67,43 @@ class TcgdexAssetsTest {
         // TCGdex keeps these in sm/sma, not sm/sm115 (OWN_IMAGE_FOLDERS in the catalogue build).
         val sv1 = cards.getValue("sma").first()
         assertEquals("sma", folder(sv1)?.id)
+    }
+
+    /** Shining Legends' and Dragon Majesty's English ones are under sm35 and sm75 (checked 2026-12-30). */
+    @Test
+    fun twoSetsPicturesAreUnderAnotherName() {
+        assertEquals("https://assets.tcgdex.net/en/sm/sm35/40/low.webp", url(card("sm3.5", "40")))
+        assertEquals("https://assets.tcgdex.net/en/sm/sm75/78/high.webp", url(card("sm7.5", "78"), high = true))
+        assertEquals("https://assets.tcgdex.net/en/sm/sm35/logo.webp", TcgdexAssets.logo(setsById.getValue("sm3.5")))
+        // No other set's ID is one of those names.
+        assertEquals(emptyList(), index.sets.filter { it.id in setOf("sm35", "sm75") })
+    }
+
+    @Test
+    fun aPicturesOtherAddresses() {
+        fun paths(url: String) = TcgdexAssets.addresses(url).map { it.removePrefix("https://assets.tcgdex.net/") }
+        val card = card("sv08.5", "001")
+        assertEquals(listOf("en/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/high.webp"), paths(url(card)!!))
+        // A small one: English next, so a card with no French picture costs one 404, not two.
+        assertEquals(
+            listOf("fr/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/low.webp", "fr/sv/sv08.5/001/high.webp", "en/sv/sv08.5/001/high.webp"),
+            paths(TcgdexAssets.card(setsById.getValue("sv08.5"), card, language = CardLanguage.French)),
+        )
+        // A large one: French at any size before English.
+        assertEquals(
+            listOf("fr/sv/sv08.5/001/high.webp", "fr/sv/sv08.5/001/low.webp", "en/sv/sv08.5/001/high.webp", "en/sv/sv08.5/001/low.webp"),
+            paths(TcgdexAssets.card(setsById.getValue("sv08.5"), card, high = true, language = CardLanguage.French)),
+        )
+        // Last, the folder named after the ID: 25 and 46, which sm35 lacks, may turn up there.
+        assertEquals(
+            listOf("en/sm/sm35/25/low.webp", "en/sm/sm35/25/high.webp", "en/sm/sm3.5/25/low.webp", "en/sm/sm3.5/25/high.webp"),
+            paths(url(card("sm3.5", "25"))!!),
+        )
+        // The French logos are in the ID's folder, the English ones in the other: French comes first in both.
+        assertEquals(
+            listOf("fr/sm/sm75/logo.webp", "fr/sm/sm7.5/logo.webp", "en/sm/sm75/logo.webp", "en/sm/sm7.5/logo.webp"),
+            paths(TcgdexAssets.logo(setsById.getValue("sm7.5"), CardLanguage.French)),
+        )
     }
 
     @Test

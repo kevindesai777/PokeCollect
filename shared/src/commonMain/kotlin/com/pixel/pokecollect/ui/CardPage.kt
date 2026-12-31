@@ -51,6 +51,7 @@ import com.pixel.pokecollect.designsystem.motion.SharedStage
 import com.pixel.pokecollect.designsystem.motion.arrival
 import com.pixel.pokecollect.designsystem.motion.sharedText
 import com.pixel.pokecollect.designsystem.theme.PokeColors
+import com.pixel.pokecollect.images.rememberNoPicture
 import com.pixel.pokecollect.images.rememberRemoteImage
 
 /**
@@ -123,6 +124,16 @@ private fun CardDetails(card: SetCardUi, shared: Boolean, onTick: ((CatalogueVer
         // About 70% wide: with four versions (Prismatic) every tick row still fits on a Pixel 8.
         // What isn't travelling is dealt around the image as the page opens (and the name too, from the binder).
         CardImage(card, Modifier.fillMaxWidth(0.7f).padding(top = 8.dp).arrival(1), shared = shared, onClick = onZoom)
+        // Someone on this page is looking at the card, so it says why there's only its colour (Kevin, 2026-12-30).
+        if (rememberNoPicture(card.lowImage)) {
+            Text(
+                "No picture of this card yet.\nIt'll show up here once there is one.",
+                style = MaterialTheme.typography.bodySmall,
+                color = PokeColors.OnSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.arrival(1),
+            )
+        }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // The row's name and number line grow into these (see CardPart).
             Text(

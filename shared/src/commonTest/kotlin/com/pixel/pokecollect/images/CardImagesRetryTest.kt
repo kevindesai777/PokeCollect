@@ -1,5 +1,8 @@
 package com.pixel.pokecollect.images
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.pixel.pokecollect.analytics.Analytics
 import com.pixel.pokecollect.analytics.AnalyticsEvent
 import com.pixel.pokecollect.analytics.MainServerFailure
@@ -10,8 +13,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -62,6 +67,10 @@ class CardImagesRetryTest {
     }
 
     private fun url(number: Int) = "${ImageHosts.MAIN}/en/neo/neo3/$number/low.webp"
+
+    private fun large(number: Int) = url(number).replace("/low.", "/high.")
+
+    private fun String.inFrench() = replace("/en/", "/fr/")
 
     private fun TestScope.servers() = FakeServers { testScheduler.currentTime }
 
@@ -178,7 +187,7 @@ class CardImagesRetryTest {
     fun aPictureTcgdexDoesntHaveStillEndsTheRetries() = runTest {
         val servers = servers()
         val images = images(servers)
-        servers.absent += url(3)
+        servers.absent += listOf(url(3), large(3))
         images.failThree()
         servers.asked.clear()
 
@@ -186,11 +195,11 @@ class CardImagesRetryTest {
         servers.mainUp = true
         at(30_000)
         // A 404 is an answer: the server works, so the note goes and the retries stop.
-        assertEquals(listOf(30_000L to url(3)), servers.asked)
+        assertEquals(listOf(30_000L to url(3), 30_000L to large(3)), servers.asked)
         assertNull(images.trouble.value)
         assertTrue(retrying.isCompleted)
         at(10 * 60_000)
-        assertEquals(1, servers.asked.size)
+        assertEquals(2, servers.asked.size)
     }
 
     @Test
@@ -275,12 +284,12 @@ class CardImagesRetryTest {
     fun aMissingPictureIsntAskedOfTheBackupsOrAgain() = runTest {
         val servers = servers()
         servers.mainUp = true
-        servers.absent += url(1)
+        servers.absent += listOf(url(1), large(1))
         val images = images(servers)
 
         assertNull(images.picture(url(1)))
         assertNull(images.picture(url(1)))
-        assertEquals(listOf(0L to url(1)), servers.asked)
+        assertEquals(listOf(0L to url(1), 0L to large(1)), servers.asked, "each size once, and no backup")
         assertNull(images.trouble.value)
     }
 
@@ -317,13 +326,154 @@ class CardImagesRetryTest {
         assertEquals(listOf(french), servers.asked.map { it.second }, "it has its own: English isn't asked for")
 
         servers.asked.clear()
-        val absent = url(2).replace("/en/", "/fr/")
-        servers.absent += absent
+        val absent = url(2).inFrench()
+        servers.absent += listOf(absent, large(2).inFrench())
         assertNotNull(images.picture(absent))
-        assertEquals(listOf(absent, url(2)), servers.asked.map { it.second })
+        assertEquals(listOf(absent, url(2)), servers.asked.map { it.second }, "one 404, then English")
         assertNotNull(images.picture(absent))
         assertEquals(2, servers.asked.size, "the second time, from the phone")
         assertNull(images.trouble.value)
+    }
+
+    /** Rocket's Mission and five more have only the large picture: the list shows that one, not a placeholder. */
+    @Test
+    fun aCardWithoutItsSmallPictureShowsTheLargeOne() = runTest {
+        val servers = servers().apply { mainUp = true; absent += url(1) }
+        val images = images(servers)
+        assertNotNull(images.picture(url(1)))
+        assertEquals(listOf(url(1), large(1)), servers.asked.map { it.second })
+        assertFalse(images.hasNone(url(1)))
+        assertNull(images.trouble.value)
+    }
+
+    /** Four French cards have only the small picture: their page shows that one, not the English card. */
+    @Test
+    fun aFrenchCardWithoutItsLargePictureShowsItsSmallOne() = runTest {
+        val servers = servers().apply { mainUp = true; absent += large(1).inFrench() }
+        assertNotNull(images(servers).picture(large(1).inFrench()))
+        assertEquals(listOf(large(1).inFrench(), url(1).inFrench()), servers.asked.map { it.second })
+    }
+
+    /** Shining Legends in French: its logo is in the folder named after its ID, and the English one isn't shown instead. */
+    @Test
+    fun aFrenchLogoInTheOtherFolderComesBeforeTheEnglishOne() = runTest {
+        val servers = servers().apply { mainUp = true; absent += "${ImageHosts.MAIN}/fr/sm/sm35/logo.webp" }
+        assertNotNull(images(servers).picture("${ImageHosts.MAIN}/fr/sm/sm35/logo.webp"))
+        assertEquals("${ImageHosts.MAIN}/fr/sm/sm3.5/logo.webp", servers.asked.last().second)
+    }
+
+    /** A row scrolled back shows its stand-in in the first frame, once the session knows there's nothing better. */
+    @Test
+    fun aStandInAlreadyInMemoryShowsAtOnce() = runTest {
+        val picture = NoBitmap
+        val servers = servers().apply { mainUp = true; absent += url(1) }
+        val images = CardImages(
+            enabled = true, fetch = servers, inMemory = { if (it == large(1)) picture else null }, isOnline = { true },
+            analytics = RecordedAnalytics(), now = { 0L },
+        )
+        assertNull(images.cached(url(1)), "the small one may still come")
+        images.picture(url(1))
+        assertSame(picture, images.cached(url(1)))
+    }
+
+    /**
+     * Offline, the small picture doesn't pass for the large one: the card page shows the small one by itself, and the
+     * large one has to stay unloaded to be asked for again when the connection is back.
+     */
+    @Test
+    fun offlineTheSmallPictureDoesntStandInForTheLargeOne() = runTest {
+        val servers = servers().apply { online = false; cached += url(1) }
+        val images = images(servers)
+        assertNull(images.picture(large(1)))
+        assertEquals(1, images.failures.value)
+        // The other way round it does: better the large picture than a placeholder.
+        servers.cached += large(2)
+        assertNotNull(images.picture(url(2)))
+        assertEquals(1, images.failures.value)
+    }
+
+    /** "No picture yet" is said only when a server has answered so for both sizes, never for a failure. */
+    @Test
+    fun aCardHasNoPictureOnlyOnceAServerSaysSo() = runTest {
+        val servers = servers().apply { absent += listOf(url(1), large(1)) }
+        val images = images(servers)
+        assertFalse(images.hasNone(url(1)), "nothing asked yet")
+        assertNull(images.picture(url(1)))
+        assertFalse(images.hasNone(url(1)), "the servers are down")
+        servers.online = false
+        assertNull(images.picture(url(1)))
+        assertFalse(images.hasNone(url(1)), "offline")
+        servers.online = true
+        servers.mainUp = true
+        assertNull(images.picture(url(1)))
+        assertTrue(images.hasNone(url(1)))
+        assertNotNull(images.picture(url(2)))
+        assertFalse(images.hasNone(url(2)))
+    }
+
+    /** A French card has none only when the English one, which would stand in for it, has none either. */
+    @Test
+    fun aFrenchCardHasNoneOnlyWhenEnglishHasNone() = runTest {
+        val servers = servers().apply { mainUp = true }
+        for (number in 1..2) servers.absent += listOf(url(number), large(number)).map { it.inFrench() }
+        servers.absent += listOf(url(2), large(2))
+        val images = images(servers)
+        assertNotNull(images.picture(url(1).inFrench()))
+        assertFalse(images.hasNone(url(1).inFrench()))
+        assertNull(images.picture(url(2).inFrench()))
+        assertTrue(images.hasNone(url(2).inFrench()))
+    }
+
+    /** The first card's row asks for its own; only when it has no picture does the note ask for the others. */
+    @Test
+    fun aSetsLineAsksForTheRestOnlyWhenTheFirstCardHasNone() = runTest {
+        val urls = (1..10).map(::url)
+        val servers = servers().apply { mainUp = true; for (number in 1..10) absent += listOf(url(number), large(number)) }
+        val images = images(servers)
+        val said = mutableListOf<Boolean>()
+        val watching = launch { images.noneOf(urls).collect { said += it } }
+        val asking = launch { images.askForTheRest(urls) }
+        runCurrent()
+        images.picture(url(4))
+        runCurrent()
+        assertEquals(2, servers.asked.size, "the first card's row goes first")
+        images.picture(url(1))
+        runCurrent()
+        assertTrue(asking.isCompleted)
+        assertEquals(20, servers.asked.size, "each size of each card once")
+        assertEquals(listOf(false, true), said, "said once, when all ten are known")
+        watching.cancel()
+    }
+
+    @Test
+    fun aSetsLineStopsAskingAtTheFirstPicture() = runTest {
+        val urls = (1..20).map(::url)
+        val servers = servers().apply { mainUp = true; for (number in 1..5) absent += listOf(url(number), large(number)) }
+        val images = images(servers)
+        images.picture(url(1))
+        servers.asked.clear()
+        images.askForTheRest(urls)
+        // From the end: the last four, together, have one, so 2 to 16 aren't asked for.
+        assertEquals((17..20).map(::url).toSet(), servers.asked.map { it.second }.toSet())
+        assertFalse(urls.all(images::hasNone))
+    }
+
+    /** The servers go down while the rest is asked for: nothing is said, and it stops until pictures load again. */
+    @Test
+    fun aSetsLineStopsWhenTheServersFail() = runTest {
+        val urls = (1..20).map(::url)
+        val servers = servers().apply { mainUp = true; for (number in 1..20) absent += listOf(url(number), large(number)) }
+        val images = images(servers)
+        images.picture(url(1))
+        servers.mainUp = false
+        servers.asked.clear()
+        images.askForTheRest(urls)
+        assertEquals(4 * 3, servers.asked.size, "four cards, on the main server and both backups")
+        assertFalse(urls.all(images::hasNone))
+
+        servers.mainUp = true
+        images.askForTheRest(urls)
+        assertTrue(urls.all(images::hasNone))
     }
 
     /** A new launch, offline: nothing says yet that TCGdex has no French picture, but the English one is on the phone. */
@@ -371,4 +521,18 @@ class CardImagesRetryTest {
         assertNull(images(servers).picture(url(1).replace("/en/", "/fr/")))
         assertTrue(servers.asked.none { "/en/" in it.second })
     }
+}
+
+/** A picture nothing draws: a real bitmap needs Android itself, which the host tests don't have. */
+private object NoBitmap : ImageBitmap {
+    override val width = 1
+    override val height = 1
+    override val colorSpace = ColorSpaces.Srgb
+    override val hasAlpha = false
+    override val config = ImageBitmapConfig.Argb8888
+
+    override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) =
+        error("not drawn in tests")
+
+    override fun prepareToDraw() {}
 }
